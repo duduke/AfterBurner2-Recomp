@@ -16482,3 +16482,23 @@ Build and publication receipts remain in
 `build/android-content-import-release-build.log` and
 `build/release-android-imports-20261107/`. No new tests, oracle checks or
 regressions were run for this publication.
+
+### Custom-stage merge and Android touch layout (2026-11-29)
+
+[PR #30](https://github.com/duduke/AfterBurner2-Recomp/pull/30) brought the
+board-driven stage implementation and its external packs to `main`. The
+[bundled stage catalog](CUSTOM_STAGES.md#bundled-stages-by-completion-status)
+records scripted completions, exercised objectives and remaining playthroughs.
+The real-ROM splice regression checks the merged event sequence, including
+donor events at tick zero. The next real-ROM check fails because the tanker
+discovery scan matches command 14 sequence resets as well. The pinned Android
+NDK uses C-locale conversion for JSON decimal numbers because it lacks
+floating-point `std::from_chars`.
+
+Android places GUN and MSL side by side above the right-hand throttle. The
+touch adapter regression checks the button and slider hit areas from square
+through 21:9 viewports, including both throttle endpoints and simultaneous
+steering and fire. The host overlay preview is under
+`build/android-touch-layout-preview.png`. The ARM64 APK build and package
+checks are in `build/android-touch-layout-final-build.log`. Hardware validation
+remains open after ADB enumeration failed.

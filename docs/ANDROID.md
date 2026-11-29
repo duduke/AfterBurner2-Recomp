@@ -101,8 +101,8 @@ device acceptance. Host tests and an APK cross-build do not close those checks.
 
 On a touchscreen, the lower-left gamepad-style joystick steers. Its small
 round cap follows the thumb and returns to center on release. Round GUN and
-MSL buttons sit side by side above it and fire independently. The far-right
-vertical throttle slider moves upward for boost and downward for brake, with
+MSL buttons sit side by side above the far-right throttle and fire independently.
+The vertical throttle slider moves upward for boost and downward for brake, with
 analog intermediate positions; release or cancellation returns it to the
 neutral middle. Round COIN, START and MENU buttons sit at the top center. HIDE, beside MENU,
 hides and disables the touch controls and releases held inputs. Only SHOW

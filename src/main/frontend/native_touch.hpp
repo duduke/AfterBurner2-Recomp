@@ -20,10 +20,11 @@ public:
     static constexpr float stick_travel=.085f, cap_radius=.063f;
     static constexpr float throttle_half=.23f;
     static std::array<Target,8> layout(float aspect) {
+        const float throttle_x=1.f-.085f/aspect;
         return {{{.18f,.78f,.15f,""},
-                 {.18f-.085f/aspect,.53f,.065f,"GUN"},
-                 {.18f+.085f/aspect,.53f,.065f,"MSL"},
-                 {1.f-.085f/aspect,.63f,.075f,""},
+                 {throttle_x-.16f/aspect,.225f,.065f,"GUN"},
+                 {throttle_x,.225f,.065f,"MSL"},
+                 {throttle_x,.63f,.075f,""},
                  {.5f-.15f/aspect,.10f,.055f,"COIN"},
                  {.5f,.10f,.055f,"START"},
                  {.5f+.15f/aspect,.10f,.055f,"MENU"},

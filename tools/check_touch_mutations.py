@@ -11,6 +11,7 @@ cases = [
     ('vertical-sign', 'native_touch.hpp', 'out.stick_y=y*gain;', 'out.stick_y=-y*gain;'),
     ('background-stuck-input', 'native_touch.hpp', 'e.type==SDL_EVENT_WILL_ENTER_BACKGROUND', 'false'),
     ('weapon-drop', 'native_touch.hpp', 'case cannon:out.cannon=true;', 'case cannon:out.cannon=false;'),
+    ('weapon-over-slider', 'native_touch.hpp', '{throttle_x,.225f,.065f,"MSL"}', '{throttle_x,.36f,.065f,"MSL"}'),
     ('throttle-sign', 'native_touch.hpp', '(targets[throttle].y-f.y)/throttle_half', '(f.y-targets[throttle].y)/throttle_half'),
     ('slider-cancel-stuck', 'native_touch.hpp', 'e.type==SDL_EVENT_FINGER_CANCELED', 'false'),
     ('square-buttons', 'native_touch.hpp', 'std::hypot(dx,dy)<=targets[c].radius', 'std::max(std::abs(dx),std::abs(dy))<=targets[c].radius'),

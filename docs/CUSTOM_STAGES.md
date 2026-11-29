@@ -44,7 +44,7 @@ For interactive `landing`, `takeoff`, `refuel`, and `combat` objectives, `Intera
   - **Carrier (`$29C09C == 15`)**: While the player is in `Phase::ready` or `servicing()` during carrier state 2 (`$FFFF90B0 == 2`), `sync_board` holds the state-2 countdown timer `$FFFF90AE` at `0`. Once the player arms and advances throttle to full power (`>= 0.95`), `sync_board` sets `$FFFF90AE = 19` to trigger catapult launch (`$10538`).
   - **Airbase Runway (`$29C09C == 16`, `$111BE` -> `$1122E`)**: Locates the active `$1122E` sequence object in `$FFFFA000..$FFFFDFFF`. When the aircraft is parked in state 8 (`+40 == 8`) and missile reload (`$FFFF9100` / `$FFFF90FF`) has finished, `sync_board` holds the state-8 departure timer (`+42`) at `30` until the player applies full throttle.
 - **Seamless Landing -> Rearm Service -> Takeoff Cycle**: Landing stages transition through `approach` -> `rollout` -> `service` (missile reload) -> `taxi` (on carriers) -> `ready` (full-throttle gate) -> `accelerating` -> `climb` -> `success`.
-- **Deterministic Tanker Variant Cycle (`CustomStage::VariantPicker`)**: Discovers all 6 canonical refueling stages (`3, 9, 11, 16, 19, 21`) from ROM event streams (`command == 14`) and cycles through shuffled bags without adjacent repeats across cycle boundaries.
+- **Experimental tanker variant cycle (`CustomStage::VariantPicker`)**: Cycles through a supplied list in shuffled bags without adjacent repeats. The synthetic fixture passes. Against the arcade ROM, the command 14 scan also matches sequence resets, so the six-stage discovery check fails.
 
 ### Pillar 3: Declarative Scene Layers & Guidance HUD ([`Frontend::CustomStageHud`](../src/main/frontend/custom_stage_hud.hpp))
 
@@ -57,6 +57,25 @@ Rendered as a non-intrusive SDL3 overlay inside `afterburner2`'s safe viewport w
 ---
 
 ## 3. Loading Custom Stages
+
+### Bundled stages by completion status
+
+Status reflects the strongest recorded check for each stage. The scripted
+checks use the [custom-stage regression](../tests/custom_stage_rom_regression.cpp)
+or the Windows runs reported in [PR #30](https://github.com/duduke/AfterBurner2-Recomp/pull/30).
+Manual start-to-finish play and difficulty tuning remain open for the catalog.
+The current real-ROM regression stops at tanker-stage discovery before reaching
+the live-session checks.
+
+| Status | Stages | Recorded evidence |
+| --- | --- | --- |
+| Scripted sequence completed | [Tanker rendezvous](../assets/custom_stages/refuel.json), [carrier landing](../assets/custom_stages/carrier-landing.json), [carrier takeoff](../assets/custom_stages/carrier-takeoff.json), [runway landing](../assets/custom_stages/runway-landing.json), [runway takeoff](../assets/custom_stages/runway-takeoff.json), [jungle landing](../assets/custom_stages/jungle-landing.json), [jungle takeoff](../assets/custom_stages/jungle-takeoff.json), [layered runway](../assets/custom_stages/layered-runway.json) | The regression drives the interactive controller to success. The first seven also have built-in presets. |
+| Scripted objective achieved | [Leviathan](../assets/custom_stages/packs/leviathan/stage.json) | A Windows run reached boss destruction, bonus and stage advance using temporary invulnerability. |
+| Scripted objective achieved | [Night Raid](../assets/custom_stages/packs/night-raid/stage.json) | A Windows run met the kill target and awarded the mission bonus. |
+| Landing outcomes exercised | [Carrier Recovery](../assets/custom_stages/packs/carrier-recovery/stage.json) | Windows runs recorded a three-wire trap, a short touchdown and a bolter. Full sortie completion remains open. |
+| Completion unverified | [Canyon Combat](../assets/custom_stages/canyon-combat.json), [Twilight Trench Run](../assets/custom_stages/twilight-trench-run.json) | The live-session regression targets a 960-frame window per stage. |
+| Completion unverified | [Iron Trench](../assets/custom_stages/packs/iron-trench/stage.json), [Sunset Strike](../assets/custom_stages/packs/sunset-strike/stage.json), [Player Runway Landing](../assets/custom_stages/player-runway-landing.json) | Windows load-and-run smoke coverage. |
+| Completion unverified | [Naval Assault](../assets/custom_stages/packs/naval-assault/stage.json), [Storm Front](../assets/custom_stages/packs/storm-front/stage.json), [Urban Trench](../assets/custom_stages/packs/urban-trench/stage.json) | Windows runs exercised each pack's encounters or weather. |
 
 > **Authoring with Claude Code:** the project skill
 > [`.claude/skills/custom-stage-author`](../.claude/skills/custom-stage-author/SKILL.md)

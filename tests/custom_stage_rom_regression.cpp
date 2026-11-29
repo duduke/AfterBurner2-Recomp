@@ -479,8 +479,21 @@ void test_rom_view_compilation(const Roms& canonical) {
         compiled_events.emplace_back(t, cmd);
     }
     require(compiled_events.size() >= 4, "CustomStage::RomView lost spliced custom events");
-    require(compiled_events.front().first == 5 && compiled_events.front().second == 17,
-            "CustomStage::RomView did not splice custom event (tick=5, cmd=17) at start");
+    // Real stages can have donor events at tick zero. Verify the entire splice
+    // against the source stream instead of assuming the first event is custom.
+    std::vector<std::pair<uint16_t, uint8_t>> expected_events;
+    const auto event_donor = StageCatalog::get(canonical, def.source_stage);
+    for (uint32_t cursor = event_donor.events;; cursor += 8) {
+        const uint16_t tick = StageCatalog::Detail::word(canonical, cursor);
+        if (tick == 0xffff) break;
+        const uint8_t cmd = canonical.maincpu.rom[cursor + 2];
+        if (cmd != 18) expected_events.emplace_back(tick, cmd);
+    }
+    for (const auto& event : def.custom_events) expected_events.emplace_back(event.tick, event.command);
+    std::stable_sort(expected_events.begin(), expected_events.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    require(compiled_events == expected_events,
+            "CustomStage::RomView did not splice the custom and donor events in order");
     require(compiled_events.back().second == 12,
             "CustomStage::RomView event stream does not end with stage-completion command 12");
 

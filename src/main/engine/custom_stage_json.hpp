@@ -2,6 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#ifdef __ANDROID__
+#include <cerrno>
+#include <cstdlib>
+#include <locale.h>
+#include <type_traits>
+#endif
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -247,9 +253,23 @@ struct Json {
                     digits();
                 }
                 v.kind = Kind::number;
+#ifdef __ANDROID__
+                // The pinned Android NDK lacks floating-point from_chars.
+                static const std::unique_ptr<std::remove_pointer_t<locale_t>, decltype(&freelocale)>
+                    numeric_locale(newlocale(LC_NUMERIC_MASK, "C", nullptr), freelocale);
+                if (!numeric_locale) error();
+                const std::string token(s.substr(begin, p - begin));
+                char* end = nullptr;
+                errno = 0;
+                v.number = strtod_l(token.c_str(), &end, numeric_locale.get());
+                if (end != token.c_str() + token.size() || !std::isfinite(v.number) ||
+                    (errno == ERANGE && v.number == 0))
+                    error();
+#else
                 const auto result = std::from_chars(s.data() + begin, s.data() + p, v.number);
                 if (result.ec != std::errc{} || result.ptr != s.data() + p || !std::isfinite(v.number))
                     error();
+#endif
                 return v;
             }
         } parser{source};

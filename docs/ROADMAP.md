@@ -229,7 +229,10 @@ the decoder needs extending; in a data table it's expected.
   evidence is in the
   [28 October gate](ENGINE_NOTES.md#completed-macoswindows-integration-gate-2026-10-28);
   finite checks do not establish whole-game fidelity or sustained performance.
-- Custom stage experiments remain isolated on
+- The board-driven custom-stage implementation and external packs are on `main`
+  after [PR #30](https://github.com/duduke/AfterBurner2-Recomp/pull/30). See the
+  [bundled stage completion status](CUSTOM_STAGES.md#bundled-stages-by-completion-status).
+  The earlier standalone prototype remains on
   [codex/custom-stage-prototype](https://github.com/duduke/AfterBurner2-Recomp/tree/codex/custom-stage-prototype).
   Android/TV host implementation is in progress. Linux Preview 7 x86-64/ARM64
   packages are available; hardware/performance acceptance and remaining object-audio coverage stay open below.

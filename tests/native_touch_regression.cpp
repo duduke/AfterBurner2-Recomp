@@ -65,7 +65,7 @@ int main()try {
     finger(SDL_EVENT_FINGER_MOTION,10,targets[Touch::cannon].x,targets[Touch::cannon].y);
     require(!touch.read(2).cannon,"show finger drag presses a weapon");
     down(11,Touch::cannon);require(touch.read(2).cannon,"shown controls remain disabled");touch.clear();
-    for(float aspect:{4.f/3,16.f/9,16.f/10,21.f/9}) {
+    for(float aspect:{1.f,4.f/3,16.f/9,16.f/10,21.f/9}) {
         const auto t=Touch::layout(aspect);
         for(int c=0;c<Touch::none;++c) {
             require(Touch::hit(t[c].x,t[c].y,aspect)==c,"layout center hit mismatch");
@@ -73,7 +73,19 @@ int main()try {
             if(c!=Touch::stick && c!=Touch::throttle)
                 require(Touch::hit(t[c].x+t[c].radius*.9f/aspect,t[c].y+t[c].radius*.9f,aspect)!=c,"round button accepts square corner");
         }
-        require(t[Touch::cannon].y<t[Touch::stick].y && t[Touch::missile].y==t[Touch::cannon].y,"weapons not above joystick");
+        const auto& gun=t[Touch::cannon];
+        const auto& missile=t[Touch::missile];
+        const auto& slider=t[Touch::throttle];
+        const float slider_top=slider.y-Touch::throttle_half-Touch::cap_radius;
+        require(gun.y==missile.y && gun.y+gun.radius<slider_top && missile.y+missile.radius<slider_top,
+                "weapons overlap the throttle travel area");
+        require(gun.x>.5f && (missile.x-gun.x)*aspect>gun.radius+missile.radius && missile.x==slider.x,
+                "weapons must sit side by side above the right throttle");
+        require(t[Touch::menu].y+t[Touch::menu].radius<gun.y-gun.radius,
+                "weapons overlap the top controls");
+        require(Touch::hit(slider.x,slider.y-Touch::throttle_half,aspect)==Touch::throttle &&
+                Touch::hit(slider.x,slider.y+Touch::throttle_half,aspect)==Touch::throttle,
+                "throttle endpoints must remain touchable");
         require(t[Touch::coin].x<t[Touch::start].x && t[Touch::start].x<t[Touch::menu].x && t[Touch::start].x==.5f,"top controls not centered");
     }
     auto* surface=SDL_CreateSurface(1280,720,SDL_PIXELFORMAT_RGBA32);
@@ -95,7 +107,8 @@ int main()try {
     require(lit(Touch::visibility),"hidden overlay has no show button");
     for(int c=0;c<Touch::visibility;++c)require(!lit(static_cast<Touch::Control>(c)),"hidden overlay still draws controls");
     down(13,Touch::visibility);touch.draw(renderer);SDL_RenderPresent(renderer);
-    require(lit(Touch::stick) && lit(Touch::cannon),"show does not redraw controls");
+    require(lit(Touch::stick) && lit(Touch::cannon) && lit(Touch::missile) && lit(Touch::throttle),
+            "show does not redraw the flight controls");
     SDL_DestroyRenderer(renderer);SDL_DestroySurface(surface);
     auto dir=std::filesystem::temp_directory_path()/"ab2-touch-import-test";std::filesystem::create_directories(dir);
     auto source=dir/"input.zip",destination=dir/"import.zip";
