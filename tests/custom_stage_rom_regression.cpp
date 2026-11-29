@@ -131,7 +131,16 @@ void build_synthetic_rom(Roms& rom) {
                 rom.maincpu.rom[events + record * 8 + byte] = uint8_t(stage + record + byte);
             Shuffle::Detail::write16(rom, events + record * 8, uint16_t((record + 1) * 10));
         }
-        rom.maincpu.rom[events + 2] = (stage == 2 || stage == 8 || stage == 10 || stage == 15 || stage == 18 || stage == 20) ? 14 : 17;
+        rom.maincpu.rom[events + 2] = 17;
+        if (stage == 2 || stage == 8 || stage == 10 || stage == 15 || stage == 18 || stage == 20) {
+            rom.maincpu.rom[events + 2] = 0;
+            Shuffle::Detail::write16(rom, events + 4, 4);
+        } else if (stage == 0) {
+            rom.maincpu.rom[events + 2] = 14; // Sequence reset.
+        } else if (stage == 1) {
+            rom.maincpu.rom[events + 2] = 0;
+            Shuffle::Detail::write16(rom, events + 4, 8); // Other music transition.
+        }
         rom.maincpu.rom[events + 10] = 18; // command 18 must be stripped
         rom.maincpu.rom[events + 18] = 12; // terminal command 12
         Shuffle::Detail::write16(rom, events + 24, 0xffff);
@@ -560,7 +569,8 @@ void test_rom_view_compilation(const Roms& canonical) {
 
 void test_variant_picker(const Roms& canonical) {
     const auto variants = CustomStage::VariantPicker::discover_tanker_stages(canonical);
-    require(variants.size() == 6, "discover_tanker_stages did not find 6 tanker stages");
+    const std::vector<unsigned> expected{3, 9, 11, 16, 19, 21};
+    require(variants == expected, "discover_tanker_stages did not find stages 3, 9, 11, 16, 19, and 21");
 
     CustomStage::VariantPicker picker_a(12345u);
     CustomStage::VariantPicker picker_b(12345u);

@@ -44,7 +44,7 @@ For interactive `landing`, `takeoff`, `refuel`, and `combat` objectives, `Intera
   - **Carrier (`$29C09C == 15`)**: While the player is in `Phase::ready` or `servicing()` during carrier state 2 (`$FFFF90B0 == 2`), `sync_board` holds the state-2 countdown timer `$FFFF90AE` at `0`. Once the player arms and advances throttle to full power (`>= 0.95`), `sync_board` sets `$FFFF90AE = 19` to trigger catapult launch (`$10538`).
   - **Airbase Runway (`$29C09C == 16`, `$111BE` -> `$1122E`)**: Locates the active `$1122E` sequence object in `$FFFFA000..$FFFFDFFF`. When the aircraft is parked in state 8 (`+40 == 8`) and missile reload (`$FFFF9100` / `$FFFF90FF`) has finished, `sync_board` holds the state-8 departure timer (`+42`) at `30` until the player applies full throttle.
 - **Seamless Landing -> Rearm Service -> Takeoff Cycle**: Landing stages transition through `approach` -> `rollout` -> `service` (missile reload) -> `taxi` (on carriers) -> `ready` (full-throttle gate) -> `accelerating` -> `climb` -> `success`.
-- **Experimental tanker variant cycle (`CustomStage::VariantPicker`)**: Cycles through a supplied list in shuffled bags without adjacent repeats. The synthetic fixture passes. Against the arcade ROM, the command 14 scan also matches sequence resets, so the six-stage discovery check fails.
+- **Experimental tanker variant cycle (`CustomStage::VariantPicker`)**: Finds stages with command 0 and a word of 4 at event offset +4. The ROM takes this branch to set the tanker flag. In the arcade ROM these are stages 3, 9, 11, 16, 19 and 21. The picker cycles through the supplied list in shuffled bags without adjacent repeats.
 
 ### Pillar 3: Declarative Scene Layers & Guidance HUD ([`Frontend::CustomStageHud`](../src/main/frontend/custom_stage_hud.hpp))
 
@@ -64,8 +64,6 @@ Status reflects the strongest recorded check for each stage. The scripted
 checks use the [custom-stage regression](../tests/custom_stage_rom_regression.cpp)
 or the Windows runs reported in [PR #30](https://github.com/duduke/AfterBurner2-Recomp/pull/30).
 Manual start-to-finish play and difficulty tuning remain open for the catalog.
-The current real-ROM regression stops at tanker-stage discovery before reaching
-the live-session checks.
 
 | Status | Stages | Recorded evidence |
 | --- | --- | --- |
@@ -73,7 +71,7 @@ the live-session checks.
 | Scripted objective achieved | [Leviathan](../assets/custom_stages/packs/leviathan/stage.json) | A Windows run reached boss destruction, bonus and stage advance using temporary invulnerability. |
 | Scripted objective achieved | [Night Raid](../assets/custom_stages/packs/night-raid/stage.json) | A Windows run met the kill target and awarded the mission bonus. |
 | Landing outcomes exercised | [Carrier Recovery](../assets/custom_stages/packs/carrier-recovery/stage.json) | Windows runs recorded a three-wire trap, a short touchdown and a bolter. Full sortie completion remains open. |
-| Completion unverified | [Canyon Combat](../assets/custom_stages/canyon-combat.json), [Twilight Trench Run](../assets/custom_stages/twilight-trench-run.json) | The live-session regression targets a 960-frame window per stage. |
+| Completion unverified | [Canyon Combat](../assets/custom_stages/canyon-combat.json), [Twilight Trench Run](../assets/custom_stages/twilight-trench-run.json) | The real-ROM live-session regression ran 960 frames per stage. |
 | Completion unverified | [Iron Trench](../assets/custom_stages/packs/iron-trench/stage.json), [Sunset Strike](../assets/custom_stages/packs/sunset-strike/stage.json), [Player Runway Landing](../assets/custom_stages/player-runway-landing.json) | Windows load-and-run smoke coverage. |
 | Completion unverified | [Naval Assault](../assets/custom_stages/packs/naval-assault/stage.json), [Storm Front](../assets/custom_stages/packs/storm-front/stage.json), [Urban Trench](../assets/custom_stages/packs/urban-trench/stage.json) | Windows runs exercised each pack's encounters or weather. |
 
@@ -284,7 +282,7 @@ Two existing names are misleading, because of what the ROM turned out to do:
 | --- | --- |
 | `enemy_stage`, `enemy_waves` | The stream at descriptor+8: **ground objects and scenery**, not aircraft |
 | `scenery_stage` | The stream at descriptor+12: **air enemy waves**, not scenery. Stage 8 has none |
-| `music_transition` | Also switches air enemies. Sub-code 12 (the third param) turns them off, and 0 turns them on. It restarts the stage's music command either way |
+| `music_transition` | Also switches air enemies. Sub-code 12 (the third param) turns them off, and 0 turns them on. Sub-code 4 sets the tanker flag. The handler restarts the stage's music command |
 
 So to add fighters to a stage that has none, as
 [`iron-trench`](../assets/custom_stages/packs/iron-trench/stage.json) does:
@@ -607,7 +605,7 @@ Custom stages are validated against [`assets/custom_stages/stage.schema.json`](.
 | `11` | `set_cloud_control` | `$DEBC` -> `$DFBC` | Writes byte `3(A0)` to `$FFFF8D6A` |
 | `12` | `stage_advance` | `$DEC0` -> `$DFC4` | Clears `$29C006`, increments `$29C060`, advances stage |
 | `13` | `set_camera_bounds` | `$DEC4` -> `$E022` | Writes byte `3(A0)` -> `$29C0EF`, word `4(A0)` -> `$29C0E6`, word `6(A0)` -> `$29C0E8` |
-| `14` | `refuel` | `$DEC8` -> `$E03C` | `CLR.W ($29C0CC).L` |
+| `14` | `refuel` | `$DEC8` -> `$E03C` | `CLR.W ($29C0CC).L` resets the sequence mode |
 | `15` | `set_stage_mode` (`landing`) | `$DECC` -> `$E044` | Writes 16-bit word `4(A0)` to `$29C0CC` |
 | `16` | `special_road_exit` | `$DED0` -> `$E062` | `MOVE.W #$0402,($29C320).L; BSET #5,($29C200).L` |
 | `17` | `special_road_enter` | `$DED4` -> `$E074` | `MOVE.W #$0480,($29C320).L; BCLR #5,($29C200).L` |

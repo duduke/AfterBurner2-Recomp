@@ -16502,3 +16502,18 @@ steering and fire. The host overlay preview is under
 `build/android-touch-layout-preview.png`. The ARM64 APK build and package
 checks are in `build/android-touch-layout-final-build.log`. Hardware validation
 remains open after ADB enumeration failed.
+
+### Tanker-stage discovery (2026-11-29)
+
+Stage event command 0 dispatches at `$DEE4` using the word at event offset +4.
+Offset 4 takes the branch to `$DEFC` and sets `$FFFF90FE` bit 0 at `$DF0A`.
+The player handler at `$98C0` uses that bit to enter the tanker sequence at
+`$161B8`. Command 14 clears `$29C0CC` in `$E03C`, so scanning for that command
+previously admitted stages containing sequence resets.
+
+The read-only stage scan now identifies exactly stages 3, 9, 11, 16, 19 and 21
+from the arcade ROM event streams. `test-custom-stages` and
+`verify-custom-stages-rom` passed in `build/workflow/20261129T102526.561358Z/`,
+including 960 live-session frames each for Twilight Trench Run and Canyon
+Combat. Restoring the command 14 predicate failed the exact-stage assertion in
+`build/workflow/20261129T102555.944742Z/`.

@@ -10,6 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 ROM_MUTATIONS = [
     (
+        "tanker-discovery-matches-reset",
+        "if (cmd == 0u && StageCatalog::Detail::word(rom, ev + 4u) == 4u) {",
+        "if (cmd == 14u) {",
+    ),
+    (
         "retain-command-18",
         "if (!def.replace_events && rec.command != 18u)",
         "if (!def.replace_events)",

@@ -63,12 +63,15 @@ public:
             for (unsigned n = 0; n < 8192u && ev + 8u <= rom.maincpu.length; ++n, ev += 8u) {
                 if (StageCatalog::Detail::word(rom, ev) == 0xffffu) break;
                 const uint8_t cmd = rom.maincpu.rom[ev + 2u];
-                if (cmd == 14u) { found.push_back(s); break; }
                 if (cmd == 12u) break;
+                // $DEE4 dispatches command 0 by the word at +4. Offset 4
+                // reaches $DEFC, where $DF0A sets tanker flag $FFFF90FE bit 0.
+                if (cmd == 0u && StageCatalog::Detail::word(rom, ev + 4u) == 4u) {
+                    found.push_back(s);
+                    break;
+                }
             }
         }
-        if (found.empty())
-            return {3u, 9u, 11u, 16u, 19u, 21u};
         return found;
     }
 
