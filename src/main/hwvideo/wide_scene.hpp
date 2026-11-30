@@ -3,12 +3,14 @@
 #include "hwvideo/ground_horizon.hpp"
 #include "hwvideo/hud_scene.hpp"
 #include "hwvideo/player_aircraft.hpp"
+#include "hwvideo/aircraft_exhaust.hpp"
 #include "hwvideo/hwroad.hpp"
 #include "hwvideo/hwpalette.hpp"
 #include "hwvideo/screen.hpp"
 #include "roms.hpp"
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <vector>
 
 namespace Presentation {
@@ -24,6 +26,7 @@ public:
         bool ready{};std::span<const uint16_t> ground_indices;
         HudScene hud;
         PlayerAircraftScene player;
+        bool exhaust_aligned{};
     };
     explicit WideScene(const Roms& rom,unsigned width=398):w(width),margin((width-320)/2),
         road(0x1700,0x1720,0x1780,-166),palette(8192),
@@ -39,8 +42,11 @@ public:
         background.assign(w*224,0xff000000);sprites.assign(w*224,0);protection.assign(w*224,0);
         for(auto& r:row_fragments)r.clear();row_heads.assign(w*224,UINT32_MAX);heads.assign(w*224,UINT32_MAX);seen.fill(false);
         fragments.clear();hud_clips.clear();hud_raw.clear();hud_occlusion_pixels.clear();
-        player_draws.clear();player_visibility.clear();player_bank.clear();
+        player_draws.clear();player_visibility.clear();player_bank.clear();exhaust_aligned=false;
         last_frame=0;last_ns=0;loaded_tile_gen=loaded_palette_gen=0;ready=false;primary_frame_open=false;
+    }
+    void aircraft_exhaust(std::function<std::optional<AircraftExhaust>(const PlayerAircraftDraw&)> lookup){
+        exhaust_lookup=std::move(lookup);
     }
     void player_aircraft(bool enabled,unsigned translucent_effects=0,
             std::span<const unsigned> supported_roots={}){
@@ -55,7 +61,7 @@ public:
         if(primary_frame_open)throw std::logic_error("Primary frame has not completed");
         if(frame<last_frame || original_hud!=last_original_hud)reset();
         if(frame==last_frame)return;
-        last_frame=frame;last_original_hud=original_hud;hud_clips.clear();player_draws.clear();player_visibility.clear();
+        last_frame=frame;last_original_hud=original_hud;hud_clips.clear();player_draws.clear();player_visibility.clear();exhaust_aligned=false;
         if(!original_hud){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         const SceneClip* prev=nullptr;
         for(const auto& c:clips){
@@ -78,7 +84,7 @@ public:
             if(frame<last_frame || original_hud!=last_original_hud)reset();
             if(frame==last_frame)throw std::logic_error("Primary frame already completed");
             last_frame=frame;last_original_hud=original_hud;primary_options=options;primary_frame_open=true;
-            hud_clips.clear();player_draws.clear();player_visibility.clear();ready=false;
+            hud_clips.clear();player_draws.clear();player_visibility.clear();exhaust_aligned=false;ready=false;
             if(!original_hud){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         }
         if(c.ns<last_ns)throw std::invalid_argument("Unordered primary scene clips");
@@ -89,7 +95,7 @@ public:
         if(frame!=last_frame)throw std::logic_error("Primary frame completion mismatch");
         ready=std::all_of(seen.begin(),seen.end(),[](bool x){return x;});flatten();primary_frame_open=false;
     }
-    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility}};}
+    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},exhaust_aligned};}
     void profile_scene(bool enabled){profile_enabled=enabled;}
     const std::array<double,4>& profile_counters()const{return profile_costs;}
 private:
@@ -115,13 +121,16 @@ private:
     bool player_enabled{};
     unsigned player_translucent_effects{};
     std::vector<unsigned> player_supported_roots;
+    std::function<std::optional<AircraftExhaust>(const PlayerAircraftDraw&)> exhaust_lookup;
+    std::vector<SpriteShift> exhaust_shifts;
+    bool exhaust_aligned{};
     std::array<bool,224> seen{};uint64_t last_frame{},last_ns{},loaded_tile_gen{},loaded_palette_gen{};bool ready{};
     bool last_original_hud{true};
     bool primary_frame_open{};unsigned primary_options{};
     static uint32_t argb(RGB888 p){return 0xff000000|uint32_t(p.r)<<16|uint32_t(p.g)<<8|p.b;}
     void draw(const SceneClip& c,bool corrected,bool extend_visibility,bool original_hud,const SceneClip* prev=nullptr,const Screen::ViewportLayers* primary=nullptr){
         auto phase_started=profile_stamp();
-        projected.clear();anchors.clear();std::span<const uint8_t> bank=c.sprites;
+        projected.clear();anchors.clear();exhaust_shifts.clear();std::span<const uint8_t> bank=c.sprites;
         if(w>320&&extend_visibility&&!c.extended_sprites.empty()){
             projected.resize((c.extended_sprites.size()+1)*16);anchors.assign(c.extended_sprites.size()+1,INT32_MIN);
             for(unsigned i=0;i<c.extended_sprites.size();++i){std::copy(c.extended_sprites[i].bytes.begin(),c.extended_sprites[i].bytes.end(),projected.begin()+i*16);anchors[i]=c.extended_sprites[i].x;}
@@ -194,14 +203,14 @@ private:
         profile_charge(1,phase_started);
         std::copy(indices.begin()+c.top*w,indices.begin()+(c.bottom+1)*w,ground_indices.begin()+c.top*w);
         const bool boost=full_throttle_flame(c.mode,c.throttle);
-        if(player_enabled)bank=replace_player(bank,c.top,c.bottom,boost,original_hud);
+        if(player_enabled)bank=replace_player(bank,c.top,c.bottom,boost,original_hud,c.mode==0x10);
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind){
             const unsigned i=y*w+unsigned(x+int(margin));raw[i]=word;
             if(kind==Effect::afterburner&&!boost)kind=Effect::opaque;
             const bool visible=(1<<((word>>12)&3))>priority[i];
             const unsigned pen=!visible?indices[i]:(word&0x400f)==0x400a?indices[i]+palette.num_entries():word&0xfff;
             append_fragment(row_fragments[y],row_heads[i],{colors[pen],UINT32_MAX,uint32_t(!visible?Effect::background:(word&0x400f)==0x400a?Effect::shadow:kind),word});
-        },-int(margin),int(w-margin)-1,anchors);
+        },-int(margin),int(w-margin)-1,anchors,exhaust_shifts);
         for(unsigned i=c.top*w;i<(c.bottom+1)*w;++i){
             background[i]=colors[indices[i]];const auto word=raw[i];
             const bool visible=word!=0xffff&&(1<<((word>>12)&3))>priority[i];
@@ -212,7 +221,7 @@ private:
         }
         profile_charge(2,phase_started);
     }
-    std::span<const uint8_t> replace_player(std::span<const uint8_t> bank,unsigned top,unsigned bottom,bool boost,bool original_hud){
+    std::span<const uint8_t> replace_player(std::span<const uint8_t> bank,unsigned top,unsigned bottom,bool boost,bool original_hud,bool flight){
         std::optional<PlayerAircraftDraw> candidate;unsigned selected=0,priority_mark=0;
         for(unsigned slot=0;slot<bank.size()/16;++slot){
             std::array<uint16_t,8>d{};for(unsigned i=0;i<8;++i)d[i]=uint16_t(bank[slot*16+i*2])<<8|bank[slot*16+i*2+1];
@@ -238,6 +247,14 @@ private:
         if(draw.x<0 || draw.x+int(draw.width)>320)return bank;
         const int left=std::max(0,draw.x),right=std::min(320,draw.x+int(draw.width));
         if(left>=right)return bank;
+        if(flight && exhaust_lookup){
+            if(const auto nozzles=exhaust_lookup(draw)){
+                std::array<size_t,2> slots{};
+                bool inside_native=false;
+                if(align_aircraft_exhaust(bank,sprite_rom,assets,anchors,*nozzles,exhaust_shifts,slots,inside_native)==ExhaustAlignment::unmatched)
+                    return bank;
+            }
+        }
         std::array<uint8_t,320*224> visibility{};
         for(unsigned y=draw.top;y<=draw.bottom;++y)for(int x=left;x<right;++x){
             const unsigned i=y*320+unsigned(x),wide=y*w+unsigned(x)+margin;
@@ -255,8 +272,16 @@ private:
             if(visibility[i] && ((word&0x400f)==0x400a ||
                 (player_translucent_effects&(1u<<unsigned(kind)))))unsupported_effect=true;
             visibility[i]=0;
-        },-int(margin),int(w-margin)-1,anchors.empty()?std::span<const int>{}:std::span<const int>(anchors).subspan(selected+1));
-        if(unsupported_effect || std::none_of(visibility.begin(),visibility.end(),[](uint8_t value){return value!=0;}))return bank;
+        },-int(margin),int(w-margin)-1,anchors.empty()?std::span<const int>{}:std::span<const int>(anchors).subspan(selected+1),
+            exhaust_shifts.empty()?std::span<const SpriteShift>{}:std::span<const SpriteShift>(exhaust_shifts).subspan(selected+1));
+        const bool visible_aircraft=std::any_of(visibility.begin(),visibility.end(),[](uint8_t value){return value!=0;});
+        // At small LODs the paired flames can cover the entire airframe.
+        // The exhaust still owns its registered positions in that frame.
+        if(unsupported_effect || (!visible_aircraft && exhaust_shifts.empty())){
+            exhaust_shifts.clear();
+            return bank;
+        }
+        exhaust_aligned|=!exhaust_shifts.empty();
         draw.mask_offset=player_visibility.size();player_draws.push_back(draw);
         player_visibility.insert(player_visibility.end(),visibility.begin(),visibility.end());
         player_bank.assign(bank.begin(),bank.end());player_bank[selected*16]|=0x40;

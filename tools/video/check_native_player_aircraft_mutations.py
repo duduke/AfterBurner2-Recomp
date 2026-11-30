@@ -58,9 +58,12 @@ MUTATIONS = [
     ),
 ]
 PACK_MUTATIONS = [
+    ("full-pack-software-budget", "native_player_aircraft.hpp",
+     "(software_renderer?72u:32u)*1024*1024", "32u*1024*1024",
+     "22-pose HD pack exceeded texture budget"),
     ("registered-pivot", "native_player_aircraft.hpp",
-     "const float sample_x=found->registration.art_pivot.x-native_pivot.x*scale.x;",
-     "const float sample_x=found->registration.art_pivot.x;",
+     "pose.registration.art_pivot.x-native_pivot.x*scale.x,",
+     "pose.registration.art_pivot.x,",
      "registered aircraft art/native pivot did not set the authored silhouette origin"),
     ("registered-source-bounds", "native_player_aircraft.hpp",
      "x1=std::min(float(end),art_right);", "x1=float(end);",
@@ -69,7 +72,7 @@ PACK_MUTATIONS = [
      "pack_textures[pose_index].get()", "pack_textures[0].get()",
      "registered aircraft selected the wrong pose texture"),
     ("registered-lod", "native_player_aircraft.hpp",
-     "if(lod!=found->lods.end() && lod->native_pivot.x<=item.source_width && lod->native_pivot.y<=item.source_height) {", "if(false) {",
+     "if(lod!=pose.lods.end() && lod->native_pivot.x<=item.source_width && lod->native_pivot.y<=item.source_height) {", "if(false) {",
      "aircraft ignored explicit LOD pivot or scale"),
     ("registered-lod-fallback", "native_player_aircraft.hpp",
      "lod->native_pivot.x<=item.source_width && lod->native_pivot.y<=item.source_height", "true",

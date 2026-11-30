@@ -116,6 +116,20 @@ class NativePlayerAircraft {
             item.top<=item.bottom && item.bottom<224 && item.mask_offset<=scene.visibility.size() &&
             scene.visibility.size()-item.mask_offset>=320*224;
     }
+    static SDL_FRect sampling_rect(const AircraftPose& pose,const Presentation::PlayerAircraftDraw& item) {
+        auto native_pivot=pose.registration.native_pivot;
+        auto scale=pose.registration.pixels_per_native;
+        unsigned base_width=pose.base_width,base_height=pose.base_height;
+        const auto lod=std::find_if(pose.lods.begin(),pose.lods.end(),[&](const auto& entry){return entry.frame_address==item.frame_address;});
+        // The ROM match owns actual LOD dimensions. An incompatible override
+        // uses the base registration for both artwork and exhaust.
+        if(lod!=pose.lods.end() && lod->native_pivot.x<=item.source_width && lod->native_pivot.y<=item.source_height) {
+            native_pivot=lod->native_pivot;scale=lod->pixels_per_native;
+            base_width=item.source_width;base_height=item.source_height;
+        }
+        return {pose.registration.art_pivot.x-native_pivot.x*scale.x,
+            pose.registration.art_pivot.y-native_pivot.y*scale.y,base_width*scale.x,base_height*scale.y};
+    }
     void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width) {
         const float origin=(viewport_width-320)*0.5f;
         for(const auto& item:scene.draws) {
@@ -125,20 +139,7 @@ class NativePlayerAircraft {
                item.source_width>4096 || item.source_height>4096)
                 throw std::invalid_argument("Invalid registered aircraft rectangle or ownership mask");
             const size_t pose_index=size_t(found-pack_poses.begin());
-            auto native_pivot=found->registration.native_pivot;
-            auto scale=found->registration.pixels_per_native;
-            unsigned base_width=found->base_width,base_height=found->base_height;
-            const auto lod=std::find_if(found->lods.begin(),found->lods.end(),[&](const auto& entry){return entry.frame_address==item.frame_address;});
-            // The manifest cannot assert ROM LOD dimensions. If an optional
-            // override does not fit the actual matched source, use the pose's
-            // validated default instead of failing after native detachment.
-            if(lod!=found->lods.end() && lod->native_pivot.x<=item.source_width && lod->native_pivot.y<=item.source_height) {
-                native_pivot=lod->native_pivot;scale=lod->pixels_per_native;
-                base_width=item.source_width;base_height=item.source_height;
-            }
-            const float sample_x=found->registration.art_pivot.x-native_pivot.x*scale.x;
-            const float sample_y=found->registration.art_pivot.y-native_pivot.y*scale.y;
-            const float sample_width=base_width*scale.x,sample_height=base_height*scale.y;
+            const auto [sample_x,sample_y,sample_width,sample_height]=sampling_rect(*found,item);
             const auto& bounds=found->source;
             // Clip authored source bounds in normalized native coordinates.
             // Reflection is about the ROM frame, including its padding.
@@ -171,6 +172,20 @@ class NativePlayerAircraft {
         }
     }
 public:
+    std::optional<Presentation::AircraftExhaust> exhaust(const Presentation::PlayerAircraftDraw& draw) const {
+        const auto pose=std::find_if(pack_poses.begin(),pack_poses.end(),[&](const auto& item){return item.root_frame_address==draw.root_frame_address;});
+        if(pose==pack_poses.end() || !pose->align_exhaust)return {};
+        const auto sample=sampling_rect(*pose,draw);
+        const auto project=[&](float x,float y){return Presentation::ExhaustPoint{
+            draw.x+(draw.flip_x?1-x:x)*draw.width,draw.y+(draw.flip_y?1-y:y)*draw.height};};
+        Presentation::AircraftExhaust result{};
+        for(const auto& nozzle:pose->nozzles)if(nozzle.name=="left" || nozzle.name=="right"){
+            const float x=(nozzle.art.x-sample.x)/sample.w,y=(nozzle.art.y-sample.y)/sample.h;
+            if(x<0 || x>1 || y<0 || y>1)return {};
+            result[nozzle.name=="right"]={project(nozzle.native.x/pose->base_width,nozzle.native.y/pose->base_height),project(x,y)};
+        }
+        return result;
+    }
     explicit NativePlayerAircraft(SDL_Renderer* renderer):renderer(renderer),
         software_renderer(SDL_GetRendererName(renderer) && std::string_view(SDL_GetRendererName(renderer))=="software"){}
     bool available()const{return bool(texture) || !pack_textures.empty();}
@@ -187,6 +202,9 @@ public:
             auto descriptions=AircraftPack::read(path);std::vector<Texture> next_textures;
             std::vector<Reflections> next_reflections;
             std::vector<unsigned> next_roots;size_t total_pixels=0;
+            // Software caches four orientations. Leave room for a full
+            // 22-pose pack at 1440x564 while retaining an aggregate limit.
+            const size_t pixel_budget=(software_renderer?72u:32u)*1024*1024;
             for(const auto& pose:descriptions) {
                 const auto image_path=AircraftPack::image_file(path,pose.image_path);Surface loaded;
 #if SDL_VERSION_ATLEAST(3,4,0)
@@ -197,7 +215,7 @@ public:
                 if(loaded->w<1 || loaded->h<1 || loaded->w>4096 || loaded->h>4096)
                     throw std::invalid_argument("Aircraft pack images must be at most 4096x4096");
                 total_pixels+=size_t(loaded->w)*loaded->h*(software_renderer?4u:1u);
-                if(total_pixels>32*1024*1024)throw std::invalid_argument("Aircraft pack exceeds 32 million texture pixels");
+                if(total_pixels>pixel_budget)throw std::invalid_argument("Aircraft pack exceeds renderer texture pixel budget");
                 if(pose.source.x+pose.source.w>loaded->w || pose.source.y+pose.source.h>loaded->h)
                     throw std::invalid_argument("Aircraft source rectangle is outside its image");
                 Surface rgba(SDL_ConvertSurface(loaded.get(),SDL_PIXELFORMAT_RGBA32));

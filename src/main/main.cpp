@@ -501,6 +501,7 @@ int main(int argc, char** argv)try
                 (value.explosions?(1u<<unsigned(Presentation::Effect::explosion)):0)|
                 (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
             wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
+            wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
         }
 
         if(accelerated_sprites()) {last_sprite_frame=UINT64_MAX;return true;}
@@ -535,6 +536,7 @@ int main(int argc, char** argv)try
             (value.explosions?(1u<<unsigned(Presentation::Effect::explosion)):0)|
             (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
         wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
+        wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
     };
     Frontend::NativePractice practice;
     menu->practice_allowed=recording_path.empty();

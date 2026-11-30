@@ -25,9 +25,12 @@ struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;
     std::span<const uint8_t> visibility;
 };
+struct ExhaustPoint {float x{},y{};};
+struct ExhaustNozzle {ExhaustPoint native,art;};
+using AircraftExhaust=std::array<ExhaustNozzle,2>;
 
-// The level neutral and gentle-bank roots come from main $28C94's pitch-2
-// table; sub $9E4 supplies their LODs. A pack must explicitly admit a root
+// Flight roots come from main $28C94's five pitch tables. Sub $9E4 supplies
+// their LODs. A pack must explicitly admit a root
 // before any of its hardware descriptors may be detached. The empty list
 // retains the original single-image prototype's neutral-only contract.
 // All geometry and hardware source addresses are read from the external ROM.
@@ -43,7 +46,8 @@ public:
             if(address+3>=main.size())return 0;
             return ((word(main,address)<<16)|word(main,address+2))&0xffffff;
         };
-        const unsigned table=pointer(0x28c94+2*4),root=pointer(table);
+        constexpr unsigned pitch_table=0x28c94, pitch_count=5, bank_count=5, record_size=16;
+        const unsigned table=pointer(pitch_table+2*4),root=pointer(table);
         if(!table || root!=0x100a0 || sub.size()<0x100b0)return;
         std::vector<int> offsets{0};
         for(unsigned zoom=1;zoom<64;++zoom){
@@ -51,7 +55,11 @@ public:
             const int delta=int16_t(word(sub,entry));
             if(std::find(offsets.begin(),offsets.end(),delta)==offsets.end())offsets.push_back(delta);
         }
+        std::vector<unsigned> roots;
         const auto add_family=[&](unsigned family_root){
+            if(family_root<0x10000 || family_root>=0x20000 || family_root%16 ||
+                std::find(roots.begin(),roots.end(),family_root)!=roots.end())return;
+            roots.push_back(family_root);
             std::vector<Frame> family;
             for(const int delta:offsets){
                 const int address=int(family_root)+delta;
@@ -65,12 +73,17 @@ public:
             }
             frames.insert(frames.end(),family.begin(),family.end());
         };
-        add_family(root);
-        // $99E4..$9A48 selects signed banks in 16-byte records. Both gentle
-        // directions reuse this source, with request bit 13 controlling the
-        // hardware source flip. Other pitch/bank roots remain unsupported.
-        if(table>=16 && pointer(table-16)==0x10230 && pointer(table+16)==0x10230)
-            add_family(pointer(table+16));
+        // $99E4..$9A48 selects signed banks in 16-byte records. Opposite
+        // banks share an authored root and the hardware flips the source.
+        for(unsigned pitch=0;pitch<pitch_count;++pitch){
+            const unsigned row=pointer(pitch_table+pitch*4);
+            if(row<bank_count*record_size || row+bank_count*record_size+3>=main.size())continue;
+            add_family(pointer(row));
+            for(unsigned bank=1;bank<=bank_count;++bank){
+                const unsigned delta=bank*record_size,bank_root=pointer(row+delta);
+                if(pointer(row-delta)==bank_root)add_family(bank_root);
+            }
+        }
     }
     bool available()const{return !frames.empty();}
 

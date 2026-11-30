@@ -452,6 +452,28 @@ int main(int argc,char** argv)try {
         }
         }
     }
-    std::cout<<"Native aircraft ("<<SDL_GetRendererName(renderer.get())<<"): transparent BMP/PNG bounds, registered source/pivot/nozzles/LOD, per-pose dispatch, transactional image/pack rejection, premultiplied alpha, flips, native/caller clips, malformed scenes and HD detail across 320/358/398/522 viewports passed.\n";
+    const auto full_path=directory.path/"full.aircraft";
+    auto flight_art=surface(1440,564);
+    constexpr SDL_Rect left_mark{120,120,480,300},right_mark{840,120,480,300};
+    require(SDL_FillSurfaceRect(flight_art.get(),&left_mark,SDL_MapSurfaceRGBA(flight_art.get(),224,32,48,255))&&
+        SDL_FillSurfaceRect(flight_art.get(),&right_mark,SDL_MapSurfaceRGBA(flight_art.get(),32,208,64,255)),
+        "full HD aircraft fixture fill failed");
+    save(flight_art,directory.path/"flight.bmp");
+    flight_art.reset();
+    std::string full_rows;
+    for(unsigned index=0;index<22;++index)
+        full_rows+=pose(0x10000+index*0x50,"flight.bmp","0 0 1440 564 120 48 720 282 60 24 12 11.75");
+    write_pack(full_path,full_rows);
+    require(aircraft.load(full_path)&&aircraft.supported_roots().size()==22,"22-pose HD pack exceeded texture budget");
+    fill_mask(visibility);
+    for(bool mirror:{false,true}){
+        place(draws[0],mirror);
+        draws[0].frame_address=draws[0].root_frame_address=aircraft.supported_roots().back();
+        clear(renderer.get());aircraft.draw(scene,320);
+        const auto frame=read(renderer.get());
+        require(near(pixel(frame,100,84),solid[mirror?1:0])&&near(pixel(frame,175,84),solid[mirror?0:1]),
+            "last HD pose did not render both bank orientations");
+    }
+    std::cout<<"Native aircraft ("<<SDL_GetRendererName(renderer.get())<<"): transparent BMP/PNG bounds, registered source/pivot/nozzles/LOD, per-pose dispatch, transactional image/pack rejection, premultiplied alpha, flips, native/caller clips, malformed scenes and HD detail across 320/358/398/522 viewports passed. 22 poses at 1440x564 loaded; last pose drew both bank orientations.\n";
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

@@ -16517,3 +16517,29 @@ from the arcade ROM event streams. `test-custom-stages` and
 including 960 live-session frames each for Twilight Trench Run and Canyon
 Combat. Restoring the command 14 predicate failed the exact-stage assertion in
 `build/workflow/20261129T102555.944742Z/`.
+
+### Imported Antigravity F-14 flight pack (2026-11-30)
+
+The opt-in `antigravity-f14-v1` pack contains the 22 user-supplied 1440×564
+RGBA images. Registration maps pitch and bank to the game's actual root IDs
+and fits the visible silhouette using uniform scale. PNG contents match the
+archive. The software draw check loaded the pack and produced visible art
+for all 275 signed pitch, bank and LOD combinations, including 125 mirrored
+draws. Stage 7 also started with the pack and produced a gameplay preview.
+Local evidence is in `build/f14-antigravity-import/`.
+
+### Antigravity F-14 exhaust registration (2026-11-30)
+
+All 22 authored poses now have left and right nozzle registrations. The
+presentation renderer matches the two native `$80` exhaust sprites, finds
+their visible bases near the original nozzles at the active LOD, and
+translates them to the authored openings. The sprite order, ROM flame
+animation and arcade board output are retained.
+
+`verify-player-aircraft-exhaust` checked 550 descriptor cases across both
+flame phases, 55 signed selections and five LODs, including 250 mirrored
+cases. It rendered successive cases through the presentation scene and compared
+the complete plume raster after each change. The live Stage 7 replay held
+native RGB, PCM and board time identical for 1,560 input frames and observed
+420 aligned frames across 16 roots, including 141 mirrored frames. The live
+trace exercised one LOD. Logs and previews are in `build/f14-exhaust/`.

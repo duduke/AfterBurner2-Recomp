@@ -40,8 +40,14 @@ void synthetic_assets(Roms& rom){
     pointer(rom.maincpu.rom,0x28c94+2*4,0x3000);
     pointer(rom.maincpu.rom,0x3000,0x100a0);
     pointer(rom.maincpu.rom,0x2ff0,0x10230);pointer(rom.maincpu.rom,0x3010,0x10230);
-    for(unsigned root:{0x100a0u,0x10230u})for(unsigned lod=0;lod<5;++lod){
-        const unsigned a=root+lod*16,w=lod?8:16,h=lod?4:8,pitch=w/8,start=(root==0x10230?1024:0)+lod*32;
+    pointer(rom.maincpu.rom,0x28c94+4*4,0x3200);
+    for(unsigned delta:{4u*16,5u*16}){
+        pointer(rom.maincpu.rom,0x3200-delta,0x10730);
+        pointer(rom.maincpu.rom,0x3200+delta,0x10730);
+    }
+    const std::array<unsigned,3> families{0x100a0u,0x10230u,0x10730u};
+    for(unsigned family=0;family<families.size();++family)for(unsigned lod=0;lod<5;++lod){
+        const unsigned a=families[family]+lod*16,w=lod?8:16,h=lod?4:8,pitch=w/8,start=family*1024+lod*32;
         word(rom.subcpu.rom,a,w);word(rom.subcpu.rom,a+2,h-1);word(rom.subcpu.rom,a+6,start);
         word(rom.subcpu.rom,a+8,pitch);word(rom.subcpu.rom,a+10,pitch*(h-1));
         for(unsigned y=0;y<h;++y)for(unsigned x=0;x<pitch;++x){
@@ -64,7 +70,7 @@ std::array<uint16_t,8> descriptor(const Roms& rom,unsigned frame,bool reverse=fa
     const unsigned pitch=read_word(rom.subcpu.rom,frame+8),h=read_word(rom.subcpu.rom,frame+2)+1;
     const int signed_pitch=negative_pitch?-int(pitch):int(pitch);
     const unsigned start=read_word(rom.subcpu.rom,frame+6)+(reverse?pitch-1:0)+(negative_pitch?read_word(rom.subcpu.rom,frame+10):0);
-    return {uint16_t(0x100+20),uint16_t(start),uint16_t((190+40)|((signed_pitch&127)<<9)),0x3200,
+    return {uint16_t((0x100+20)|read_word(rom.subcpu.rom,frame+4)),uint16_t(start),uint16_t((190+40)|((signed_pitch&127)<<9)),0x3200,
             uint16_t(0x200|(negative_pitch?0x1000:0)|(negative_x?0:0x2000)|(reverse?0:0x4000)|(negative_y?0:0x8000)),uint16_t(h-1),0xf2,0};
 }
 void put_sprite(Presentation::SceneClip& clip,unsigned slot,const std::array<uint16_t,8>& data){
@@ -101,6 +107,12 @@ void matcher_fixtures(Roms& rom){
     const auto gentle=descriptor(rom,0x10230);
     constexpr std::array<unsigned,1> missing{0x10400};
     require(!assets.match(gentle,0,223,INT32_MIN,missing),"missing authored pose lost Original fallback");
+    constexpr std::array<unsigned,1> steep{0x10730};
+    const auto far_bank=descriptor(rom,0x10730,true);
+    require(!assets.match(far_bank,0,223,INT32_MIN,registered),"partial pack admitted a steep bank");
+    const auto far_match=assets.match(far_bank,0,223,INT32_MIN,steep);
+    require(far_match&&far_match->root_frame_address==0x10730&&far_match->flip_x,
+        "highest pitch repeated-bank family did not match exactly once");
     // Either ROM-side bank pointer disagreement makes that family unsupported.
     // The neutral family remains available and unchanged.
     for(unsigned address:{0x2ff0u,0x3010u}){
@@ -365,8 +377,35 @@ void restore(Presentation::WideScene::View view,std::span<const Presentation::Sc
 }
 void integration(const std::filesystem::path& preview_path={}){
     constexpr unsigned physical_frames=3000;
-    const auto roots=loaded_roots();
+    auto roots=loaded_roots();
     require(roms.load_aburner2(),"ROMs required");
+    const auto main_image=roms.maincpu.rom;
+    const auto sub_image=roms.subcpu.rom;
+    const auto read_pointer=[&](unsigned address){
+        return ((read_word(main_image,address)<<16)|read_word(main_image,address+2))&0xffffff;
+    };
+    std::vector<unsigned> flight_roots;
+    std::vector<int> lods{0};
+    for(unsigned zoom=1;zoom<64;++zoom){
+        const int offset=int16_t(read_word(sub_image,0x9e8+zoom*8));
+        if(std::find(lods.begin(),lods.end(),offset)==lods.end())lods.push_back(offset);
+    }
+    for(unsigned pitch=0;pitch<5;++pitch)for(int bank=-5;bank<=5;++bank)
+        flight_roots.push_back(read_pointer(read_pointer(0x28c94+pitch*4)+bank*16));
+    auto unique_roots=flight_roots;
+    std::sort(unique_roots.begin(),unique_roots.end());
+    unique_roots.erase(std::unique(unique_roots.begin(),unique_roots.end()),unique_roots.end());
+    require(unique_roots.size()==22&&lods.size()==5,"real flight pose or LOD count changed");
+    const Presentation::PlayerAircraftAssets catalog({main_image,roms.maincpu.length},{sub_image,roms.subcpu.length});
+    for(unsigned slot=0;slot<flight_roots.size();++slot)for(int offset:lods){
+        const unsigned root=flight_roots[slot],frame=root+offset;
+        const bool mirrored=slot%11<5;
+        const auto match=catalog.match(descriptor(roms,frame,mirrored),0,223,INT32_MIN,unique_roots);
+        require(match&&match->root_frame_address==root&&match->frame_address==frame&&match->flip_x==mirrored,
+            "real flight pose or mirrored LOD failed to resolve");
+    }
+    std::cout<<"Player flight catalog: 55 signed selections, 22 unique roots, 5 LODs, 275 descriptor matches.\n";
+    if(preview_path.empty())roots=std::move(unique_roots);
     auto original_owner=std::make_unique<GameSession>(roms),captured_owner=std::make_unique<GameSession>(roms);
     auto& original=*original_owner;auto& captured=*captured_owner;
     captured.capture_wide_scene(true,320);

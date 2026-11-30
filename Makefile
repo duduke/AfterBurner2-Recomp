@@ -1639,6 +1639,13 @@ preview-player-aircraft: build/player_aircraft_presentation
 test: test-native-player-aircraft-mutations test-player-aircraft-mutations
 verify-stage1: verify-player-aircraft
 .PHONY: test-native-player-aircraft test-native-player-aircraft-mutations test-player-aircraft-mutations verify-player-aircraft preview-player-aircraft verify-gpu-player-aircraft
+CHECK_SRCS += tests/player_aircraft_exhaust_regression.cpp
+build/player_aircraft_exhaust_regression: $(call check_objs,tests/player_aircraft_exhaust_regression.cpp src/main/romloader.cpp src/main/roms.cpp src/main/hwvideo/hwroad.cpp src/main/hwvideo/hwtiles.cpp src/main/hwvideo/hwpalette.cpp)
+	$(CXX) $(CXXFLAGS) -pthread $^ -o $@ $(LIBS)
+verify-player-aircraft-exhaust: build/player_aircraft_exhaust_regression
+	SDL_VIDEODRIVER=dummy ./build/player_aircraft_exhaust_regression assets/player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft
+.PHONY: verify-player-aircraft-exhaust
+-include build/check_obj/tests/player_aircraft_exhaust_regression.d
 
 # Optional CRT modulation acts only on the final SDL game image.
 CHECK_SRCS += tests/native_crt_regression.cpp

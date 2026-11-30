@@ -1,0 +1,150 @@
+#include "frontend/native_player_aircraft.hpp"
+#include "hwvideo/aircraft_exhaust.hpp"
+#include "hwvideo/wide_scene.hpp"
+#include "roms.hpp"
+#include <iostream>
+#include <limits>
+#include <set>
+
+namespace {
+using namespace Presentation;
+void require(bool pass,const char* message){if(!pass)throw std::runtime_error(message);}
+unsigned word(const uint8_t* rom,unsigned address){return unsigned(rom[address])<<8|rom[address+1];}
+unsigned pointer(const uint8_t* rom,unsigned address){return ((word(rom,address)<<16)|word(rom,address+2))&0xffffff;}
+
+using Sprite=std::array<uint8_t,16>;
+void write(Sprite& sprite,unsigned index,uint16_t value){sprite[index*2]=value>>8;sprite[index*2+1]=value;}
+uint16_t read(const Sprite& sprite,unsigned index){return word(sprite.data(),index*2);}
+Sprite descriptor(const uint8_t* sub,unsigned frame,bool mirror,unsigned palette){
+    const auto pitch=word(sub,frame+8);
+    const std::array<uint16_t,8> words{uint16_t((256+72)|word(sub,frame+4)),
+        uint16_t(word(sub,frame+6)+(mirror?pitch-1:0)),uint16_t(190+100+(pitch<<9)),0x3200,
+        uint16_t(0xa200|(mirror?0:0x4000)),uint16_t(word(sub,frame+2)),uint16_t(palette),0};
+    Sprite sprite{};
+    for(unsigned i=0;i<words.size();++i)write(sprite,i,words[i]);
+    return sprite;
+}
+
+using Pixel=std::pair<int,int>;
+std::set<Pixel> raster(const Sprite& sprite,std::span<const uint8_t> rom,const EffectAssets& effects,
+        SpriteShift shift={}){
+    std::set<Pixel> pixels;
+    decode(sprite,rom,0,223,effects,[&](int x,unsigned y,uint16_t,Effect){pixels.emplace(x,y);},
+           0,319,{},std::span(&shift,1));
+    return pixels;
+}
+
+void place(Sprite& sprite,const std::set<Pixel>& pixels,ExhaustPoint anchor){
+    require(!pixels.empty(),"ROM flame fixture is empty");
+    int x0=319,x1=0,y0=223,y1=0;
+    for(auto [x,y]:pixels){x0=std::min(x0,x);x1=std::max(x1,x);y0=std::min(y0,y);y1=std::max(y1,y);}
+    const int x=std::lround(anchor.x-(x0+x1+1)*.5f),y=std::lround(anchor.y-(y0+y1+1)*.5f);
+    write(sprite,0,(read(sprite,0)&~511)|((read(sprite,0)+y)&511));
+    write(sprite,2,(read(sprite,2)&~511)|((read(sprite,2)+x)&511));
+}
+}
+
+int main(int argc,char** argv)try{
+    require(argc==2,"Expected Antigravity pack path");
+    require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
+    auto surface=std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)>(
+        SDL_CreateSurface(320,224,SDL_PIXELFORMAT_ARGB8888),SDL_DestroySurface);
+    auto renderer=std::unique_ptr<SDL_Renderer,decltype(&SDL_DestroyRenderer)>(
+        SDL_CreateSoftwareRenderer(surface.get()),SDL_DestroyRenderer);
+    require(bool(renderer),SDL_GetError());
+    Frontend::NativePlayerAircraft aircraft(renderer.get());
+    if(!aircraft.load(argv[1]))throw std::runtime_error(aircraft.load_error());
+    require(aircraft.supported_roots().size()==22,"Expected all 22 flight roots");
+    Roms rom;require(rom.load_aburner2(),"ROMs required");
+    const auto main=std::span(rom.maincpu.rom,rom.maincpu.length),sub=std::span(rom.subcpu.rom,rom.subcpu.length);
+    const auto sprites=std::span(rom.sprites.rom,rom.sprites.length);
+    const PlayerAircraftAssets catalog(main,sub);
+    const EffectAssets effects(main,sub);
+    auto wide=std::make_unique<WideScene>(rom,398);
+    wide->player_aircraft(true,0,aircraft.supported_roots());
+    wide->aircraft_exhaust([&](const auto& draw){return aircraft.exhaust(draw);});
+    SceneClip clip;clip.bottom=223;clip.display=true;clip.mode=0x10;clip.throttle=0xff;
+    std::fill_n(clip.palette.begin()+0x801,14,0x7fff);
+    std::set<int> lods;
+    for(unsigned i=0;i<64;++i)lods.insert(int16_t(word(sub.data(),0x9e8+i*8)));
+    require(lods.size()==5,"Expected five hardware LODs");
+    unsigned pairs=0,mirrored=0;
+    const auto match=[&](unsigned frame,bool mirror){
+        const auto sprite=descriptor(sub.data(),frame,mirror,0xf2);
+        std::array<uint16_t,8> words;for(unsigned i=0;i<8;++i)words[i]=read(sprite,i);
+        return catalog.match(words,0,223,INT32_MIN,aircraft.supported_roots());
+    };
+    for(unsigned pitch=0;pitch<5;++pitch)for(int bank=-5;bank<=5;++bank)for(int lod:lods){
+        const unsigned root=pointer(main.data(),pointer(main.data(),0x28c94+pitch*4)+bank*16);
+        const auto draw=match(root+lod,bank<0),unflipped=match(root+lod,false);
+        require(draw && unflipped && draw->root_frame_address==root,"Aircraft LOD did not resolve");
+        const auto nozzles=aircraft.exhaust(*draw),reference=aircraft.exhaust(*unflipped);
+        require(nozzles && reference,"Aircraft LOD has no exhaust registration");
+        for(unsigned side=0;side<2;++side){
+            const auto n=(*nozzles)[side],ref=(*reference)[side];
+            const float expected=bank<0?draw->width-(ref.art.x-unflipped->x):ref.art.x-unflipped->x;
+            require(std::abs(n.art.x-draw->x-expected)<.001f && std::abs(n.art.y-ref.art.y)<.001f,
+                    "Nozzle did not mirror with the registered aircraft");
+        }
+        for(unsigned phase=0;phase<2;++phase){
+            const unsigned entry=pointer(main.data(),(phase?0x2939c:0x29018)+pitch*4)+bank*16;
+            std::array<Sprite,2> flame;
+            for(unsigned side=0;side<2;++side){
+                // Recreate this pair's actual ROM art near the nozzle. The
+                // deliberately reversed slot order exercises association.
+                auto& shape=flame[side^1];
+                shape=descriptor(sub.data(),pointer(main.data(),entry+side*4)+lod,side?bank<=0:bank<0,0x80);
+                place(shape,raster(shape,sprites,effects),(*nozzles)[side].native);
+            }
+            std::array<uint8_t,48> bank_bytes{};bank_bytes[32]=0x80;
+            for(unsigned i=0;i<2;++i)std::copy(flame[i].begin(),flame[i].end(),bank_bytes.begin()+16*i);
+            std::vector<SpriteShift> shifts;
+            std::array<size_t,2> slots{};
+            bool inside_native=false;
+            if(align_aircraft_exhaust(bank_bytes,sprites,effects,{},*nozzles,shifts,slots,inside_native)!=ExhaustAlignment::aligned)
+                throw std::runtime_error("Flame pair did not resolve at pitch "+std::to_string(pitch)+
+                    " bank "+std::to_string(bank)+" LOD offset "+std::to_string(lod)+" phase "+std::to_string(phase));
+            require(inside_native && slots==std::array<size_t,2>{1,0},"Flame did not retain nozzle ownership");
+            std::set<Pixel> expected_layer;
+            for(unsigned i=0;i<2;++i){
+                const auto [native,art]=(*nozzles)[i^1];
+                const auto shift=shifts[i];
+                auto pixels=raster(flame[i],sprites,effects);
+                std::set<Pixel> expected;
+                float nearest=std::numeric_limits<float>::infinity();
+                for(auto [x,y]:pixels)nearest=std::min(nearest,std::hypot(x+.5f-native.x,y+.5f-native.y));
+                float point_x=0,point_y=0;
+                unsigned points=0;
+                for(auto [x,y]:pixels){
+                    expected.emplace(x+shift.x,y+shift.y);
+                    expected_layer.emplace(x+shift.x,y+shift.y);
+                    if(std::hypot(x+.5f-native.x,y+.5f-native.y)==nearest){point_x+=x+.5f;point_y+=y+.5f;++points;}
+                }
+                require(points && std::abs(point_x/points+shift.x-art.x)<=.501f &&
+                        std::abs(point_y/points+shift.y-art.y)<=.501f,"Flame stayed away from its authored nozzle");
+                require(raster(flame[i],sprites,effects,shift)==expected,"Exhaust transform changed the ROM flame shape");
+            }
+            clip.ns=pairs+1;
+            const auto plane=descriptor(sub.data(),root+lod,bank<0,0xf2);
+            std::copy(plane.begin(),plane.end(),clip.sprites.begin());
+            std::copy(bank_bytes.begin(),bank_bytes.end(),clip.sprites.begin()+16);
+            wide->render(std::span(&clip,1),pairs+1,false,false);
+            const auto scene=wide->view();
+            if(!scene.exhaust_aligned || scene.player.draws.size()!=1 ||
+                scene.player.draws.front().frame_address!=root+lod)
+                throw std::runtime_error("Scene lost aircraft or detached plume at pitch "+std::to_string(pitch)+
+                    " bank "+std::to_string(bank)+" LOD offset "+std::to_string(lod)+" phase "+std::to_string(phase)+
+                    " (draws="+std::to_string(scene.player.draws.size())+")");
+            std::set<Pixel> actual_layer;
+            for(unsigned y=0;y<224;++y)for(int x=0;x<320;++x)
+                if(scene.sprites[y*scene.width+x+scene.origin])actual_layer.emplace(x,y);
+            require(actual_layer==expected_layer,"Scene retained stale or misplaced exhaust pixels after a pose/LOD transition");
+            bank_bytes[16]=0x80;
+            require(align_aircraft_exhaust(bank_bytes,sprites,effects,{},*nozzles,shifts,slots,inside_native)==ExhaustAlignment::unmatched,
+                    "A single flame was given an ambiguous registration");
+            ++pairs;mirrored+=bank<0;
+        }
+    }
+    std::cout<<"Aircraft exhaust: "<<pairs<<" pose/LOD/phase pairs ("<<mirrored<<" mirrored), nozzle projection and native flame raster passed.\n";
+    return 0;
+}catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}

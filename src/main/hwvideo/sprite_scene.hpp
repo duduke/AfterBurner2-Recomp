@@ -89,20 +89,25 @@ public:
 };
 // Passive decoder of published descriptors; never writes the scaler's word-7
 // feedback. Ordering, address wrapping, clipping and zoom follow HWSprites.
+struct SpriteShift {int x{},y{};};
 template<class Pixel>
 void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned top,unsigned bottom,
-            const EffectAssets& assets,Pixel emit,int clip_left=0,int clip_right=319,std::span<const int> anchors={}){
-    if(bank.empty() || bank.size()%16 || (!anchors.empty()&&anchors.size()<bank.size()/16) || rom.empty() || rom.size()%0x40000 || top>bottom || bottom>=224 || clip_left>clip_right || clip_left < -512 || clip_right>831)throw std::invalid_argument("Invalid sprite scene source");
+            const EffectAssets& assets,Pixel emit,int clip_left=0,int clip_right=319,std::span<const int> anchors={},
+            std::span<const SpriteShift> shifts={}){
+    if(bank.empty() || bank.size()%16 || (!anchors.empty()&&anchors.size()<bank.size()/16) ||
+       (!shifts.empty()&&shifts.size()<bank.size()/16) || rom.empty() || rom.size()%0x40000 || top>bottom || bottom>=224 || clip_left>clip_right || clip_left < -512 || clip_right>831)throw std::invalid_argument("Invalid sprite scene source");
     for(unsigned slot=0;slot<bank.size()/16;++slot){
         std::array<uint16_t,8>d{};for(unsigned i=0;i<8;++i)d[i]=uint16_t(bank[slot*16+i*2])<<8|bank[slot*16+i*2+1];
         if(d[0]&0x8000)break;if(d[0]&0x5000)continue;
-        const int ystart=(d[0]&511)-256,yd=(d[4]&0x8000)?1:-1,xd=(d[4]&0x2000)?1:-1;
+        const auto shift=shifts.empty()?SpriteShift{}:shifts[slot];
+        const int ystart=(d[0]&511)-256+shift.y,yd=(d[4]&0x8000)?1:-1,xd=(d[4]&0x2000)?1:-1;
         const unsigned rows=(d[5]&4095)+1;
         const int yend=ystart+yd*int(rows-1);
         const int ymin=yd>0?ystart:yend,ymax=yd>0?yend:ystart;
         if(ymax<int(top)||ymin>int(bottom))continue;
         const auto kind=assets.identify(d);
         int xs=d[2]&511;if(xs<128 && xd<0)xs+=512;xs-=190;if(!anchors.empty()&&anchors[slot]!=INT32_MIN)xs=anchors[slot];
+        xs+=shift.x;
         const unsigned hz=std::max(64u,unsigned(d[4]&2047)),vz=std::max(64u,unsigned(d[3]&2047));
         const int pitch=int16_t((d[2]>>1)|((d[4]&0x1000)<<3))>>8;
         const unsigned rb=((d[0]>>9)&7)%(rom.size()/0x40000),flags=((d[6]&255)<<4)|(((d[3]>>12)&7)<<12);

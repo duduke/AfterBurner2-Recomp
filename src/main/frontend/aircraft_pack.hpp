@@ -35,6 +35,7 @@ struct AircraftPose {
     AircraftRegistration registration;
     std::vector<AircraftNozzle> nozzles;
     std::vector<AircraftLodRegistration> lods;
+    bool align_exhaust{};
 };
 
 // Artist metadata only: identity and LOD membership still come from the runtime
@@ -124,7 +125,7 @@ public:
                     if(!inside(pose.registration.art_pivot,pose.source))throw std::invalid_argument("Aircraft art pivot is outside source rectangle");
                     native(pose.registration.native_pivot,pose.base_width,pose.base_height);scale(pose.registration.pixels_per_native);
                     image_file(manifest,pose.image_path);poses.push_back(std::move(pose));
-                } else if(command=="nozzle" || command=="lod") {
+                } else if(command=="nozzle" || command=="lod" || command=="align-exhaust") {
                     const auto root=address(row);
                     const auto found=std::find_if(poses.begin(),poses.end(),[&](const auto& pose){return pose.root_frame_address==root;});
                     if(found==poses.end())throw std::invalid_argument("Aircraft annotation has no preceding pose");
@@ -135,13 +136,16 @@ public:
                             throw std::invalid_argument("Invalid or duplicate aircraft nozzle");
                         if(!inside(nozzle.art,found->source))throw std::invalid_argument("Aircraft nozzle is outside source rectangle");
                         native(nozzle.native,found->base_width,found->base_height);found->nozzles.push_back(std::move(nozzle));
-                    } else {
+                    } else if(command=="lod") {
                         AircraftLodRegistration lod{address(row),point(row),point(row)};
                         if(found->lods.size()>=max_lods || std::any_of(found->lods.begin(),found->lods.end(),[&](const auto& other){return other.frame_address==lod.frame_address;}))
                             throw std::invalid_argument("Duplicate aircraft LOD registration");
                         // An override uses that LOD's source-pixel units. Its
                         // actual dimensions are known only to the ROM matcher.
                         native(lod.native_pivot,4096,4096);scale(lod.pixels_per_native);found->lods.push_back(lod);
+                    } else {
+                        if(found->align_exhaust)throw std::invalid_argument("Duplicate aircraft exhaust registration");
+                        found->align_exhaust=true;
                     }
                 } else throw std::invalid_argument("Unknown aircraft pack record");
                 row>>std::ws;if(!row.eof())throw std::invalid_argument("Unexpected trailing aircraft fields");
@@ -150,6 +154,10 @@ public:
             }
         }
         if(!file.eof() || !header || poses.empty())throw std::invalid_argument("Aircraft pack requires a header and at least one pose");
+        for(const auto& pose:poses)if(pose.align_exhaust)
+            for(const std::string_view name:{"left","right"})
+                if(std::none_of(pose.nozzles.begin(),pose.nozzles.end(),[&](const auto& nozzle){return nozzle.name==name;}))
+                    throw std::invalid_argument("Aircraft exhaust registration requires left and right nozzles");
         return poses;
     }
 };
