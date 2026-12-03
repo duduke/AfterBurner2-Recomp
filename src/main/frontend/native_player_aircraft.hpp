@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 #include "frontend/aircraft_pack.hpp"
+#include "hwvideo/enemy_aircraft.hpp"
 #include "hwvideo/player_aircraft.hpp"
 
 namespace Frontend {
@@ -112,9 +113,10 @@ class NativePlayerAircraft {
 
     static bool valid_scene_item(const Presentation::PlayerAircraftDraw& item,
             const Presentation::PlayerAircraftScene& scene) {
-        return item.width && item.height && item.width<=32768 && item.height<=32768 &&
-            item.top<=item.bottom && item.bottom<224 && item.mask_offset<=scene.visibility.size() &&
-            scene.visibility.size()-item.mask_offset>=320*224;
+        if(!item.width || !item.height || item.width>32768 || item.height>32768 ||
+            item.top>item.bottom || item.bottom>=224 || item.mask_offset>scene.visibility.size())return false;
+        const size_t count=item.mask_width?size_t(item.mask_width)*(item.bottom-item.top+1):320*224;
+        return item.mask_width<=640 && scene.visibility.size()-item.mask_offset>=count;
     }
     static SDL_FRect sampling_rect(const AircraftPose& pose,const Presentation::PlayerAircraftDraw& item) {
         auto native_pivot=pose.registration.native_pivot;
@@ -150,24 +152,39 @@ class NativePlayerAircraft {
             const float art_left=item.x+left*item.width,art_right=item.x+right*item.width;
             const float art_top=item.y+top*item.height,art_bottom=item.y+bottom*item.height;
             const auto reflected=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
-            for(unsigned row=item.top;row<=item.bottom;++row)for(unsigned column=0;column<320;) {
-                if(!scene.visibility[item.mask_offset+row*320+column]){++column;continue;}
-                unsigned end=column+1;
-                while(end<320 && scene.visibility[item.mask_offset+row*320+end])++end;
-                const float x0=std::max(float(column),art_left),x1=std::min(float(end),art_right);
-                const float y0=std::max(float(row),art_top),y1=std::min(float(row+1),art_bottom);
-                if(x0<x1 && y0<y1) {
-                    float u0=(x0-item.x)/item.width,u1=(x1-item.x)/item.width;
-                    float v0=(y0-item.y)/item.height,v1=(y1-item.y)/item.height;
-                    if(item.flip_x){const float old=u0;u0=1-u1;u1=1-old;}
-                    if(item.flip_y){const float old=v0;v0=1-v1;v1=1-old;}
-                    const SDL_FRect source{sample_x+u0*sample_width,sample_y+v0*sample_height,
-                        (u1-u0)*sample_width,(v1-v0)*sample_height};
-                    const SDL_FRect destination{origin+x0,y0,x1-x0,y1-y0};
-                    if(!render_orientation(pack_textures[pose_index].get(),pack_reflections[pose_index],source,destination,reflected))
-                        throw std::runtime_error(SDL_GetError());
+            auto* texture=pack_textures[pose_index].get();
+            const unsigned columns=item.mask_width?item.mask_width:320;
+            const int mask_x=item.mask_width?item.mask_x:0;
+            for(unsigned row=item.top;row<=item.bottom;) {
+                const size_t offset=item.mask_offset+(item.mask_width?row-item.top:row)*columns;
+                unsigned row_end=row+1;
+                if(item.mask_width) {
+                    // Equal adjacent ownership rows can share one rectangle,
+                    // including subpixel art on the smallest distance frames.
+                    const auto first=scene.visibility.subspan(offset,columns);
+                    while(row_end<=item.bottom && std::equal(first.begin(),first.end(),
+                            scene.visibility.begin()+offset+(row_end-row)*columns))++row_end;
                 }
-                column=end;
+                for(unsigned column=0;column<columns;) {
+                    if(!scene.visibility[offset+column]){++column;continue;}
+                    unsigned end=column+1;
+                    while(end<columns && scene.visibility[offset+end])++end;
+                    const float x0=std::max(float(int(column)+mask_x),art_left),x1=std::min(float(int(end)+mask_x),art_right);
+                    const float y0=std::max(float(row),art_top),y1=std::min(float(row_end),art_bottom);
+                    if(x0<x1 && y0<y1) {
+                        float u0=(x0-item.x)/item.width,u1=(x1-item.x)/item.width;
+                        float v0=(y0-item.y)/item.height,v1=(y1-item.y)/item.height;
+                        if(item.flip_x){const float old=u0;u0=1-u1;u1=1-old;}
+                        if(item.flip_y){const float old=v0;v0=1-v1;v1=1-old;}
+                        const SDL_FRect source{sample_x+u0*sample_width,sample_y+v0*sample_height,
+                            (u1-u0)*sample_width,(v1-v0)*sample_height};
+                        const SDL_FRect destination{origin+x0,y0,x1-x0,y1-y0};
+                        if(!render_orientation(texture,pack_reflections[pose_index],source,destination,reflected))
+                            throw std::runtime_error(SDL_GetError());
+                    }
+                    column=end;
+                }
+                row=row_end;
             }
         }
     }
@@ -196,7 +213,7 @@ public:
 
     // Stage every image and metadata record before replacing an accepted pack
     // or legacy image. Failed reloads leave both its pixels and supported roots.
-    bool load_pack(const std::filesystem::path& path) {
+    bool load_pack(const std::filesystem::path& path,const Presentation::EnemyAircraftAssets* enemies=nullptr) {
         error.clear();
         try {
             auto descriptions=AircraftPack::read(path);std::vector<Texture> next_textures;
@@ -206,6 +223,11 @@ public:
             // 22-pose pack at 1440x564 while retaining an aggregate limit.
             const size_t pixel_budget=(software_renderer?72u:32u)*1024*1024;
             for(const auto& pose:descriptions) {
+                if(enemies && (!enemies->contains(pose.root_frame_address,pose.root_frame_address,pose.base_width,pose.base_height) ||
+                        std::any_of(pose.lods.begin(),pose.lods.end(),[&](const auto& lod){
+                            return !enemies->contains(pose.root_frame_address,lod.frame_address);
+                        })))
+                    throw std::invalid_argument("Enemy aircraft pose or LOD does not match the sub_011530 ROM family");
                 const auto image_path=AircraftPack::image_file(path,pose.image_path);Surface loaded;
 #if SDL_VERSION_ATLEAST(3,4,0)
                 loaded.reset(SDL_LoadPNG(image_path.string().c_str()));

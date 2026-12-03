@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 namespace Presentation {
@@ -96,6 +97,10 @@ void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned 
             std::span<const SpriteShift> shifts={}){
     if(bank.empty() || bank.size()%16 || (!anchors.empty()&&anchors.size()<bank.size()/16) ||
        (!shifts.empty()&&shifts.size()<bank.size()/16) || rom.empty() || rom.size()%0x40000 || top>bottom || bottom>=224 || clip_left>clip_right || clip_left < -512 || clip_right>831)throw std::invalid_argument("Invalid sprite scene source");
+    const auto pixel=[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
+        if constexpr(std::is_invocable_v<Pixel&,int,unsigned,uint16_t,Effect,unsigned>)emit(x,y,word,kind,slot);
+        else emit(x,y,word,kind);
+    };
     for(unsigned slot=0;slot<bank.size()/16;++slot){
         std::array<uint16_t,8>d{};for(unsigned i=0;i<8;++i)d[i]=uint16_t(bank[slot*16+i*2])<<8|bank[slot*16+i*2+1];
         if(d[0]&0x8000)break;if(d[0]&0x5000)continue;
@@ -127,7 +132,7 @@ void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned 
                     if(!word){x+=xd*8;continue;}
                     bool last=false;
                     for(unsigned k=0;k<8;++k){const unsigned pen=(word>>(flip?k*4:(7-k)*4))&15;if(k==6)last=pen==15;
-                        if(pen!=0&&pen!=15&&x>=clip_left&&x<=clip_right)emit(x,unsigned(y),uint16_t(flags|pen),kind);
+                        if(pen!=0&&pen!=15&&x>=clip_left&&x<=clip_right)pixel(x,unsigned(y),uint16_t(flags|pen),kind,slot);
                         x+=xd;
                     }
                     if(last)break;
@@ -137,7 +142,7 @@ void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned 
                 bool last=false;
                 for(unsigned k=0;k<8;++k){const unsigned pen=(word>>(flip?k*4:(7-k)*4))&15;if(k==6)last=pen==15;
                     if(pen!=0&&pen!=15){const uint16_t raw_pixel=uint16_t(flags|pen);
-                        while(acc<512){if(x>=clip_left&&x<=clip_right)emit(x,unsigned(y),raw_pixel,kind);x+=xd;acc+=hz;}
+                        while(acc<512){if(x>=clip_left&&x<=clip_right)pixel(x,unsigned(y),raw_pixel,kind,slot);x+=xd;acc+=hz;}
                     }else{
                         while(acc<512){x+=xd;acc+=hz;}
                     }

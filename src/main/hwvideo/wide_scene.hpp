@@ -4,6 +4,7 @@
 #include "hwvideo/hud_scene.hpp"
 #include "hwvideo/player_aircraft.hpp"
 #include "hwvideo/aircraft_exhaust.hpp"
+#include "hwvideo/enemy_aircraft.hpp"
 #include "hwvideo/hwroad.hpp"
 #include "hwvideo/hwpalette.hpp"
 #include "hwvideo/screen.hpp"
@@ -27,11 +28,13 @@ public:
         HudScene hud;
         PlayerAircraftScene player;
         bool exhaust_aligned{};
+        PlayerAircraftScene enemies;
     };
     explicit WideScene(const Roms& rom,unsigned width=398):w(width),margin((width-320)/2),
         road(0x1700,0x1720,0x1780,-166),palette(8192),
         assets(std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length)),
         player_assets(std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length)),
+        enemy_assets(std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length)),
         ground(std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length)),
         sprite_rom(rom.sprites.rom,rom.sprites.length) {
         if(w<320 || w>640 || w%2)throw std::invalid_argument("Unsupported wide scene width");
@@ -42,7 +45,7 @@ public:
         background.assign(w*224,0xff000000);sprites.assign(w*224,0);protection.assign(w*224,0);
         for(auto& r:row_fragments)r.clear();row_heads.assign(w*224,UINT32_MAX);heads.assign(w*224,UINT32_MAX);seen.fill(false);
         fragments.clear();hud_clips.clear();hud_raw.clear();hud_occlusion_pixels.clear();
-        player_draws.clear();player_visibility.clear();player_bank.clear();exhaust_aligned=false;
+        player_draws.clear();player_visibility.clear();clear_enemies();player_bank.clear();exhaust_aligned=false;
         last_frame=0;last_ns=0;loaded_tile_gen=loaded_palette_gen=0;ready=false;primary_frame_open=false;
     }
     void aircraft_exhaust(std::function<std::optional<AircraftExhaust>(const PlayerAircraftDraw&)> lookup){
@@ -56,12 +59,17 @@ public:
             player_supported_roots.assign(supported_roots.begin(),supported_roots.end());reset();
         }
     }
+    void enemy_aircraft(std::span<const unsigned> roots){
+        if(!std::equal(roots.begin(),roots.end(),enemy_roots.begin(),enemy_roots.end())){
+            enemy_roots.assign(roots.begin(),roots.end());reset();
+        }
+    }
     void render(std::span<const SceneClip> clips,uint64_t frame,bool corrected_ground,bool extend_visibility=true,bool original_hud=true){
         if(clips.empty())return;
         if(primary_frame_open)throw std::logic_error("Primary frame has not completed");
         if(frame<last_frame || original_hud!=last_original_hud)reset();
         if(frame==last_frame)return;
-        last_frame=frame;last_original_hud=original_hud;hud_clips.clear();player_draws.clear();player_visibility.clear();exhaust_aligned=false;
+        last_frame=frame;last_original_hud=original_hud;hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();exhaust_aligned=false;
         if(!original_hud){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         const SceneClip* prev=nullptr;
         for(const auto& c:clips){
@@ -84,7 +92,7 @@ public:
             if(frame<last_frame || original_hud!=last_original_hud)reset();
             if(frame==last_frame)throw std::logic_error("Primary frame already completed");
             last_frame=frame;last_original_hud=original_hud;primary_options=options;primary_frame_open=true;
-            hud_clips.clear();player_draws.clear();player_visibility.clear();exhaust_aligned=false;ready=false;
+            hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();exhaust_aligned=false;ready=false;
             if(!original_hud){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         }
         if(c.ns<last_ns)throw std::invalid_argument("Unordered primary scene clips");
@@ -95,7 +103,7 @@ public:
         if(frame!=last_frame)throw std::logic_error("Primary frame completion mismatch");
         ready=std::all_of(seen.begin(),seen.end(),[](bool x){return x;});flatten();primary_frame_open=false;
     }
-    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},exhaust_aligned};}
+    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},exhaust_aligned,{enemy_draws,enemy_visibility}};}
     void profile_scene(bool enabled){profile_enabled=enabled;}
     const std::array<double,4>& profile_counters()const{return profile_costs;}
 private:
@@ -106,7 +114,7 @@ private:
         if(profile_enabled){const auto now=ProfileClock::now();profile_costs[phase]+=std::chrono::duration<double,std::milli>(now-started).count();started=now;}
     }
     unsigned w,margin;HWRoad road;HWTiles tiles;HWPalette palette;
-    EffectAssets assets;PlayerAircraftAssets player_assets;GroundHorizon ground;std::span<const uint8_t> sprite_rom;
+    EffectAssets assets;PlayerAircraftAssets player_assets;EnemyAircraftAssets enemy_assets;GroundHorizon ground;std::span<const uint8_t> sprite_rom;
     std::vector<uint16_t> ground_indices,indices,raw,text_indices=std::vector<uint16_t>(320*224);
     std::vector<uint8_t> priority,protection,text_priority=std::vector<uint8_t>(320*224),projected;
     std::vector<int> anchors;
@@ -118,6 +126,11 @@ private:
     std::vector<uint8_t> hud_occlusion_pixels;
     std::vector<PlayerAircraftDraw> player_draws;
     std::vector<uint8_t> player_visibility,player_bank;
+    std::vector<unsigned> enemy_roots;
+    std::vector<PlayerAircraftDraw> enemy_draws;
+    std::vector<uint8_t> enemy_visibility;
+    std::vector<int> enemy_slots,front_native;
+    void clear_enemies(){enemy_draws.clear();enemy_visibility.clear();}
     bool player_enabled{};
     unsigned player_translucent_effects{};
     std::vector<unsigned> player_supported_roots;
@@ -192,7 +205,7 @@ private:
             for(unsigned y=c.top;y<=c.bottom;++y)for(unsigned x=0;x<320;++x){unsigned a=y*320+x,b=y*w+x+margin;
                 if(text_priority[a]){indices[b]=text_indices[a];priority[b]|=text_priority[a];}}
         }
-        if(player_enabled&&!original_hud){
+        if((player_enabled || !enemy_roots.empty()) && !original_hud){
             // Detached text is drawn later, but still retains its original
             // hardware ownership over the authored aircraft's full rectangle.
             std::fill(text_priority.begin()+c.top*320,text_priority.begin()+(c.bottom+1)*320,0);
@@ -204,8 +217,15 @@ private:
         std::copy(indices.begin()+c.top*w,indices.begin()+(c.bottom+1)*w,ground_indices.begin()+c.top*w);
         const bool boost=full_throttle_flame(c.mode,c.throttle);
         if(player_enabled)bank=replace_player(bank,c.top,c.bottom,boost,original_hud,c.mode==0x10);
-        decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind){
-            const unsigned i=y*w+unsigned(x+int(margin));raw[i]=word;
+        const bool hd_enemies=!enemy_roots.empty() && prepare_enemies(bank,c.top,c.bottom,original_hud);
+        decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
+            const unsigned i=y*w+unsigned(x+int(margin));
+            if(hd_enemies && enemy_slots[slot]>=0){
+                const auto& draw=enemy_draws[enemy_slots[slot]];
+                if(y>=draw.top && y<=draw.bottom && x>=draw.mask_x && x<draw.mask_x+int(draw.mask_width) &&
+                    enemy_visibility[draw.mask_offset+(y-draw.top)*draw.mask_width+x-draw.mask_x])return;
+            }
+            raw[i]=word;
             if(kind==Effect::afterburner&&!boost)kind=Effect::opaque;
             const bool visible=(1<<((word>>12)&3))>priority[i];
             const unsigned pen=!visible?indices[i]:(word&0x400f)==0x400a?indices[i]+palette.num_entries():word&0xfff;
@@ -220,6 +240,53 @@ private:
             else if(visible)indices[i]=word&0xfff;
         }
         profile_charge(2,phase_started);
+    }
+    bool prepare_enemies(std::span<const uint8_t> bank,unsigned top,unsigned bottom,bool original_hud){
+        enemy_slots.assign(bank.size()/16,-1);
+        const size_t first=enemy_draws.size();
+        for(unsigned slot=0;slot<enemy_slots.size();++slot){
+            std::array<uint16_t,8> d{};
+            for(unsigned i=0;i<8;++i)d[i]=uint16_t(bank[slot*16+i*2])<<8|bank[slot*16+i*2+1];
+            if(d[0]&0x8000)break;
+            const unsigned mark=1u<<((d[3]>>12)&3);
+            if(!original_hud && mark>4)continue;
+            const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
+            auto draw=enemy_assets.match(d,top,bottom,anchor,enemy_roots);
+            if(!draw)continue;
+            const int left=std::max(draw->x,-int(margin));
+            const int right=std::min(draw->x+int(draw->width),int(w-margin));
+            if(left>=right)continue;
+            draw->mask_x=left;
+            draw->mask_width=unsigned(right-left);
+            draw->mask_offset=enemy_visibility.size();
+            enemy_slots[slot]=int(enemy_draws.size());
+            enemy_draws.push_back(*draw);
+            enemy_visibility.resize(draw->mask_offset+(draw->bottom-draw->top+1)*draw->mask_width);
+        }
+        if(first==enemy_draws.size())return false;
+
+        // Preserve the original fragment stack wherever a later native sprite
+        // contributes a pixel. This includes shadows and translucent effects.
+        // In the remaining cells the HD images blend in hardware slot order.
+        front_native.resize(w*224);
+        std::fill(front_native.begin()+top*w,front_native.begin()+(bottom+1)*w,-1);
+        decode(bank,sprite_rom,top,bottom,assets,[&](int x,unsigned y,uint16_t,Effect,unsigned slot){
+            if(enemy_slots[slot]<0)front_native[y*w+unsigned(x+int(margin))]=int(slot);
+        },-int(margin),int(w-margin)-1,anchors,exhaust_shifts);
+
+        for(unsigned slot=0;slot<enemy_slots.size();++slot){
+            if(enemy_slots[slot]<0)continue;
+            const auto& draw=enemy_draws[enemy_slots[slot]];
+            const unsigned mark=1u<<((bank[slot*16+6]>>4)&3);
+            for(unsigned y=draw.top;y<=draw.bottom;++y)for(unsigned col=0;col<draw.mask_width;++col){
+                const int x=draw.mask_x+int(col);
+                const unsigned i=y*w+unsigned(x+int(margin));
+                const unsigned text=(!original_hud && x>=0 && x<320)?text_priority[y*320+x]:0;
+                enemy_visibility[draw.mask_offset+(y-draw.top)*draw.mask_width+col]=
+                    mark>(priority[i]|text) && front_native[i]<int(slot);
+            }
+        }
+        return true;
     }
     std::span<const uint8_t> replace_player(std::span<const uint8_t> bank,unsigned top,unsigned bottom,bool boost,bool original_hud,bool flight){
         std::optional<PlayerAircraftDraw> candidate;unsigned selected=0,priority_mark=0;

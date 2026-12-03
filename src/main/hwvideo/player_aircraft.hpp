@@ -20,6 +20,8 @@ struct PlayerAircraftDraw {
     bool flip_x{},flip_y{};
     size_t mask_offset{};
     unsigned root_frame_address{};
+    int mask_x{};
+    unsigned mask_width{}; // Zero uses the legacy 320x224 safe-area mask.
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;

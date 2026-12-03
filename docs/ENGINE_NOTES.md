@@ -16543,3 +16543,26 @@ the complete plume raster after each change. The live Stage 7 replay held
 native RGB, PCM and board time identical for 1,560 input frames and observed
 420 aligned frames across 16 roots, including 141 mirrored frames. The live
 trace exercised one LOD. Logs and previews are in `build/f14-exhaust/`.
+
+### HD enemy aircraft for sub_011530 (2026-12-03)
+
+The optional `--enemy-aircraft` pack matches the 35 roots selected by Main
+`$34DE8` and their 175 distance records selected through Sub `$9E4`.
+Matching uses the published descriptor's bank, signed pitch and starting
+word. Screen placement, zoom, traversal direction and source direction
+determine the destination and reflections. The scoped enemy adapter reads
+the ROM catalog and descriptor bank without changing the board's video state.
+
+The shared snapshot and integrated presentation scene keeps the original
+fragment stack at pixels affected by later native sprites. Elsewhere it
+substitutes registered full-color art in hardware slot order. Widescreen placement follows the projected descriptor anchor.
+
+The focused regression loaded all 35 PNGs, matched 2,800 orientation and
+scan combinations across 175 real-ROM records, and drew mirrored artwork
+at each distance. It also checked widescreen
+anchoring and native occlusion. The Stage 7 flight showed mirrored banks and
+three LODs. Integrated and snapshot Stage 7 flight captures matched. The
+600-frame cold-boot input recordings matched with the pack on and off. Flight
+checks used SDL's software renderer on the Mac. Physical
+display and Metal validation remain open. See the
+[enemy pack and launch instructions](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).

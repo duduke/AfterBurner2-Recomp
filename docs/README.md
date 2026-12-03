@@ -16,7 +16,7 @@
 | Author or run compiled custom stages and interactive landing/takeoff/refuel sequences | [Custom stages](CUSTOM_STAGES.md) |
 | Configure sharp or custom HUD text | [HUD presentation](HUD_PRESENTATION.md) |
 | Configure CRT effects or external RetroArch presets | [CRT display](CRT_DISPLAY.md) |
-| Try or author the HD player-aircraft pack | [Player-aircraft prototype](SPRITE_REPLACEMENT.md) |
+| Try or author an HD aircraft pack | [Player and enemy aircraft packs](SPRITE_REPLACEMENT.md) |
 | Extract local ROM sprite references | [Offline sprite extraction](SPRITE_EXTRACTION.md) |
 | Configure or understand replacement music | [Music replacement](MUSIC_REPLACEMENT_PLAN.md) — custom audio routing, settings and [Saturn tracklist](MUSIC_REPLACEMENT_PLAN.md#sega-saturn-sega-ages-soundtrack-tracklist) |
 | Configure headphone HRTF, speakers or interpolation | [OpenAL Soft cockpit audio](SPATIAL_AUDIO_PLAN.md) |

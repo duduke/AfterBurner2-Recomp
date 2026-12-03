@@ -1,0 +1,160 @@
+#include "frontend/native_player_aircraft.hpp"
+#include "hwvideo/wide_scene.hpp"
+
+#include <array>
+#include <iostream>
+#include <memory>
+#include <set>
+
+namespace {
+
+void require(bool condition,const char* message) {
+    if(!condition)throw std::runtime_error(message);
+}
+
+unsigned word(const RomLoader& rom,unsigned address) {
+    return unsigned(rom.rom[address])<<8|rom.rom[address+1];
+}
+
+std::array<uint16_t,8> descriptor(const Roms& rom,unsigned frame,bool flip_x,bool flip_y,
+        bool scan_left=false,bool scan_up=false) {
+    const auto& sub=rom.subcpu;
+    const unsigned width=word(sub,frame),height=word(sub,frame+2)+1,pitch=word(sub,frame+8);
+    const bool reverse_words=flip_x!=scan_left,reverse_rows=flip_y!=scan_up;
+    const unsigned start=word(sub,frame+6)+(reverse_words?pitch-1:0)+(reverse_rows?word(sub,frame+10):0);
+    const unsigned stride=(reverse_rows?0u-pitch:pitch)&0x7f;
+    const unsigned x=42+(scan_left?width-1:0),y=24+(scan_up?height-1:0);
+    return {uint16_t(word(sub,frame+4)|(256+y)),uint16_t(start),
+        uint16_t((stride<<9)|(x+190)),0x2200,
+        uint16_t(512|(scan_left?0:0x2000)|(scan_up?0:0x8000)|
+            (reverse_words?0:0x4000)|(reverse_rows?0x1000:0)),
+        uint16_t(height-1),0xcb,0};
+}
+
+void copy_descriptor(Presentation::SceneClip& clip,unsigned slot,const std::array<uint16_t,8>& words) {
+    for(unsigned i=0;i<words.size();++i) {
+        clip.sprites[slot*16+i*2]=uint8_t(words[i]>>8);
+        clip.sprites[slot*16+i*2+1]=uint8_t(words[i]);
+    }
+}
+
+void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativePlayerAircraft& pack,
+        const Roms& rom,const Presentation::EnemyAircraftAssets& catalog) {
+    require(SDL_SetRenderScale(renderer,2,2),SDL_GetError());
+    require(SDL_SetRenderDrawColor(renderer,0,0,0,255),SDL_GetError());
+    for(const auto& pose:pack.poses())for(unsigned distance=0;distance<=pose.lods.size();++distance){
+        const unsigned frame=distance?pose.lods[distance-1].frame_address:pose.root_frame_address;
+        const auto words=descriptor(rom,frame,true,false);
+        auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_roots()).value();
+        draw.mask_x=draw.x;draw.mask_width=draw.width;
+        const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
+        const Presentation::PlayerAircraftScene scene{{&draw,1},mask};
+        require(SDL_RenderClear(renderer),SDL_GetError());
+        pack.draw(scene,398);
+        require(SDL_FlushRenderer(renderer),SDL_GetError());
+        bool changed=false;
+        for(int y=0;y<screen->h && !changed;++y) {
+            const auto* row=reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(screen->pixels)+y*screen->pitch);
+            changed=std::any_of(row,row+screen->w,[](uint32_t pixel){return pixel&0x00ffffff;});
+        }
+        if(!changed){
+            std::cerr<<"Empty HD draw at frame 0x"<<std::hex<<frame<<std::dec<<"; "<<draw.width<<"x"<<draw.height<<'\n';
+            throw std::runtime_error("registered HD art rendered no pixels at this ROM distance");
+        }
+    }
+}
+
+void check_composition(const Roms& rom,std::span<const unsigned> roots) {
+    Presentation::WideScene scene(rom,398),original(rom,398);
+    scene.enemy_aircraft(roots);
+    auto clip=std::make_unique<Presentation::SceneClip>();
+    clip->display=true;clip->top=0;clip->bottom=223;clip->ns=1;
+    clip->palette.fill(0x7777);
+    const auto target=descriptor(rom,0x11530,false,false);
+    // Project the same hardware descriptor partly beyond the safe area.
+    Presentation::WideDescriptor projected;
+    copy_descriptor(*clip,0,target);
+    clip->sprites[16]=0x80;
+    std::copy_n(clip->sprites.begin(),16,projected.bytes.begin());
+    projected.x=-9;
+    clip->extended_sprites={projected};
+    scene.render({clip.get(),1},1,false);
+    const auto view=scene.view();
+    require(view.enemies.draws.size()==1 && view.enemies.draws.front().mask_x==-9,
+        "enemy draw lost its widescreen anchor");
+    require(std::count(view.enemies.visibility.begin(),view.enemies.visibility.end(),1)>0,
+        "enemy ownership is empty");
+
+    // Put an opaque native copy in front. Its different flags make it
+    // ineligible for HD art, so its pixels and the native stack stay intact.
+    auto native=target;
+    native[3]|=0x4000;
+    copy_descriptor(*clip,0,target);
+    copy_descriptor(*clip,1,native);
+    clip->sprites[32]=0x80;
+    clip->extended_sprites.clear();clip->ns=2;
+    scene.render({clip.get(),1},2,false);
+    original.render({clip.get(),1},2,false);
+    const auto hd=scene.view(),arcade=original.view();
+    const auto& draw=hd.enemies.draws.front();
+    unsigned front_pixels=0,art_cells=0;
+    for(unsigned y=draw.top;y<=draw.bottom;++y)for(unsigned x=0;x<draw.mask_width;++x) {
+        const auto index=y*hd.width+hd.origin+draw.mask_x+x;
+        const bool owns=hd.enemies.visibility[draw.mask_offset+(y-draw.top)*draw.mask_width+x];
+        if(arcade.heads[index]!=UINT32_MAX) {
+            require(!owns && hd.sprites[index]==arcade.sprites[index],"HD enemy covered a later native sprite pixel");
+            ++front_pixels;
+        } else art_cells+=owns;
+    }
+    require(front_pixels && art_cells,"occlusion check did not exercise both sides");
+}
+
+} // namespace
+
+int main() try {
+    Roms rom;
+    require(rom.load_aburner2(),"real ROM set is required");
+    const Presentation::EnemyAircraftAssets catalog(
+        std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length));
+    require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
+    std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> screen(
+        SDL_CreateSurface(796,448,SDL_PIXELFORMAT_ARGB8888),SDL_DestroySurface);
+    require(bool(screen),SDL_GetError());
+    std::unique_ptr<SDL_Renderer,decltype(&SDL_DestroyRenderer)> renderer(
+        SDL_CreateSoftwareRenderer(screen.get()),SDL_DestroyRenderer);
+    require(bool(renderer),SDL_GetError());
+    Frontend::NativePlayerAircraft pack(renderer.get());
+    if(!pack.load_pack("assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",&catalog))
+        throw std::runtime_error(pack.load_error());
+    const auto roots=pack.supported_roots();
+    require(roots.size()==35,"expected a complete 35-pose pack");
+    std::set<unsigned> distance_frames;
+    unsigned instances=0;
+    for(const auto& pose:pack.poses()) {
+        std::vector<unsigned> frames{pose.root_frame_address};
+        for(const auto& lod:pose.lods)frames.push_back(lod.frame_address);
+        require(frames.size()==5,"missing distance frame registration");
+        for(const auto frame:frames) {
+            require(distance_frames.insert(frame).second,"duplicate distance frame");
+            for(unsigned flags=0;flags<16;++flags) {
+                const bool flip_x=flags&1,flip_y=flags&2,left=flags&4,up=flags&8;
+                const auto words=descriptor(rom,frame,flip_x,flip_y,left,up);
+                const auto draw=catalog.match(words,0,223,INT32_MIN,roots);
+                require(draw && draw->frame_address==frame && draw->root_frame_address==pose.root_frame_address,
+                    "hardware orientation or distance record did not resolve to the authored pose");
+                require(draw->x==42 && draw->y==24 && draw->width==word(rom.subcpu,frame) &&
+                    draw->height==word(rom.subcpu,frame+2)+1 && draw->flip_x==flip_x && draw->flip_y==flip_y,
+                    "sprite extent or reflection changed with hardware scan direction");
+                ++instances;
+            }
+        }
+    }
+    check_composition(rom,roots);
+    check_textures(renderer.get(),screen.get(),pack,rom,catalog);
+    std::cout<<"Enemy aircraft: "<<distance_frames.size()<<" real-ROM frames, "<<instances
+             <<" orientation/scan combinations, mirrored HD draws at each LOD, widescreen anchoring and native occlusion passed.\n";
+    return 0;
+} catch(const std::exception& error) {
+    std::cerr<<error.what()<<'\n';
+    return 1;
+}

@@ -53,6 +53,8 @@ assignments remain unverified. Replacement fields are preparation for asset
 authoring; the application does not consume this mapping as a replacement pack.
 A separate opt-in [HD player-aircraft prototype](SPRITE_REPLACEMENT.md) now
 maps the verified neutral pose and its LODs directly from the runtime ROM.
+The [HD enemy aircraft pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft) likewise
+uses runtime frame identities for all 35 poses in the `sub_011530` family.
 
 Validation:
 

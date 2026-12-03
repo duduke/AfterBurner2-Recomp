@@ -170,6 +170,10 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-03: The opt-in [HD enemy jet pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
+  covers 35 `sub_011530` poses, mirrors and five LODs per pose. See the
+  [real-ROM presentation checks](ENGINE_NOTES.md#hd-enemy-aircraft-for-sub_011530-2026-12-03).
+
 - 2026-11-05: Local haptics adds separate Landing, Takeoff and Refueling levels,
   layered ground/departure feedback, nozzle coupling and sound-delivery-driven
   refill bumps. Passive MAME coverage includes the carrier and in-game airbase;

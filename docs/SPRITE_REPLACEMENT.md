@@ -125,6 +125,28 @@ one image is final at every size. Aircraft whose complete rectangle crosses
 the native 320-column safe area retain Original: the present HD ownership mask
 cannot represent a widescreen overhang without losing underlying margin pixels.
 
+## HD enemy aircraft
+
+Use the [Antigravity enemy jet pack](../assets/enemy-aircraft/antigravity-v1/README.md)
+to replace the 35 `sub_011530` poses in arcade flight or a custom stage.
+
+```sh
+./afterburner2 --stage 7 --enemy-aircraft assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft
+```
+
+`--enemy-aircraft` accepts the same registered pack format as `--player-aircraft`.
+Both options can be active together. Main `$34DE8` supplies the enemy pose
+catalog. Sub `$9E4` selects among its five distance frames. Descriptor zoom,
+origin and reflections drive the RGBA draw, including left/right banks and
+widescreen anchors. The integrated and snapshot renderers use the same HD
+compositor. Original sprite pixels are retained for unrecognized descriptors
+and under later native sprite effects, with tile and HUD priority respected.
+
+Run `python3 tools/workflow.py run test-enemy-aircraft` with the local ROM set
+to verify the 35 roots, the five distance records, reflected and reversed
+draws, widescreen placement and native occlusion. Under `--profile`, the game
+also reports the enemy frames and orientations encountered during flight.
+
 ## Remaining work
 
 - Review silhouette and shading in motion.

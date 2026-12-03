@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 #include <random>
+#include <set>
+#include <tuple>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -110,7 +112,7 @@ int main(int argc, char** argv)try
     std::string stage_sprite_log_path;
     bool boot_to_flight = false, profile = false,integrated_scene=true;
     std::string recording_path, rom_source;
-    std::string settings_path, menu_preview, frame_preview, hud_atlas, player_aircraft,shader_preset,shader_runtime;
+    std::string settings_path, menu_preview, frame_preview, hud_atlas, player_aircraft,enemy_aircraft,shader_preset,shader_runtime;
     for (int i=1;i<argc;++i)
     {
         const std::string_view option(argv[i]);
@@ -142,12 +144,13 @@ int main(int argc, char** argv)try
         if (option == "--settings-file" && i+1<argc) { settings_path=argv[++i]; continue; }
         if (option == "--frame-preview" && i+1<argc) { frame_preview=argv[++i]; continue; }
         if (option == "--hud-atlas" && i+1<argc) { hud_atlas=argv[++i]; continue; }
+        if (option == "--enemy-aircraft" && i+1<argc) { enemy_aircraft=argv[++i]; continue; }
         if (option == "--player-aircraft" && i+1<argc) { player_aircraft=argv[++i]; continue; }
         if (option == "--shader-preset" && i+1<argc) { shader_preset=argv[++i]; continue; }
         if (option == "--shader-runtime" && i+1<argc) { shader_runtime=argv[++i]; continue; }
         if (option == "--menu-preview" && i+1<argc) { menu_preview=argv[++i]; continue; }
         if ((option != "--frames" && option != "--stage" && option != "--practice-stage") || i+1>=argc)
-        { std::cerr << "Usage: afterburner2 [--roms directory|set.zip] [--frames positive-count] [--stage number | --practice-stage number | --shuffle [--shuffle-seed number] | --custom-stage stage.json|folder|pack.zip|preset [--stage-assets folder|pack.zip]... [--stage-mutators night,fog,storm,turbulence,flak_alley,ace_pilots,swarm,afterburner]] [--boot-to-flight] [--record path] [--profile] [--scene-renderer snapshot|integrated] [--settings-file path] [--hud-atlas image.png] [--player-aircraft image.png|pack.aircraft] [--shader-preset preset.slangp] [--shader-runtime library-path] [--menu-preview image.bmp] [--frame-preview image.bmp --frames count]\n"; return 1; }
+        { std::cerr << "Usage: afterburner2 [--roms directory|set.zip] [--frames positive-count] [--stage number | --practice-stage number | --shuffle [--shuffle-seed number] | --custom-stage stage.json|folder|pack.zip|preset [--stage-assets folder|pack.zip]... [--stage-mutators night,fog,storm,turbulence,flak_alley,ace_pilots,swarm,afterburner]] [--boot-to-flight] [--record path] [--profile] [--scene-renderer snapshot|integrated] [--settings-file path] [--hud-atlas image.png] [--player-aircraft image.png|pack.aircraft] [--enemy-aircraft pack.aircraft] [--shader-preset preset.slangp] [--shader-runtime library-path] [--menu-preview image.bmp] [--frame-preview image.bmp --frames count]\n"; return 1; }
         const std::string_view value(argv[++i]);
         auto& count = option == "--stage" ? start_stage : option == "--practice-stage" ? practice_start_stage : frame_limit;
         const auto result = std::from_chars(value.data(), value.data() + value.size(), count);
@@ -418,6 +421,20 @@ int main(int argc, char** argv)try
             std::cerr<<"Player-aircraft prototype unavailable: "<<aircraft_renderer->load_error()<<"; using Original.\n";
         else std::cout<<"Player-aircraft HD prototype: "<<aircraft_renderer->supported_roots().size()<<" pose families; other poses use Original.\n";
     }
+    std::unique_ptr<Frontend::NativePlayerAircraft> enemy_renderer;
+    const auto load_enemy_aircraft=[&] {
+        if(enemy_aircraft.empty())return;
+        const Presentation::EnemyAircraftAssets catalog(
+            std::span(roms.maincpu.rom,roms.maincpu.length),std::span(roms.subcpu.rom,roms.subcpu.length));
+        auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
+        if(!next->load_pack(enemy_aircraft,&catalog)){
+            std::cerr<<"Enemy-aircraft pack unavailable: "<<next->load_error()<<"; using Original.\n";
+            return;
+        }
+        std::cout<<"Enemy-aircraft HD pack: "<<next->supported_roots().size()<<" sub_011530 poses.\n";
+        enemy_renderer=std::move(next);
+    };
+    load_enemy_aircraft();
     const auto atlas_path=settings.hud_atlas.empty()?settings_path+".hud.png":settings.hud_atlas;
     if(!hud_renderer->load_custom(atlas_path) && settings.hud==Frontend::Hud::custom) {
         std::cerr<<"Custom HUD atlas unavailable: "<<atlas_path<<" ("<<hud_renderer->custom_error()<<"); using Sharp 3x.\n";
@@ -478,7 +495,7 @@ int main(int argc, char** argv)try
     uint64_t last_sprite_frame=UINT64_MAX;
     auto last_sprite_filter=Frontend::SpriteFilter::none;
     const auto configure_sprite_texture=[&](const Frontend::Settings& value) {
-        const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available();
+        const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||enemy_renderer;
         if(detached && (!wide_renderer || wide_renderer->view().width!=Frontend::viewport_width(value)))
             wide_renderer=std::make_unique<Presentation::WideScene>(game.current_rom(),Frontend::viewport_width(value));
         if(!detached)wide_renderer.reset();
@@ -502,6 +519,7 @@ int main(int argc, char** argv)try
                 (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
             wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
+            wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_roots():std::span<const unsigned>{});
         }
 
         if(accelerated_sprites()) {last_sprite_frame=UINT64_MAX;return true;}
@@ -517,7 +535,7 @@ int main(int argc, char** argv)try
         std::cerr<<"Saved sprite filter unavailable: "<<SDL_GetError()<<'\n';
         settings.sprites=Frontend::SpriteFilter::none;
     }
-    const bool native_planes=!Frontend::is_wide(settings)&&settings.hud==Frontend::Hud::original&&!aircraft_renderer->available();
+    const bool native_planes=!wide_renderer;
     game.capture_ground_horizon(settings.ground&&native_planes);
     game.capture_sprite_scene(native_planes && (settings.clouds || settings.trails || settings.explosions || settings.afterburner));
     game.capture_sprite_presentation(native_planes && (accelerated_sprites() || settings.sprites!=Frontend::SpriteFilter::none || settings.clouds || settings.trails || settings.explosions || settings.afterburner || settings.ground));
@@ -537,6 +555,7 @@ int main(int argc, char** argv)try
             (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
         wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
+        wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_roots():std::span<const unsigned>{});
     };
     Frontend::NativePractice practice;
     menu->practice_allowed=recording_path.empty();
@@ -612,7 +631,7 @@ int main(int argc, char** argv)try
     // Board, audio, input, menus and the current frame remain live throughout.
     const auto rebuild_renderer=[&](bool native_shader,const Frontend::Settings& value) {
         slang_renderer.reset();menu->rebind(nullptr,roms);hud_renderer->rebind(nullptr);
-        aircraft_renderer.reset();crt_renderer.reset();custom_stage_renderer.reset();
+        aircraft_renderer.reset();enemy_renderer.reset();crt_renderer.reset();custom_stage_renderer.reset();
         if(!accelerated_sprites())SDL_DestroyTexture(sprite_texture);
         release_sprite_scalers();sprite_texture=nullptr;sprite_texture_factor=0;
         SDL_DestroyTexture(texture);texture=nullptr;
@@ -627,6 +646,7 @@ int main(int argc, char** argv)try
         aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
         if(!player_aircraft.empty() && !aircraft_renderer->load(player_aircraft))
             std::cerr<<"Player-aircraft art reload unavailable: "<<aircraft_renderer->load_error()<<'\n';
+        load_enemy_aircraft();
         create_sprite_scaler();
         menu->rebind(renderer,roms);
         if(!configure_sprite_texture(value))throw std::runtime_error(SDL_GetError());
@@ -653,7 +673,7 @@ int main(int argc, char** argv)try
             configure_sprite_texture(previous);Frontend::apply_settings(window,renderer,texture,previous);
             return false;
         }
-        const bool native_planes=!Frontend::is_wide(changed)&&changed.hud==Frontend::Hud::original&&!aircraft_renderer->available();
+        const bool native_planes=!wide_renderer;
         game.capture_ground_horizon(changed.ground&&native_planes);
         game.capture_sprite_scene(native_planes && (changed.clouds || changed.trails || changed.explosions || changed.afterburner));
         game.capture_sprite_presentation(native_planes && (accelerated_sprites() || changed.sprites!=Frontend::SpriteFilter::none || changed.clouds || changed.trails || changed.explosions || changed.afterburner || changed.ground));
@@ -685,7 +705,7 @@ int main(int argc, char** argv)try
 #ifdef SDL_PLATFORM_ANDROID
         content_imports.reset();
 #endif
-        shader_dialog.reset();slang_renderer.reset();custom_stage_renderer.reset();menu.reset();aircraft_renderer.reset();crt_renderer.reset();hud_renderer.reset();feedback.reset();input_manager.reset();music_player.reset();if(!accelerated_sprites())SDL_DestroyTexture(sprite_texture);release_sprite_scalers();SDL_DestroyTexture(texture);
+        shader_dialog.reset();slang_renderer.reset();custom_stage_renderer.reset();menu.reset();aircraft_renderer.reset();enemy_renderer.reset();crt_renderer.reset();hud_renderer.reset();feedback.reset();input_manager.reset();music_player.reset();if(!accelerated_sprites())SDL_DestroyTexture(sprite_texture);release_sprite_scalers();SDL_DestroyTexture(texture);
         SDL_DestroyRenderer(renderer);if(gpu_device)SDL_DestroyGPUDevice(gpu_device);SDL_DestroyWindow(window);SDL_Quit();return 0;
     }
     std::shared_ptr<CustomStage::StagePackage> initial_custom_stage;
@@ -704,6 +724,7 @@ int main(int argc, char** argv)try
     const double tick_seconds = GameSession::frame_seconds;
     const double counter_frequency = static_cast<double>(SDL_GetPerformanceFrequency());
     uint64_t previous_counter = SDL_GetPerformanceCounter();
+    std::set<std::tuple<unsigned,unsigned,bool,bool>> enemy_draws_seen;
     uint64_t profile_start = previous_counter;
     unsigned profile_frames=0, profile_displays=0;
     double profile_core=0, profile_present=0, profile_filter=0, profile_scene=0, profile_crt=0, profile_audio=0;
@@ -1284,6 +1305,17 @@ int main(int argc, char** argv)try
                 }
                 SDL_RenderTexture(renderer,sprite_texture,nullptr,nullptr);
             } else {SDL_FRect center{float((Frontend::viewport_width(menu->settings)-SCREEN_WIDTH)/2),0,float(SCREEN_WIDTH),float(SCREEN_HEIGHT)};SDL_RenderTexture(renderer, texture, nullptr, &center);}
+            if(composed && wide_ready && enemy_renderer){
+                const auto wide=wide_renderer->view();
+                if(!wide.enemies.draws.empty()){
+                    enemy_renderer->draw(wide.enemies,Frontend::viewport_width(menu->settings));
+                    if(profile)for(const auto& draw:wide.enemies.draws){
+                        const auto mask=wide.enemies.visibility.subspan(draw.mask_offset,(draw.bottom-draw.top+1)*draw.mask_width);
+                        if(std::any_of(mask.begin(),mask.end(),[](uint8_t value){return value!=0;}))
+                            enemy_draws_seen.emplace(draw.root_frame_address,draw.frame_address,draw.flip_x,draw.flip_y);
+                    }
+                }
+            }
             if(composed && wide_ready)aircraft_renderer->draw(wide_renderer->view().player,Frontend::viewport_width(menu->settings));
             if(composed && wide_ready && menu->settings.hud!=Frontend::Hud::original)
                 hud_renderer->draw(wide_renderer->view().hud,menu->settings.hud,Frontend::viewport_width(menu->settings));
@@ -1393,12 +1425,17 @@ int main(int argc, char** argv)try
         }
     }
 
+    if(profile && enemy_renderer) {
+        for(const auto& [root,frame,flip_x,flip_y]:enemy_draws_seen)
+            std::cout<<"Enemy HD draw root=0x"<<std::hex<<root<<" frame=0x"<<frame<<std::dec
+                     <<" flip_x="<<flip_x<<" flip_y="<<flip_y<<'\n';
+    }
     music_player->output=nullptr;menu->audio=nullptr;audio_output.reset();
 
 #ifdef SDL_PLATFORM_ANDROID
     content_imports.reset();
 #endif
-    shader_dialog.reset();slang_renderer.reset();custom_stage_renderer.reset();menu.reset();aircraft_renderer.reset();crt_renderer.reset();hud_renderer.reset();feedback.reset();input_manager.reset();music_player.reset();
+    shader_dialog.reset();slang_renderer.reset();custom_stage_renderer.reset();menu.reset();aircraft_renderer.reset();enemy_renderer.reset();crt_renderer.reset();hud_renderer.reset();feedback.reset();input_manager.reset();music_player.reset();
     if(!accelerated_sprites())SDL_DestroyTexture(sprite_texture);
     release_sprite_scalers();
     SDL_DestroyTexture(texture);

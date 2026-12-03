@@ -2346,3 +2346,12 @@ test: test-content-import
 verify-content-import-mutations: test-content-import
 	python3 tools/check_content_import_mutations.py --compiler '$(CXX)' --flags '$(CXXFLAGS) $(INCLUDES)' --libs '$(LIBS)'
 .PHONY: verify-content-import-mutations
+
+# Read-only HD enemy presentation against the locally supplied ROM catalog.
+CHECK_SRCS += tests/enemy_aircraft_presentation.cpp
+build/enemy_aircraft_presentation: $(call check_objs,tests/enemy_aircraft_presentation.cpp src/main/roms.cpp src/main/romloader.cpp src/main/hwvideo/hwroad.cpp src/main/hwvideo/hwtiles.cpp src/main/hwvideo/hwpalette.cpp)
+	$(CXX) $(CXXFLAGS) -pthread $^ -o $@ $(LIBS)
+test-enemy-aircraft: build/enemy_aircraft_presentation
+	SDL_VIDEODRIVER=dummy ./build/enemy_aircraft_presentation
+-include build/check_obj/tests/enemy_aircraft_presentation.d
+.PHONY: test-enemy-aircraft
