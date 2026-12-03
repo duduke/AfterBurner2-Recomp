@@ -16566,3 +16566,25 @@ three LODs. Integrated and snapshot Stage 7 flight captures matched. The
 checks used SDL's software renderer on the Mac. Physical
 display and Metal validation remain open. See the
 [enemy pack and launch instructions](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
+
+### Four additional HD enemy aircraft families (2026-12-03)
+
+Main `$7622/$7798` read the alternate bank-row pointers at `$2757E`.
+Those rows identify 16 base poses for `sub_018af0`, 21 each for
+`sub_019a40` and `sub_019cc0`, and seven for `sub_01e5b0`. The alternate
+rows include the steep `sub_019cc0` poses absent from its other selector.
+Sub `$9E4` supplies the four smaller records per pose. At the farthest LOD,
+the new pack registrations cover at least four columns and up to two
+rows where the frame allows, so sparse silhouettes still produce a visible
+sample under software scaling. Descriptor reflection and zoom remain shared
+with the existing enemy pack path.
+
+The focused test passed all 325 new records and 5,200 scan/reflection
+combinations, plus mirrored HD texture drawing, widescreen anchoring and
+native occlusion. Stage 12 drew `sub_01e5b0`, Stage 2 drew `sub_018af0`,
+and two Stage 7 runs drew `sub_019a40` and `sub_019cc0`. Each run showed
+four distance levels and reflected art. Original frame IDs, palettes,
+sizes and first-seen board frames matched the corresponding unmodified
+sprite logs. The daily main profile passed. These Mac flight captures used
+SDL software rendering at 2560×1440. See the
+[pack launch examples](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).

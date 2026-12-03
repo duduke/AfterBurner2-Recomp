@@ -64,13 +64,13 @@ void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativeP
     }
 }
 
-void check_composition(const Roms& rom,std::span<const unsigned> roots) {
+void check_composition(const Roms& rom,std::span<const unsigned> roots,unsigned neutral) {
     Presentation::WideScene scene(rom,398),original(rom,398);
     scene.enemy_aircraft(roots);
     auto clip=std::make_unique<Presentation::SceneClip>();
     clip->display=true;clip->top=0;clip->bottom=223;clip->ns=1;
     clip->palette.fill(0x7777);
-    const auto target=descriptor(rom,0x11530,false,false);
+    const auto target=descriptor(rom,neutral,false,false);
     // Project the same hardware descriptor partly beyond the safe area.
     Presentation::WideDescriptor projected;
     copy_descriptor(*clip,0,target);
@@ -109,25 +109,12 @@ void check_composition(const Roms& rom,std::span<const unsigned> roots) {
     require(front_pixels && art_cells,"occlusion check did not exercise both sides");
 }
 
-} // namespace
-
-int main() try {
-    Roms rom;
-    require(rom.load_aburner2(),"real ROM set is required");
-    const Presentation::EnemyAircraftAssets catalog(
-        std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length));
-    require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
-    std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> screen(
-        SDL_CreateSurface(796,448,SDL_PIXELFORMAT_ARGB8888),SDL_DestroySurface);
-    require(bool(screen),SDL_GetError());
-    std::unique_ptr<SDL_Renderer,decltype(&SDL_DestroyRenderer)> renderer(
-        SDL_CreateSoftwareRenderer(screen.get()),SDL_DestroyRenderer);
-    require(bool(renderer),SDL_GetError());
-    Frontend::NativePlayerAircraft pack(renderer.get());
-    if(!pack.load_pack("assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",&catalog))
-        throw std::runtime_error(pack.load_error());
+void check_pack(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
+        const Presentation::EnemyAircraftAssets& catalog,const char* manifest,size_t count,unsigned neutral) {
+    Frontend::NativePlayerAircraft pack(renderer);
+    if(!pack.load_pack(manifest,&catalog))throw std::runtime_error(pack.load_error());
     const auto roots=pack.supported_roots();
-    require(roots.size()==35,"expected a complete 35-pose pack");
+    require(roots.size()==count,"expected a complete enemy pose pack");
     std::set<unsigned> distance_frames;
     unsigned instances=0;
     for(const auto& pose:pack.poses()) {
@@ -149,10 +136,35 @@ int main() try {
             }
         }
     }
-    check_composition(rom,roots);
-    check_textures(renderer.get(),screen.get(),pack,rom,catalog);
-    std::cout<<"Enemy aircraft: "<<distance_frames.size()<<" real-ROM frames, "<<instances
+    check_composition(rom,roots,neutral);
+    check_textures(renderer,screen,pack,rom,catalog);
+    std::cout<<"Enemy aircraft 0x"<<std::hex<<neutral<<std::dec<<": "<<distance_frames.size()<<" real-ROM frames, "<<instances
              <<" orientation/scan combinations, mirrored HD draws at each LOD, widescreen anchoring and native occlusion passed.\n";
+}
+} // namespace
+
+int main() try {
+    Roms rom;
+    require(rom.load_aburner2(),"real ROM set is required");
+    const Presentation::EnemyAircraftAssets catalog(
+        std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length));
+    require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
+    std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> screen(
+        SDL_CreateSurface(796,448,SDL_PIXELFORMAT_ARGB8888),SDL_DestroySurface);
+    require(bool(screen),SDL_GetError());
+    std::unique_ptr<SDL_Renderer,decltype(&SDL_DestroyRenderer)> renderer(
+        SDL_CreateSoftwareRenderer(screen.get()),SDL_DestroyRenderer);
+    require(bool(renderer),SDL_GetError());
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",35,0x11530);
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        "assets/enemy-aircraft/sub-01e5b0-v1/enemy.aircraft",7,0x01e5b0);
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        "assets/enemy-aircraft/sub-018af0-v1/enemy.aircraft",16,0x018af0);
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        "assets/enemy-aircraft/sub-019a40-v1/enemy.aircraft",21,0x019a40);
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        "assets/enemy-aircraft/sub-019cc0-v1/enemy.aircraft",21,0x019cc0);
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

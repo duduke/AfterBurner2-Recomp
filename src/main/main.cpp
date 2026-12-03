@@ -431,7 +431,7 @@ int main(int argc, char** argv)try
             std::cerr<<"Enemy-aircraft pack unavailable: "<<next->load_error()<<"; using Original.\n";
             return;
         }
-        std::cout<<"Enemy-aircraft HD pack: "<<next->supported_roots().size()<<" sub_011530 poses.\n";
+        std::cout<<"Enemy-aircraft HD pack: "<<next->supported_roots().size()<<" registered poses.\n";
         enemy_renderer=std::move(next);
     };
     load_enemy_aircraft();

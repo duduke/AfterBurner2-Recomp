@@ -2,12 +2,13 @@
 
 #include "hwvideo/player_aircraft.hpp"
 #include <cstdlib>
+#include <tuple>
 #include <utility>
 
 namespace Presentation {
 
-// Main $34DE8 contains five pitch rows of 25 bank selectors. Repeated
-// pointers share an authored pose. Sub $9E4 selects the actual distance frame.
+// Enemy orientation selectors supply the authored roots. Repeated pointers
+// share a pose; Sub $9E4 selects the actual distance frame.
 class EnemyAircraftAssets {
     struct Frame {
         unsigned address, root, width, height, bank, offset, pitch;
@@ -18,43 +19,67 @@ public:
         const auto word = [](auto rom, unsigned address) {
             return unsigned(rom[address]) << 8 | rom[address + 1];
         };
-        constexpr unsigned family_table = 0x34de8;
-        if (main.size() < family_table + 20 || sub.size() < 0xbe0) return;
+        if (sub.size() < 0xbe0) return;
         const auto pointer = [&](unsigned address) {
+            if (address + 4 > main.size()) return 0u;
             return ((word(main, address) << 16) | word(main, address + 2)) & 0xffffff;
         };
-        std::vector<unsigned> roots;
-        for (unsigned pitch = 0; pitch < 5; ++pitch) {
-            const unsigned row = pointer(family_table + pitch * 4);
-            if (!row || row + 25 * 4 > main.size()) return;
-            for (unsigned bank = 0; bank < 25; ++bank) {
+        const auto read_row = [&](std::vector<unsigned>& roots, unsigned row, unsigned count) {
+            if (!row || row + count * 4 > main.size()) return false;
+            for (unsigned bank = 0; bank < count; ++bank) {
                 const auto root = pointer(row + bank * 4);
                 if (std::find(roots.begin(), roots.end(), root) == roots.end()) roots.push_back(root);
             }
-        }
-        if (roots.size() != 35 || std::find(roots.begin(), roots.end(), 0x11530) == roots.end()) return;
+            return true;
+        };
         std::vector<int> offsets{0};
         for (unsigned z = 1; z < 64; ++z) {
             const int offset = int16_t(word(sub, 0x9e4 + z * 8 + 4));
             if (std::find(offsets.begin(), offsets.end(), offset) == offsets.end()) offsets.push_back(offset);
         }
-        std::vector<Frame> catalog;
-        for (const auto root : roots) for (const auto offset : offsets) {
-            const unsigned address = root + offset;
-            if (address < 0x10000 || address + 16 > sub.size() || address % 16) return;
-            const Frame frame{address, root, word(sub, address), word(sub, address + 2) + 1,
-                word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8)};
-            if (!frame.pitch || frame.pitch > 63 || frame.width != frame.pitch * 8 || frame.height > 4096 ||
-                (word(sub, address + 4) & ~0xe00u) ||
-                frame.offset + frame.pitch * frame.height > 65536 ||
-                word(sub, address + 10) != frame.pitch * (frame.height - 1) ||
-                word(sub, address + 12) || word(sub, address + 14)) return;
-            catalog.push_back(frame);
+        const auto register_family = [&](std::span<const unsigned> roots, unsigned expected_root, size_t count) {
+            if (roots.size() != count || std::find(roots.begin(), roots.end(), expected_root) == roots.end()) return;
+            std::vector<Frame> catalog;
+            for (const auto root : roots) for (const auto offset : offsets) {
+                const unsigned address = root + offset;
+                if (address < 0x10000 || address + 16 > sub.size() || address % 16) return;
+                const Frame frame{address, root, word(sub, address), word(sub, address + 2) + 1,
+                    word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8)};
+                if (!frame.pitch || frame.pitch > 63 || frame.width != frame.pitch * 8 || frame.height > 4096 ||
+                    (word(sub, address + 4) & ~0xe00u) ||
+                    frame.offset + frame.pitch * frame.height > 65536 ||
+                    word(sub, address + 10) != frame.pitch * (frame.height - 1) ||
+                    word(sub, address + 12) || word(sub, address + 14)) return;
+                catalog.push_back(frame);
+            }
+            frames.insert(frames.end(), catalog.begin(), catalog.end());
+        };
+
+        // Main $34DE8 selects a row of 25 bank entries per pitch.
+        std::vector<unsigned> roots;
+        bool valid = true;
+        for (unsigned pitch = 0; pitch < 5; ++pitch)
+            valid = read_row(roots, pointer(0x34de8 + pitch * 4), 25) && valid;
+        if (valid) register_family(roots, 0x11530, 35);
+
+        // Main $7622/$7798 select the alternate bank rows through $2757E.
+        // These rows include the steep poses omitted by some $37E2 selectors.
+        struct BankRows { unsigned root, first, count, poses; };
+        constexpr BankRows remaining[]{
+            {0x18af0, 0, 4, 16}, {0x19a40, 4, 3, 21},
+            {0x19cc0, 7, 3, 21}, {0x1e5b0, 11, 1, 7},
+        };
+        for (const auto& family : remaining) {
+            roots.clear();
+            valid = true;
+            for (unsigned i = 0; i < family.count; ++i)
+                valid = read_row(roots, pointer(0x2757e + (family.first + i) * 4), 24) && valid;
+            if (valid) register_family(roots, family.root, family.poses);
         }
-        std::sort(catalog.begin(), catalog.end(), [](const Frame& a, const Frame& b) {
+
+        std::sort(frames.begin(), frames.end(), [](const Frame& a, const Frame& b) {
             return std::tie(a.bank, a.pitch, a.offset) < std::tie(b.bank, b.pitch, b.offset);
         });
-        frames = std::move(catalog);
     }
 
     bool contains(unsigned root, unsigned address, unsigned width = 0, unsigned height = 0) const {

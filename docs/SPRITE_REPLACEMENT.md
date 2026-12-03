@@ -134,16 +134,27 @@ to replace the 35 `sub_011530` poses in arcade flight or a custom stage.
 ./afterburner2 --stage 7 --enemy-aircraft assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft
 ```
 
+The four remaining fixed-wing families also have opt-in packs. Run the
+example stage with the corresponding manifest passed to `--enemy-aircraft`.
+
+| ROM family | Poses | Example stage | Manifest |
+| --- | ---: | ---: | --- |
+| `sub_01e5b0` | 7 | 12 | [enemy.aircraft](../assets/enemy-aircraft/sub-01e5b0-v1/enemy.aircraft) |
+| `sub_018af0` | 16 | 2 | [enemy.aircraft](../assets/enemy-aircraft/sub-018af0-v1/enemy.aircraft) |
+| `sub_019a40` | 21 | 7 | [enemy.aircraft](../assets/enemy-aircraft/sub-019a40-v1/enemy.aircraft) |
+| `sub_019cc0` | 21 | 7 | [enemy.aircraft](../assets/enemy-aircraft/sub-019cc0-v1/enemy.aircraft) |
+
 `--enemy-aircraft` accepts the same registered pack format as `--player-aircraft`.
-Both options can be active together. Main `$34DE8` supplies the enemy pose
-catalog. Sub `$9E4` selects among its five distance frames. Descriptor zoom,
+Both options can be active together. Main `$34DE8` supplies the
+`sub_011530` poses and Main `$2757E` supplies the alternate bank rows for the
+other four packs. Sub `$9E4` selects among the five distance frames per pose. Descriptor zoom,
 origin and reflections drive the RGBA draw, including left/right banks and
 widescreen anchors. The integrated and snapshot renderers use the same HD
 compositor. Original sprite pixels are retained for unrecognized descriptors
 and under later native sprite effects, with tile and HUD priority respected.
 
 Run `python3 tools/workflow.py run test-enemy-aircraft` with the local ROM set
-to verify the 35 roots, the five distance records, reflected and reversed
+to verify the five packs, their distance records, reflected and reversed
 draws, widescreen placement and native occlusion. Under `--profile`, the game
 also reports the enemy frames and orientations encountered during flight.
 

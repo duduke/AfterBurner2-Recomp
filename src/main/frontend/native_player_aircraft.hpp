@@ -227,7 +227,7 @@ public:
                         std::any_of(pose.lods.begin(),pose.lods.end(),[&](const auto& lod){
                             return !enemies->contains(pose.root_frame_address,lod.frame_address);
                         })))
-                    throw std::invalid_argument("Enemy aircraft pose or LOD does not match the sub_011530 ROM family");
+                    throw std::invalid_argument("Enemy aircraft pose or LOD does not match a supported ROM family");
                 const auto image_path=AircraftPack::image_file(path,pose.image_path);Surface loaded;
 #if SDL_VERSION_ATLEAST(3,4,0)
                 loaded.reset(SDL_LoadPNG(image_path.string().c_str()));

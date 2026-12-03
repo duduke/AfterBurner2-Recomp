@@ -170,6 +170,11 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-03: Four [HD fixed-wing enemy packs](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
+  add 65 poses and their 325 distance records. All four families were observed
+  in real-ROM flight. See the
+  [presentation checks](ENGINE_NOTES.md#four-additional-hd-enemy-aircraft-families-2026-12-03).
+
 - 2026-12-03: The opt-in [HD enemy jet pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
   covers 35 `sub_011530` poses, mirrors and five LODs per pose. See the
   [real-ROM presentation checks](ENGINE_NOTES.md#hd-enemy-aircraft-for-sub_011530-2026-12-03).
