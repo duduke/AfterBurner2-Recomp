@@ -141,6 +141,7 @@ public:
         if(current==Page::sprite_replacements){
             auto changed=settings;
             if(row.id==0)changed.hd_player_sprite=!changed.hd_player_sprite;
+            else if(row.id==2)changed.hd_ground_sprites=!changed.hd_ground_sprites;
             else changed.enemy_sprite_pack=unsigned((int(settings.enemy_sprite_pack)+enemy_sprite_pack_count+direction)%enemy_sprite_pack_count);
             change(changed);
         } else if(in_video() || current==Page::diagnostics){
@@ -390,6 +391,7 @@ private:
                 player_sprite_override?"SET BY --PLAYER-AIRCRAFT":"SELECT THE PLAYER SPRITES",!player_sprite_override);
             setting(1,"ENEMY AIRCRAFT",enemy_sprite_override?"CLI PACK":enemy_sprite_packs[settings.enemy_sprite_pack].label,
                 enemy_sprite_override?"SET BY --ENEMY-AIRCRAFT":"SELECT ONE ENEMY SPRITE PACK",!enemy_sprite_override);
+            setting(2,"GROUND TARGETS",settings.hd_ground_sprites?"HD":"ORIGINAL");
             back();break;
         case Page::effects:
             setting(2,"CLOUDS",settings.clouds?"TRANSLUCENT":"OPAQUE");setting(3,"TRAILS",settings.trails?"TRANSLUCENT":"OPAQUE");

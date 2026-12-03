@@ -47,6 +47,8 @@ tasks.register('prepareAircraft', Sync) {
         include 'assets/player-aircraft/antigravity-f14-v1/*.png'
         include 'assets/enemy-aircraft/**/*.aircraft'
         include 'assets/enemy-aircraft/**/art/*.png'
+        include 'assets/ground-targets/**/*.aircraft'
+        include 'assets/ground-targets/**/art/*.png'
     }
     into layout.buildDirectory.dir('aircraft')
 }

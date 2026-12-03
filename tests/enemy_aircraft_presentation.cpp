@@ -1,4 +1,5 @@
 #include "frontend/native_player_aircraft.hpp"
+#include "frontend/native_settings.hpp"
 #include "hwvideo/wide_scene.hpp"
 
 #include <array>
@@ -23,7 +24,7 @@ std::array<uint16_t,8> descriptor(const Roms& rom,unsigned frame,bool flip_x,boo
     const bool reverse_words=flip_x!=scan_left,reverse_rows=flip_y!=scan_up;
     const unsigned start=word(sub,frame+6)+(reverse_words?pitch-1:0)+(reverse_rows?word(sub,frame+10):0);
     const unsigned stride=(reverse_rows?0u-pitch:pitch)&0x7f;
-    const unsigned x=42+(scan_left?width-1:0),y=24+(scan_up?height-1:0);
+    const unsigned x=42+(scan_left?width-1:0),y=std::min(24u,256-height)+(scan_up?height-1:0);
     return {uint16_t(word(sub,frame+4)|(256+y)),uint16_t(start),
         uint16_t((stride<<9)|(x+190)),0x2200,
         uint16_t(512|(scan_left?0:0x2000)|(scan_up?0:0x8000)|
@@ -129,7 +130,7 @@ void check_pack(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
                 const auto draw=catalog.match(words,0,223,INT32_MIN,roots);
                 require(draw && draw->frame_address==frame && draw->root_frame_address==pose.root_frame_address,
                     "hardware orientation or distance record did not resolve to the authored pose");
-                require(draw->x==42 && draw->y==24 && draw->width==word(rom.subcpu,frame) &&
+                require(draw->x==42 && draw->y==int(std::min(24u,256-draw->source_height)) && draw->width==word(rom.subcpu,frame) &&
                     draw->height==word(rom.subcpu,frame+2)+1 && draw->flip_x==flip_x && draw->flip_y==flip_y,
                     "sprite extent or reflection changed with hardware scan direction");
                 ++instances;
@@ -170,6 +171,13 @@ int main() try {
         "assets/enemy-aircraft/sub-019cc0-v1/enemy.aircraft",21,0x019cc0);
     check_pack(renderer.get(),screen.get(),rom,catalog,
         "assets/enemy-aircraft/helicopter-v1/helicopter.aircraft",20,0x18000);
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        Frontend::hd_ground_manifest,11,0x1d310);
+    Frontend::NativePlayerAircraft combined(renderer.get());
+    const std::array<std::filesystem::path,2> manifests{
+        "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest};
+    require(combined.load_packs(manifests,&catalog),"ground and air packs did not load together");
+    require(combined.supported_roots().size()==46,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

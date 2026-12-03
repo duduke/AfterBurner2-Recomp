@@ -40,8 +40,8 @@ int main() try {
         auto filter=chosen;filter.sprites=static_cast<Frontend::SpriteFilter>(i);
         require(Frontend::save_settings(path,filter) && Frontend::load_settings(path,true)==filter,"sprite filter persistence failed");
     }
-    for(unsigned i=0;i<Frontend::enemy_sprite_pack_count;++i)for(bool player:{false,true}){
-        auto art=chosen;art.hd_player_sprite=player;art.enemy_sprite_pack=i;
+    for(unsigned i=0;i<Frontend::enemy_sprite_pack_count;++i)for(bool player:{false,true})for(bool ground:{false,true}){
+        auto art=chosen;art.hd_player_sprite=player;art.enemy_sprite_pack=i;art.hd_ground_sprites=ground;
         require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
             "sprite replacement preferences did not round trip");
     }

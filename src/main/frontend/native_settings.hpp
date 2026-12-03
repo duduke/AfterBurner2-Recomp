@@ -48,12 +48,13 @@ inline constexpr EnemySpritePack enemy_sprite_packs[]{
 };
 inline constexpr int enemy_sprite_pack_count=sizeof(enemy_sprite_packs)/sizeof(*enemy_sprite_packs);
 inline constexpr const char* hd_player_manifest="assets/player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft";
+inline constexpr const char* hd_ground_manifest="assets/ground-targets/antigravity-v1/ground-targets.aircraft";
 struct Settings {
     Scaling scaling{Scaling::nearest};
     bool fullscreen{};
     Stats stats{Stats::off};
     SpriteFilter sprites{SpriteFilter::none};
-    bool hd_player_sprite{};
+    bool hd_player_sprite{},hd_ground_sprites{};
     unsigned enemy_sprite_pack{};
     bool clouds{},trails{},explosions{},afterburner{};
     unsigned lives{},difficulty{1};
@@ -107,6 +108,8 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
             if(line==std::string("enemy-sprite-pack=")+enemy_sprite_packs[i].key)result.enemy_sprite_pack=unsigned(i);
         if(line=="hd-player-sprite=1")result.hd_player_sprite=true;
         if(line=="hd-player-sprite=0")result.hd_player_sprite=false;
+        if(line=="hd-ground-sprites=1")result.hd_ground_sprites=true;
+        if(line=="hd-ground-sprites=0")result.hd_ground_sprites=false;
         if (line=="scaling=nearest") result.scaling=Scaling::nearest;
         else if (line=="scaling=linear") result.scaling=Scaling::linear;
         else if (line=="scaling=integer") result.scaling=Scaling::integer;
@@ -152,6 +155,7 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nexplosions=" << settings.explosions << "\nafterburner=" << settings.afterburner
          << "\nwidescreen=" << is_wide(settings) << "\nviewport=" << viewport_keys[static_cast<unsigned>(settings.viewport)] << "\nground=" << settings.ground << "\ninteractive-rearm=" << settings.interactive_rearm
          << "\nhd-player-sprite=" << settings.hd_player_sprite
+         << "\nhd-ground-sprites=" << settings.hd_ground_sprites
          << "\nenemy-sprite-pack=" << enemy_sprite_packs[settings.enemy_sprite_pack].key
          << "\nhud=" << hud_keys[static_cast<unsigned>(settings.hud)] << "\nhud-atlas=" << settings.hud_atlas
          << "\ncrt=" << crt_keys[static_cast<unsigned>(settings.crt)] << "\ncrt-scanlines=" << settings.crt_scanlines << "\ncrt-mask=" << settings.crt_mask

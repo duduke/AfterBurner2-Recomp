@@ -16625,3 +16625,25 @@ corresponding row. Failed pack loads retain the selected art. Desktop releases
 include the authored files beside the executable, and Android uses an
 allowlisted APK asset directory. The flight validation was desktop software;
 Android package and device validation remain open.
+
+### HD scoring ground targets (2026-12-03)
+
+The presentation catalog reads the graphics pointers and hit/award fields
+from the Main ROM object table at `$3F000`. Sub `$9E4` supplies the five
+distance records per family. The optional pack registers 55 records across
+eleven original HD textures. Per-record scale and pivot derive from the
+visible sprite bounds. The Sprite Replacements ground preference defaults
+to Original and can be enabled with any one enemy aircraft pack. Both sets
+are drawn in a single ownership pass in hardware slot order.
+
+The Mac software-renderer flight checks used `--stage` with 2,600 rendered
+frames per run and held the selected enemy aircraft pack fixed. HD and
+Original produced identical first-seen ROM sprite descriptor logs in all
+four stages. HD draws covered 30 distinct ground frame IDs in Stage 5,
+29 in Stage 8, 29 in Stage 13, and 25 in Stage 17. The union was 33 IDs
+and all eleven families. The focused `test-enemy-aircraft` check resolved
+and rendered all 55 ground records and verified 880 orientation/scan
+combinations, widescreen anchoring, native occlusion, and combined ground
+and aircraft pack loading. The main profile, native settings and native
+menu checks passed. Logs and paired image captures are retained locally
+under `build/antigravity-ground-enemies/flight/`.

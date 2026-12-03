@@ -214,52 +214,61 @@ public:
     // Stage every image and metadata record before replacing an accepted pack
     // or legacy image. Failed reloads leave both its pixels and supported roots.
     bool load_pack(const std::filesystem::path& path,const Presentation::EnemyAircraftAssets* enemies=nullptr) {
+        return load_packs({&path,1},enemies);
+    }
+    bool load_packs(std::span<const std::filesystem::path> paths,const Presentation::EnemyAircraftAssets* enemies) {
         error.clear();
         try {
-            auto descriptions=AircraftPack::read(path);std::vector<Texture> next_textures;
+            std::vector<AircraftPose> descriptions;
+            std::vector<Texture> next_textures;
             std::vector<Reflections> next_reflections;
             std::vector<unsigned> next_roots;size_t total_pixels=0;
             // Software caches four orientations. Leave room for a full
             // 22-pose pack at 1440x564 while retaining an aggregate limit.
             const size_t pixel_budget=(software_renderer?72u:32u)*1024*1024;
-            for(const auto& pose:descriptions) {
-                if(enemies && (!enemies->contains(pose.root_frame_address,pose.root_frame_address,pose.base_width,pose.base_height) ||
-                        std::any_of(pose.lods.begin(),pose.lods.end(),[&](const auto& lod){
-                            return !enemies->contains(pose.root_frame_address,lod.frame_address);
-                        })))
-                    throw std::invalid_argument("Enemy aircraft pose or LOD does not match a supported ROM family");
-                const auto image_path=AircraftPack::image_file(path,pose.image_path);Surface loaded;
-#if SDL_VERSION_ATLEAST(3,4,0)
-                loaded.reset(SDL_LoadPNG(image_path.string().c_str()));
-#endif
-                if(!loaded)loaded.reset(SDL_LoadBMP(image_path.string().c_str()));
-                if(!loaded)throw std::invalid_argument("Cannot load aircraft image "+pose.image_path.string()+": "+SDL_GetError());
-                if(loaded->w<1 || loaded->h<1 || loaded->w>4096 || loaded->h>4096)
-                    throw std::invalid_argument("Aircraft pack images must be at most 4096x4096");
-                total_pixels+=size_t(loaded->w)*loaded->h*(software_renderer?4u:1u);
-                if(total_pixels>pixel_budget)throw std::invalid_argument("Aircraft pack exceeds renderer texture pixel budget");
-                if(pose.source.x+pose.source.w>loaded->w || pose.source.y+pose.source.h>loaded->h)
-                    throw std::invalid_argument("Aircraft source rectangle is outside its image");
-                Surface rgba(SDL_ConvertSurface(loaded.get(),SDL_PIXELFORMAT_RGBA32));
-                if(!rgba)throw std::runtime_error(SDL_GetError());
-                bool nonempty=false,transparent=false;
-                for(int y=0;y<rgba->h;++y) {
-                    auto* row=static_cast<uint8_t*>(rgba->pixels)+y*rgba->pitch;
-                    for(int x=0;x<rgba->w;++x) {
-                        auto* pixel=row+x*4;const unsigned alpha=pixel[3];
-                        transparent|=alpha==0;
-                        if(x+1>pose.source.x && x<pose.source.x+pose.source.w && y+1>pose.source.y && y<pose.source.y+pose.source.h) {
-                            nonempty|=alpha!=0;
+            for(const auto& path:paths) {
+                for(auto& pose:AircraftPack::read(path)) {
+                    if(std::find(next_roots.begin(),next_roots.end(),pose.root_frame_address)!=next_roots.end())
+                        throw std::invalid_argument("Sprite packs share a pose root");
+                    if(enemies && (!enemies->contains(pose.root_frame_address,pose.root_frame_address,pose.base_width,pose.base_height) ||
+                            std::any_of(pose.lods.begin(),pose.lods.end(),[&](const auto& lod){
+                                return !enemies->contains(pose.root_frame_address,lod.frame_address);
+                            })))
+                        throw std::invalid_argument("Enemy sprite pose or LOD does not match a supported ROM family");
+                    const auto image_path=AircraftPack::image_file(path,pose.image_path);Surface loaded;
+    #if SDL_VERSION_ATLEAST(3,4,0)
+                    loaded.reset(SDL_LoadPNG(image_path.string().c_str()));
+    #endif
+                    if(!loaded)loaded.reset(SDL_LoadBMP(image_path.string().c_str()));
+                    if(!loaded)throw std::invalid_argument("Cannot load aircraft image "+pose.image_path.string()+": "+SDL_GetError());
+                    if(loaded->w<1 || loaded->h<1 || loaded->w>4096 || loaded->h>4096)
+                        throw std::invalid_argument("Aircraft pack images must be at most 4096x4096");
+                    total_pixels+=size_t(loaded->w)*loaded->h*(software_renderer?4u:1u);
+                    if(total_pixels>pixel_budget)throw std::invalid_argument("Aircraft pack exceeds renderer texture pixel budget");
+                    if(pose.source.x+pose.source.w>loaded->w || pose.source.y+pose.source.h>loaded->h)
+                        throw std::invalid_argument("Aircraft source rectangle is outside its image");
+                    Surface rgba(SDL_ConvertSurface(loaded.get(),SDL_PIXELFORMAT_RGBA32));
+                    if(!rgba)throw std::runtime_error(SDL_GetError());
+                    bool nonempty=false,transparent=false;
+                    for(int y=0;y<rgba->h;++y) {
+                        auto* row=static_cast<uint8_t*>(rgba->pixels)+y*rgba->pitch;
+                        for(int x=0;x<rgba->w;++x) {
+                            auto* pixel=row+x*4;const unsigned alpha=pixel[3];
+                            transparent|=alpha==0;
+                            if(x+1>pose.source.x && x<pose.source.x+pose.source.w && y+1>pose.source.y && y<pose.source.y+pose.source.h) {
+                                nonempty|=alpha!=0;
+                            }
+                            for(unsigned c=0;c<3;++c)pixel[c]=uint8_t((unsigned(pixel[c])*alpha+127u)/255u);
                         }
-                        for(unsigned c=0;c<3;++c)pixel[c]=uint8_t((unsigned(pixel[c])*alpha+127u)/255u);
                     }
+                    if(!nonempty || !transparent)throw std::invalid_argument("Aircraft source requires a nonempty silhouette and transparent background");
+                    Texture next(SDL_CreateTextureFromSurface(renderer,rgba.get()));
+                    if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
+                       !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
+                    auto reflected=make_reflections(rgba.get());
+                    next_textures.push_back(std::move(next));next_reflections.push_back(std::move(reflected));next_roots.push_back(pose.root_frame_address);
+                    descriptions.push_back(std::move(pose));
                 }
-                if(!nonempty || !transparent)throw std::invalid_argument("Aircraft source requires a nonempty silhouette and transparent background");
-                Texture next(SDL_CreateTextureFromSurface(renderer,rgba.get()));
-                if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
-                   !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
-                auto reflected=make_reflections(rgba.get());
-                next_textures.push_back(std::move(next));next_reflections.push_back(std::move(reflected));next_roots.push_back(pose.root_frame_address);
             }
             pack_poses=std::move(descriptions);pack_textures=std::move(next_textures);pack_reflections=std::move(next_reflections);
             roots=std::move(next_roots);texture.reset();texture_reflections={};

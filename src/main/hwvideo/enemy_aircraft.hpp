@@ -97,6 +97,27 @@ public:
             if (valid) register_family(roots, 0x18000, 20);
         }
 
+        // Main $8466 reads each scenery entry's graphics table. Its hit
+        // and award bytes (+6/+7) select the scoring ground targets ($8C1C,
+        // $E542). Read their art roots from the ROM just like the air rows.
+        constexpr unsigned ground_table = 0x3f000;
+        if (main.size() >= ground_table + 256 * 8) {
+            roots.clear();
+            valid = true;
+            for (unsigned object = 0; object < 256; ++object) {
+                const unsigned entry = ground_table + object * 8;
+                const auto hit = main[entry + 6], award = main[entry + 7];
+                if (!hit || !award || hit == 0xff || award == 0xff) continue;
+                const unsigned art = pointer(entry);
+                if (!art || art + 4 > main.size() || !main[art] ||
+                    !read_row(roots, art + 4, main[art])) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (valid) register_family(roots, 0x19310, 11);
+        }
+
         std::sort(frames.begin(), frames.end(), [](const Frame& a, const Frame& b) {
             return std::tie(a.bank, a.pitch, a.offset) < std::tie(b.bank, b.pitch, b.offset);
         });

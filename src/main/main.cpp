@@ -420,33 +420,60 @@ int main(int argc, char** argv)try
     AircraftRenderer aircraft_renderer,enemy_renderer;
     const Presentation::EnemyAircraftAssets enemy_catalog(
         std::span(roms.maincpu.rom,roms.maincpu.length),std::span(roms.subcpu.rom,roms.subcpu.length));
-    const auto build_aircraft=[&](const Frontend::Settings& value,bool enemy,AircraftRenderer& result){
-        const auto& override_path=enemy?enemy_aircraft:player_aircraft;
-        const std::string_view bundled=enemy?Frontend::enemy_sprite_packs[value.enemy_sprite_pack].manifest:
-            value.hd_player_sprite?Frontend::hd_player_manifest:"";
-        if(override_path.empty() && bundled.empty()){
-            if(!enemy)result=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-            return true;
-        }
+    const auto build_player=[&](const Frontend::Settings& value,AircraftRenderer& result){
         try {
-            const auto path=override_path.empty()?Frontend::bundled_aircraft(bundled,settings_path):
-                std::filesystem::path(override_path);
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-            if(!(enemy?next->load_pack(path,&enemy_catalog):next->load(path)))
-                throw std::runtime_error(next->load_error());
-            std::cout<<(enemy?"Enemy":"Player")<<"-aircraft HD pack: "<<next->supported_roots().size()<<" registered poses.\n";
+            if(!player_aircraft.empty() || value.hd_player_sprite){
+                const auto path=player_aircraft.empty()?Frontend::bundled_aircraft(Frontend::hd_player_manifest,settings_path):
+                    std::filesystem::path(player_aircraft);
+                if(!next->load(path))throw std::runtime_error(next->load_error());
+                std::cout<<"Player-aircraft HD pack: "<<next->supported_roots().size()<<" registered poses.\n";
+            }
             result=std::move(next);
             return true;
         } catch(const std::exception& error) {
-            std::cerr<<(enemy?"Enemy":"Player")<<"-aircraft pack unavailable: "<<error.what()<<'\n';
+            std::cerr<<"Player-aircraft pack unavailable: "<<error.what()<<'\n';
             return false;
         }
     };
-    if(!build_aircraft(settings,false,aircraft_renderer)){
+    const auto build_enemies=[&](const Frontend::Settings& value,AircraftRenderer& result){
+        const std::string_view bundled=Frontend::enemy_sprite_packs[value.enemy_sprite_pack].manifest;
+        try {
+            std::vector<std::filesystem::path> paths;
+            if(!enemy_aircraft.empty())paths.emplace_back(enemy_aircraft);
+            else if(!bundled.empty())paths.push_back(Frontend::bundled_aircraft(bundled,settings_path));
+            if(value.hd_ground_sprites)
+                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_manifest,settings_path));
+            if(paths.empty()){result.reset();return true;}
+            auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
+            // One draw list for both packs keeps the ROM sprite slot order,
+            // including aircraft in front of a target and targets in front of aircraft.
+            if(!next->load_packs(paths,&enemy_catalog))throw std::runtime_error(next->load_error());
+            std::cout<<(value.hd_ground_sprites?"Enemy HD packs: ":"Enemy-aircraft HD pack: ")
+                     <<next->supported_roots().size()<<" registered poses.\n";
+            result=std::move(next);
+            return true;
+        } catch(const std::exception& error) {
+            std::cerr<<"Enemy sprite pack unavailable: "<<error.what()<<'\n';
+            return false;
+        }
+    };
+    if(!build_player(settings,aircraft_renderer)){
         aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
         settings.hd_player_sprite=false;
     }
-    if(!build_aircraft(settings,true,enemy_renderer))settings.enemy_sprite_pack=0;
+    if(!build_enemies(settings,enemy_renderer)){
+        // Give each independent setting a chance to load on startup if the
+        // other pack is missing or invalid.
+        const bool ground_requested=settings.hd_ground_sprites;
+        settings.hd_ground_sprites=false;
+        if(!build_enemies(settings,enemy_renderer)){
+            settings.enemy_sprite_pack=0;
+            enemy_aircraft.clear();
+            settings.hd_ground_sprites=ground_requested;
+            if(ground_requested && !build_enemies(settings,enemy_renderer))settings.hd_ground_sprites=false;
+        }
+    }
     const auto atlas_path=settings.hud_atlas.empty()?settings_path+".hud.png":settings.hud_atlas;
     if(!hud_renderer->load_custom(atlas_path) && settings.hud==Frontend::Hud::custom) {
         std::cerr<<"Custom HUD atlas unavailable: "<<atlas_path<<" ("<<hud_renderer->custom_error()<<"); using Sharp 3x.\n";
@@ -657,9 +684,9 @@ int main(int argc, char** argv)try
         hud_renderer->rebind(renderer);crt_renderer=std::make_unique<Frontend::NativeCrt>(renderer);
         custom_stage_renderer=std::make_unique<Frontend::NativeCustomStage>(renderer);
         custom_stage_renderer->set_package(active_stage_package);
-        if(!build_aircraft(value,false,aircraft_renderer))
+        if(!build_player(value,aircraft_renderer))
             aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-        build_aircraft(value,true,enemy_renderer);
+        build_enemies(value,enemy_renderer);
         create_sprite_scaler();
         menu->rebind(renderer,roms);
         if(!configure_sprite_texture(value))throw std::runtime_error(SDL_GetError());
@@ -679,10 +706,11 @@ int main(int argc, char** argv)try
         }
         if(changed.hud==Frontend::Hud::custom && !hud_renderer->custom_available())return false;
         const bool new_player=changed.hd_player_sprite!=previous.hd_player_sprite && player_aircraft.empty();
-        const bool new_enemy=changed.enemy_sprite_pack!=previous.enemy_sprite_pack && enemy_aircraft.empty();
+        const bool new_enemy=changed.hd_ground_sprites!=previous.hd_ground_sprites ||
+            (changed.enemy_sprite_pack!=previous.enemy_sprite_pack && enemy_aircraft.empty());
         AircraftRenderer next_player,next_enemy;
-        if((new_player && !build_aircraft(changed,false,next_player)) ||
-           (new_enemy && !build_aircraft(changed,true,next_enemy))){
+        if((new_player && !build_player(changed,next_player)) ||
+           (new_enemy && !build_enemies(changed,next_enemy))){
             menu->setting_error="SPRITE PACK UNAVAILABLE";
             return false;
         }

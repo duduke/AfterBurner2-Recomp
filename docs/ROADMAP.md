@@ -170,6 +170,11 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-03: [HD ground targets](SPRITE_REPLACEMENT.md#hd-ground-targets)
+  cover 11 families and 55 distance records, with an independent Sprite
+  Replacements toggle. [Mac flight checks](ENGINE_NOTES.md#hd-scoring-ground-targets-2026-12-03)
+  exercised all 11 families across Stages 5, 8, 13, and 17.
+
 - 2026-12-03: The [HD helicopter pack and sprite submenu](SPRITE_REPLACEMENT.md#sprite-replacements-submenu)
   add 20 `sub_018000` poses and saved player and enemy pack selection. See the
   [Stage 18 and menu checks](ENGINE_NOTES.md#hd-helicopter-pack-and-sprite-menu-2026-12-03).

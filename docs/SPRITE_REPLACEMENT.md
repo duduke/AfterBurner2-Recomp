@@ -129,8 +129,10 @@ cannot represent a widescreen overhang without losing underlying margin pixels.
 
 Open **Settings → Graphics → Sprite Replacements** to choose **Original** or
 **HD F-14** for the player and select **Original** or one bundled enemy pack.
-The two choices apply when you resume and are saved in the frontend settings.
-A command-line pack overrides the corresponding menu row for that launch.
+Set **Ground Targets** to **HD** to replace the scoring ground targets.
+This setting can be used alongside any enemy aircraft pack. The choices apply
+when you resume and are saved in the frontend settings. A command-line aircraft
+pack overrides its corresponding aircraft row for that launch.
 
 ## HD enemy aircraft
 
@@ -174,6 +176,19 @@ Run `python3 tools/workflow.py run test-enemy-aircraft` with the local ROM set
 to verify all seven packs, their distance records, reflected and reversed
 draws, widescreen placement and native occlusion. Under `--profile`, the game
 also reports the enemy frames and orientations encountered during flight.
+
+## HD ground targets
+
+The [ground-target pack](../assets/ground-targets/antigravity-v1/ground-targets.aircraft)
+covers the 11 scoring target families used in Stages 5, 8, 13, and 17. The
+families include vehicles, tents, buildings, towers, a gantry, and a hangar.
+The matcher reads the graphics pointers through the Main ROM object table at
+`$3F000` and resolves the five distance records per family through Sub `$9E4`.
+
+All 55 frame IDs have individual registration against the original visible
+bounds. Each family shares a single HD texture across its five records. The
+pack uses the descriptor's zoom, anchor and reflections and the existing
+sprite ownership masks, including priority relative to HD enemy aircraft.
 
 ## Remaining work
 

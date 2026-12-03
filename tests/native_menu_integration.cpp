@@ -66,7 +66,12 @@ int main(int argc,char** argv) try {
         require(menu.settings.hd_player_sprite,"player sprite toggle failed");
         select(menu,"ENEMY AIRCRAFT");menu.key(SDLK_LEFT);
         require(menu.settings.enemy_sprite_pack==Frontend::enemy_sprite_pack_count-1,"helicopter selection failed");
+        require(!menu.settings.hd_ground_sprites,"ground art should default to Original");
+        enter(menu,"GROUND TARGETS");
+        require(menu.settings.hd_ground_sprites && menu.settings.enemy_sprite_pack==Frontend::enemy_sprite_pack_count-1,
+            "ground toggle changed the aircraft selection");
         thumb("build/oracle/sprite-replacements-menu.bmp");
+        select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};
         menu.key(SDLK_RETURN);
         require(menu.settings.enemy_sprite_pack==Frontend::enemy_sprite_pack_count-1,"rejected pack selection changed the menu");
@@ -74,8 +79,15 @@ int main(int argc,char** argv) try {
         require(menu.settings.enemy_sprite_pack==0,"return to Original failed");
         menu.enemy_sprite_override=true;menu.key(SDLK_LEFT);
         require(menu.settings.enemy_sprite_pack==0,"menu overrode a CLI pack");
+        select(menu,"GROUND TARGETS");
+        menu.apply=[](const auto&){return false;};
+        menu.key(SDLK_RETURN);
+        require(menu.settings.hd_ground_sprites,"rejected ground toggle changed the menu");
+        menu.apply={};
+        menu.key(SDLK_RETURN);
+        require(!menu.settings.hd_ground_sprites,"ground toggle failed with a CLI air pack");
         menu.enemy_sprite_override=false;
-        std::cout<<"Sprite Replacements submenu: player toggle, enemy selection, rejection and CLI override passed.\n";
+        std::cout<<"Sprite Replacements submenu: player and ground toggles, enemy selection, rejection and CLI override passed.\n";
 
         navigate(menu,{"SETTINGS","CRT AND SHADERS"});require(thumb()[0]<0,"short CRT page displayed a scrollbar");
         navigate(menu,{"SETTINGS","CONTROLS","BUTTON BINDINGS"});
