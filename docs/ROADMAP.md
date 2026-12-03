@@ -170,6 +170,10 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-03: The [Stage 1 head-on enemy pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
+  covers seven `sub_01e7e0` poses, mirrored banks and five distance records per pose.
+  See the [flight checks](ENGINE_NOTES.md#hd-stage-1-head-on-enemy-aircraft-2026-12-03).
+
 - 2026-12-03: Four [HD fixed-wing enemy packs](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
   add 65 poses and their 325 distance records. All four families were observed
   in real-ROM flight. See the

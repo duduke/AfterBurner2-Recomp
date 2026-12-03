@@ -16588,3 +16588,20 @@ sizes and first-seen board frames matched the corresponding unmodified
 sprite logs. The daily main profile passed. These Mac flight captures used
 SDL software rendering at 2560×1440. See the
 [pack launch examples](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
+
+### HD Stage 1 head-on enemy aircraft (2026-12-03)
+
+The head-on `sub_01e7e0` family uses the Stage 1 selector at Main
+`$4116`, reached through `$37E2`. Its 38 bank entries reference seven unique
+base poses. The HD loader uses the same descriptor reflection and distance-frame
+matching as the tail-view pack. The neighboring `sub_01e5b0` family has its own
+selector entry. See the [pack and launch command](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
+
+The 1,550-frame real-ROM Stage 1 run rendered eight distinct frame records
+across four distance levels, including mirrored banks. With the pack enabled
+and disabled, the Stage 1 sprite logs matched all 154 observed frame/palette
+pairs, dimensions and first-seen times. The focused presentation regression matched 560
+orientation and scan combinations across all 35 records and checked mirrored
+texture drawing, wide placement and native occlusion. The existing
+`sub_011530` regression still covered its 175 records. The 1440p preview used
+the Mac software renderer.

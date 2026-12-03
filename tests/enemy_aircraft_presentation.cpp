@@ -155,8 +155,11 @@ int main() try {
     std::unique_ptr<SDL_Renderer,decltype(&SDL_DestroyRenderer)> renderer(
         SDL_CreateSoftwareRenderer(screen.get()),SDL_DestroyRenderer);
     require(bool(renderer),SDL_GetError());
+    require(!catalog.contains(0x1e7e0,0x1e5b0),"neighboring aircraft admitted as head-on art");
     check_pack(renderer.get(),screen.get(),rom,catalog,
         "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",35,0x11530);
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        "assets/enemy-aircraft/head-on-v1/head-on.aircraft",7,0x1e7e0);
     check_pack(renderer.get(),screen.get(),rom,catalog,
         "assets/enemy-aircraft/sub-01e5b0-v1/enemy.aircraft",7,0x01e5b0);
     check_pack(renderer.get(),screen.get(),rom,catalog,

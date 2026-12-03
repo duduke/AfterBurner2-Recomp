@@ -62,6 +62,13 @@ public:
             valid = read_row(roots, pointer(0x34de8 + pitch * 4), 25) && valid;
         if (valid) register_family(roots, 0x11530, 35);
 
+        // Main $2EE2/$2F3E use $37E2 to select enemy art. Its Stage 1
+        // head-on entry points to $4116: six words precede 38 bank entries.
+        roots.clear();
+        const unsigned head_on = pointer(0x37e2 + 4 * 4);
+        if (head_on && read_row(roots, head_on + 12, 38))
+            register_family(roots, 0x1e7e0, 7);
+
         // Main $7622/$7798 select the alternate bank rows through $2757E.
         // These rows include the steep poses omitted by some $37E2 selectors.
         struct BankRows { unsigned root, first, count, poses; };
