@@ -9,7 +9,7 @@ import shutil
 import tarfile
 import zipfile
 
-from package_macos import (ROOT, AIRCRAFT_ASSETS, LIBRASHADER_NOTICES,
+from package_macos import (ROOT, aircraft_asset_paths, LIBRASHADER_NOTICES,
                            checked_source, committed_source, run,
                            require_notice, check_project_notices)
 
@@ -68,7 +68,7 @@ def main():
     if run("git", "status", "--porcelain", "--untracked-files=normal"):
         raise SystemExit("Commit the intended source tree before packaging")
     check_project_notices()
-    aircraft_assets = [(relative, committed_source(relative)) for relative in AIRCRAFT_ASSETS]
+    aircraft_assets = [(relative, committed_source(relative)) for relative in aircraft_asset_paths()]
     shader_notices = [committed_source(relative) for relative in LIBRASHADER_NOTICES]
 
     output = ROOT / "build/releases"

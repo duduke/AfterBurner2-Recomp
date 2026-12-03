@@ -24,6 +24,7 @@ android {
     sourceSets.main {
         java.srcDir '../../build/deps/SDL3-3.4.16/android-project/app/src/main/java'
         assets.srcDir layout.buildDirectory.dir('notices')
+        assets.srcDir layout.buildDirectory.dir('aircraft')
     }
     buildTypes { release { minifyEnabled false } }
 }
@@ -37,3 +38,16 @@ tasks.register('prepareNotices', Copy) {
     into layout.buildDirectory.dir('notices')
 }
 tasks.named('preBuild').configure { dependsOn 'prepareNotices' }
+
+
+// Only authored replacement art and its registration manifests are bundled.
+tasks.register('prepareAircraft', Sync) {
+    from('../..') {
+        include 'assets/player-aircraft/antigravity-f14-v1/*.aircraft'
+        include 'assets/player-aircraft/antigravity-f14-v1/*.png'
+        include 'assets/enemy-aircraft/**/*.aircraft'
+        include 'assets/enemy-aircraft/**/art/*.png'
+    }
+    into layout.buildDirectory.dir('aircraft')
+}
+tasks.named('preBuild').configure { dependsOn 'prepareAircraft' }

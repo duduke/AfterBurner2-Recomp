@@ -35,11 +35,26 @@ inline constexpr const char* viewport_keys[]{"original","16:9","16:10","21:9"};
 inline constexpr const char* viewport_labels[]{"ORIGINAL","16:9 PREVIEW","16:10 PREVIEW","21:9 PREVIEW"};
 inline constexpr unsigned viewport_widths[]{320,398,358,522};
 inline constexpr int viewport_count=4;
+struct EnemySpritePack { const char* key; const char* label; const char* manifest; };
+inline constexpr EnemySpritePack enemy_sprite_packs[]{
+    {"original","ORIGINAL",""},
+    {"sub-011530","TAIL-VIEW JETS","assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft"},
+    {"sub-01e7e0","HEAD-ON JETS","assets/enemy-aircraft/head-on-v1/head-on.aircraft"},
+    {"sub-01e5b0","SUB 01E5B0","assets/enemy-aircraft/sub-01e5b0-v1/enemy.aircraft"},
+    {"sub-018af0","SUB 018AF0","assets/enemy-aircraft/sub-018af0-v1/enemy.aircraft"},
+    {"sub-019a40","SUB 019A40","assets/enemy-aircraft/sub-019a40-v1/enemy.aircraft"},
+    {"sub-019cc0","SUB 019CC0","assets/enemy-aircraft/sub-019cc0-v1/enemy.aircraft"},
+    {"sub-018000","HELICOPTERS","assets/enemy-aircraft/helicopter-v1/helicopter.aircraft"},
+};
+inline constexpr int enemy_sprite_pack_count=sizeof(enemy_sprite_packs)/sizeof(*enemy_sprite_packs);
+inline constexpr const char* hd_player_manifest="assets/player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft";
 struct Settings {
     Scaling scaling{Scaling::nearest};
     bool fullscreen{};
     Stats stats{Stats::off};
     SpriteFilter sprites{SpriteFilter::none};
+    bool hd_player_sprite{};
+    unsigned enemy_sprite_pack{};
     bool clouds{},trails{},explosions{},afterburner{};
     unsigned lives{},difficulty{1};
     bool ground{true};
@@ -88,6 +103,10 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         }
         for(int i=0;i<sprite_filter_count;++i)
             if(line==std::string("sprites=")+sprite_filter_keys[i]) result.sprites=static_cast<SpriteFilter>(i);
+        for(int i=0;i<enemy_sprite_pack_count;++i)
+            if(line==std::string("enemy-sprite-pack=")+enemy_sprite_packs[i].key)result.enemy_sprite_pack=unsigned(i);
+        if(line=="hd-player-sprite=1")result.hd_player_sprite=true;
+        if(line=="hd-player-sprite=0")result.hd_player_sprite=false;
         if (line=="scaling=nearest") result.scaling=Scaling::nearest;
         else if (line=="scaling=linear") result.scaling=Scaling::linear;
         else if (line=="scaling=integer") result.scaling=Scaling::integer;
@@ -117,7 +136,7 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
     return result;
 }
 inline bool save_settings(const std::string& path, const Settings& settings) {
-    if (path.empty() || settings.lives>3 || settings.difficulty>3 || static_cast<unsigned>(settings.scaling)>3 ||
+    if (path.empty() || settings.enemy_sprite_pack>=enemy_sprite_pack_count || settings.lives>3 || settings.difficulty>3 || static_cast<unsigned>(settings.scaling)>3 ||
         static_cast<unsigned>(settings.stats)>2 || static_cast<unsigned>(settings.sprites)>=sprite_filter_count ||
         static_cast<unsigned>(settings.viewport)>=viewport_count || static_cast<unsigned>(settings.hud)>=hud_count ||
         static_cast<unsigned>(settings.crt)>=crt_count || settings.crt_scanlines>100 || settings.crt_mask>100 ||
@@ -132,6 +151,8 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nclouds=" << settings.clouds << "\ntrails=" << settings.trails
          << "\nexplosions=" << settings.explosions << "\nafterburner=" << settings.afterburner
          << "\nwidescreen=" << is_wide(settings) << "\nviewport=" << viewport_keys[static_cast<unsigned>(settings.viewport)] << "\nground=" << settings.ground << "\ninteractive-rearm=" << settings.interactive_rearm
+         << "\nhd-player-sprite=" << settings.hd_player_sprite
+         << "\nenemy-sprite-pack=" << enemy_sprite_packs[settings.enemy_sprite_pack].key
          << "\nhud=" << hud_keys[static_cast<unsigned>(settings.hud)] << "\nhud-atlas=" << settings.hud_atlas
          << "\ncrt=" << crt_keys[static_cast<unsigned>(settings.crt)] << "\ncrt-scanlines=" << settings.crt_scanlines << "\ncrt-mask=" << settings.crt_mask
          << "\nshader-preset=" << settings.shader_preset << "\nshader-runtime=" << settings.shader_runtime

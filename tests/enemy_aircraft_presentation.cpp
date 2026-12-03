@@ -168,6 +168,8 @@ int main() try {
         "assets/enemy-aircraft/sub-019a40-v1/enemy.aircraft",21,0x019a40);
     check_pack(renderer.get(),screen.get(),rom,catalog,
         "assets/enemy-aircraft/sub-019cc0-v1/enemy.aircraft",21,0x019cc0);
+    check_pack(renderer.get(),screen.get(),rom,catalog,
+        "assets/enemy-aircraft/helicopter-v1/helicopter.aircraft",20,0x18000);
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

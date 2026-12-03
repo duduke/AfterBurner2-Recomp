@@ -49,6 +49,15 @@ def run(*args):
     return subprocess.check_output(args, cwd=ROOT, text=True).strip()
 
 
+def aircraft_asset_paths():
+    bundled = run("git", "ls-tree", "-r", "--name-only", "HEAD", "--",
+                  "assets/player-aircraft/antigravity-f14-v1", "assets/enemy-aircraft")
+    return AIRCRAFT_ASSETS + tuple(
+        name for name in bundled.splitlines()
+        if Path(name).suffix in {".aircraft", ".png", ".md"}
+    )
+
+
 def checked_source(path, expected):
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
         raise SystemExit(f"Source archive checksum mismatch: {path}")
@@ -106,7 +115,7 @@ def main():
     if run("git", "status", "--porcelain", "--untracked-files=normal"):
         raise SystemExit("Commit the intended source tree before packaging")
     check_project_notices()
-    aircraft_assets = [(relative, committed_source(relative)) for relative in AIRCRAFT_ASSETS]
+    aircraft_assets = [(relative, committed_source(relative)) for relative in aircraft_asset_paths()]
 
     binary = ROOT / "build/afterburner2-release"
     if "arm64" not in run("file", str(binary)):
@@ -209,6 +218,7 @@ def main():
         "Settings > CRT and Shaders includes built-in Off / Subtle / Arcade modes.\n"
         "RetroArch Slang presets need a separately installed optional runtime\n"
         "and shader pack; neither is bundled. See CRT_DISPLAY.md online for setup.\n"
+        "Choose bundled aircraft art in Settings > Graphics > Sprite Replacements.\n"
         "The optional neutral/gentle-bank aircraft prototype is in assets/player-aircraft/;\n"
         "see SPRITE_REPLACEMENT.md online for its command-line option and limits.\n"
         "Custom WAV/FLAC music belongs in soundtrack/. Preferences use SDL's\n"

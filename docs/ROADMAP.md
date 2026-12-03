@@ -170,6 +170,10 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-03: The [HD helicopter pack and sprite submenu](SPRITE_REPLACEMENT.md#sprite-replacements-submenu)
+  add 20 `sub_018000` poses and saved player and enemy pack selection. See the
+  [Stage 18 and menu checks](ENGINE_NOTES.md#hd-helicopter-pack-and-sprite-menu-2026-12-03).
+
 - 2026-12-03: The [Stage 1 head-on enemy pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
   covers seven `sub_01e7e0` poses, mirrored banks and five distance records per pose.
   See the [flight checks](ENGINE_NOTES.md#hd-stage-1-head-on-enemy-aircraft-2026-12-03).

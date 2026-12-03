@@ -69,6 +69,8 @@ public:
     NativeMusic* music{};AudioOutput* audio{};
     NativeHaptics* feedback{};
     bool custom_hud_available{};
+    bool player_sprite_override{},enemy_sprite_override{};
+    std::string setting_error;
     // A menu edit is only a candidate; F5 keeps the last launched stage.
     unsigned practice_stage{1},active_practice_stage{};
     bool practice_allowed{true};
@@ -85,7 +87,7 @@ public:
     std::function<bool(const Settings&)> apply;
     enum class Page { root, modes, settings, display, graphics, effects, crt, diagnostics,
         controls, bindings, analog, monitor, feedback, cues, feedback_tests,
-        audio, music, volumes, output, arcade, practice, shuffle, shader_library, custom_stage };
+        audio, music, volumes, output, arcade, practice, shuffle, shader_library, custom_stage, sprite_replacements };
     Page page() const {return current;}
     int row_count() const {return int(rows().size());}
     std::string row_label(int row) const {return rows().at(row).label;}
@@ -102,7 +104,7 @@ public:
         game.set_paused(was_paused);opened=false;
     }
     bool is_open() const {return opened;}
-    bool in_video() const {return current==Page::display || current==Page::graphics || current==Page::effects || current==Page::crt;}
+    bool in_video() const {return current==Page::display || current==Page::graphics || current==Page::effects || current==Page::crt || current==Page::sprite_replacements;}
     bool in_dips() const {return current==Page::arcade;}
     bool in_controls() const {return current==Page::controls || current==Page::bindings || current==Page::analog;}
     bool in_calibration() const {return current==Page::monitor;}
@@ -136,7 +138,12 @@ public:
         if(row.kind==Kind::page){if(enter)visit(row.destination);return Action::none;}
         if(row.kind==Kind::action)return enter?row.action:Action::none;
         const int direction=key==SDLK_LEFT?-1:1;
-        if(in_video() || current==Page::diagnostics){
+        if(current==Page::sprite_replacements){
+            auto changed=settings;
+            if(row.id==0)changed.hd_player_sprite=!changed.hd_player_sprite;
+            else changed.enemy_sprite_pack=unsigned((int(settings.enemy_sprite_pack)+enemy_sprite_pack_count+direction)%enemy_sprite_pack_count);
+            change(changed);
+        } else if(in_video() || current==Page::diagnostics){
             if(row.id==14){if(enter){if(choose_shader)choose_shader();else notice="SHADER PICKER UNAVAILABLE";}}
             else adjust(row.id,direction);
         } else if(current==Page::shader_library){
@@ -308,7 +315,7 @@ private:
         switch(current){
         case Page::root:return !custom_stage_label.empty()?"PAUSED - CUSTOM STAGE":active_practice_stage?"PAUSED - PRACTICE "+std::to_string(active_practice_stage):shuffle_active?"PAUSED - SHUFFLE":"PAUSED - ARCADE";
         case Page::modes:return "CHANGE MODE";case Page::settings:return "SETTINGS";
-        case Page::display:return "DISPLAY";case Page::graphics:return "GRAPHICS";case Page::effects:return "TRANSPARENCY EFFECTS";
+        case Page::display:return "DISPLAY";case Page::graphics:return "GRAPHICS";case Page::sprite_replacements:return "SPRITE REPLACEMENTS";case Page::effects:return "TRANSPARENCY EFFECTS";
         case Page::shader_library:return "IMPORTED SHADER PRESETS";
         case Page::crt:return "CRT AND SHADERS";case Page::diagnostics:return "DIAGNOSTICS";
         case Page::controls:return "CONTROLS";case Page::bindings:return "BUTTON BINDINGS";case Page::analog:return "ANALOG SETTINGS";
@@ -376,7 +383,14 @@ private:
         case Page::graphics:
             setting(1,"SPRITE FILTER",sprite_filter_labels[int(settings.sprites)]);
             setting(10,"HUD STYLE",hud_labels[unsigned(settings.hud)],"TEXT PLANE - NATIVE PLACEMENT");
-            setting(8,"GROUND",settings.ground?"CORRECTED":"ORIGINAL");link("TRANSPARENCY",Page::effects);back();break;
+            setting(8,"GROUND",settings.ground?"CORRECTED":"ORIGINAL");link("TRANSPARENCY",Page::effects);
+            link("SPRITE REPLACEMENTS",Page::sprite_replacements);back();break;
+        case Page::sprite_replacements:
+            setting(0,"PLAYER AIRCRAFT",player_sprite_override?"CLI PACK":settings.hd_player_sprite?"HD F-14":"ORIGINAL",
+                player_sprite_override?"SET BY --PLAYER-AIRCRAFT":"SELECT THE PLAYER SPRITES",!player_sprite_override);
+            setting(1,"ENEMY AIRCRAFT",enemy_sprite_override?"CLI PACK":enemy_sprite_packs[settings.enemy_sprite_pack].label,
+                enemy_sprite_override?"SET BY --ENEMY-AIRCRAFT":"SELECT ONE ENEMY SPRITE PACK",!enemy_sprite_override);
+            back();break;
         case Page::effects:
             setting(2,"CLOUDS",settings.clouds?"TRANSLUCENT":"OPAQUE");setting(3,"TRAILS",settings.trails?"TRANSLUCENT":"OPAQUE");
             setting(4,"EXPLOSIONS",settings.explosions?"TRANSLUCENT":"OPAQUE");setting(5,"AFTERBURNER",settings.afterburner?"TRANSLUCENT":"OPAQUE","FLAME: FULL THROTTLE ONLY");back();break;
@@ -471,7 +485,8 @@ private:
         centered("DEAD ZONE "+std::to_string(input->profile().deadzone)+"%  SENSITIVITY "+std::to_string(input->profile().sensitivity)+"%",192,{125,153,180,255});centered("ENTER OR ESC TO RETURN",208,{125,153,180,255});
     }
     bool change(const Settings& changed) {
-        if (apply && !apply(changed)) {notice="SETTING UNAVAILABLE";return false;}
+        setting_error.clear();
+        if (apply && !apply(changed)) {notice=setting_error.empty()?"SETTING UNAVAILABLE":setting_error;return false;}
         settings=changed;return true;
     }
     // Presentation IDs keep the existing setting adjustments independent of page order.

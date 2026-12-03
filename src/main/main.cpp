@@ -39,6 +39,7 @@
 #include "frontend/native_metal_sprite_filter.hpp"
 #include "frontend/native_vulkan_sprite_filter.hpp"
 #include "frontend/native_player_aircraft.hpp"
+#include "frontend/bundled_aircraft.hpp"
 #include "frontend/controller_database.hpp"
 #include "frontend/native_rom_picker.hpp"
 #include "frontend/native_touch.hpp"
@@ -415,26 +416,37 @@ int main(int argc, char** argv)try
     Frontend::SpriteScaler sprite_scaler;
     auto hud_renderer=std::make_unique<Frontend::NativeHud>(renderer,roms);
     auto crt_renderer=std::make_unique<Frontend::NativeCrt>(renderer);
-    auto aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-    if(!player_aircraft.empty()) {
-        if(!aircraft_renderer->load(player_aircraft))
-            std::cerr<<"Player-aircraft prototype unavailable: "<<aircraft_renderer->load_error()<<"; using Original.\n";
-        else std::cout<<"Player-aircraft HD prototype: "<<aircraft_renderer->supported_roots().size()<<" pose families; other poses use Original.\n";
-    }
-    std::unique_ptr<Frontend::NativePlayerAircraft> enemy_renderer;
-    const auto load_enemy_aircraft=[&] {
-        if(enemy_aircraft.empty())return;
-        const Presentation::EnemyAircraftAssets catalog(
-            std::span(roms.maincpu.rom,roms.maincpu.length),std::span(roms.subcpu.rom,roms.subcpu.length));
-        auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-        if(!next->load_pack(enemy_aircraft,&catalog)){
-            std::cerr<<"Enemy-aircraft pack unavailable: "<<next->load_error()<<"; using Original.\n";
-            return;
+    using AircraftRenderer=std::unique_ptr<Frontend::NativePlayerAircraft>;
+    AircraftRenderer aircraft_renderer,enemy_renderer;
+    const Presentation::EnemyAircraftAssets enemy_catalog(
+        std::span(roms.maincpu.rom,roms.maincpu.length),std::span(roms.subcpu.rom,roms.subcpu.length));
+    const auto build_aircraft=[&](const Frontend::Settings& value,bool enemy,AircraftRenderer& result){
+        const auto& override_path=enemy?enemy_aircraft:player_aircraft;
+        const std::string_view bundled=enemy?Frontend::enemy_sprite_packs[value.enemy_sprite_pack].manifest:
+            value.hd_player_sprite?Frontend::hd_player_manifest:"";
+        if(override_path.empty() && bundled.empty()){
+            if(!enemy)result=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
+            return true;
         }
-        std::cout<<"Enemy-aircraft HD pack: "<<next->supported_roots().size()<<" registered poses.\n";
-        enemy_renderer=std::move(next);
+        try {
+            const auto path=override_path.empty()?Frontend::bundled_aircraft(bundled,settings_path):
+                std::filesystem::path(override_path);
+            auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
+            if(!(enemy?next->load_pack(path,&enemy_catalog):next->load(path)))
+                throw std::runtime_error(next->load_error());
+            std::cout<<(enemy?"Enemy":"Player")<<"-aircraft HD pack: "<<next->supported_roots().size()<<" registered poses.\n";
+            result=std::move(next);
+            return true;
+        } catch(const std::exception& error) {
+            std::cerr<<(enemy?"Enemy":"Player")<<"-aircraft pack unavailable: "<<error.what()<<'\n';
+            return false;
+        }
     };
-    load_enemy_aircraft();
+    if(!build_aircraft(settings,false,aircraft_renderer)){
+        aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
+        settings.hd_player_sprite=false;
+    }
+    if(!build_aircraft(settings,true,enemy_renderer))settings.enemy_sprite_pack=0;
     const auto atlas_path=settings.hud_atlas.empty()?settings_path+".hud.png":settings.hud_atlas;
     if(!hud_renderer->load_custom(atlas_path) && settings.hud==Frontend::Hud::custom) {
         std::cerr<<"Custom HUD atlas unavailable: "<<atlas_path<<" ("<<hud_renderer->custom_error()<<"); using Sharp 3x.\n";
@@ -562,6 +574,8 @@ int main(int argc, char** argv)try
     menu->shuffle_allowed=recording_path.empty();
     menu->custom_stage_allowed=recording_path.empty();
     menu->custom_hud_available=hud_renderer->custom_available();
+    menu->player_sprite_override=!player_aircraft.empty();
+    menu->enemy_sprite_override=!enemy_aircraft.empty();
     menu->feedback=feedback.get();menu->input=input_manager.get();menu->music=music_player.get();
     menu->shader_status=shader_status;
     auto accepted_settings=settings;
@@ -643,10 +657,9 @@ int main(int argc, char** argv)try
         hud_renderer->rebind(renderer);crt_renderer=std::make_unique<Frontend::NativeCrt>(renderer);
         custom_stage_renderer=std::make_unique<Frontend::NativeCustomStage>(renderer);
         custom_stage_renderer->set_package(active_stage_package);
-        aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-        if(!player_aircraft.empty() && !aircraft_renderer->load(player_aircraft))
-            std::cerr<<"Player-aircraft art reload unavailable: "<<aircraft_renderer->load_error()<<'\n';
-        load_enemy_aircraft();
+        if(!build_aircraft(value,false,aircraft_renderer))
+            aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
+        build_aircraft(value,true,enemy_renderer);
         create_sprite_scaler();
         menu->rebind(renderer,roms);
         if(!configure_sprite_texture(value))throw std::runtime_error(SDL_GetError());
@@ -665,11 +678,23 @@ int main(int argc, char** argv)try
             pending_shader_settings=changed;return true;
         }
         if(changed.hud==Frontend::Hud::custom && !hud_renderer->custom_available())return false;
+        const bool new_player=changed.hd_player_sprite!=previous.hd_player_sprite && player_aircraft.empty();
+        const bool new_enemy=changed.enemy_sprite_pack!=previous.enemy_sprite_pack && enemy_aircraft.empty();
+        AircraftRenderer next_player,next_enemy;
+        if((new_player && !build_aircraft(changed,false,next_player)) ||
+           (new_enemy && !build_aircraft(changed,true,next_enemy))){
+            menu->setting_error="SPRITE PACK UNAVAILABLE";
+            return false;
+        }
         if(!Frontend::apply_settings(window,renderer,texture,changed)) {
             std::cerr << "Presentation setting unavailable: " << SDL_GetError() << '\n';
             Frontend::apply_settings(window,renderer,texture,previous); return false;
         }
+        if(new_player)aircraft_renderer.swap(next_player);
+        if(new_enemy)enemy_renderer.swap(next_enemy);
         if(!configure_sprite_texture(changed)) {
+            if(new_player)aircraft_renderer.swap(next_player);
+            if(new_enemy)enemy_renderer.swap(next_enemy);
             configure_sprite_texture(previous);Frontend::apply_settings(window,renderer,texture,previous);
             return false;
         }

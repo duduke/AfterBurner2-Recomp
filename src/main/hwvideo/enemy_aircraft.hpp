@@ -84,6 +84,19 @@ public:
             if (valid) register_family(roots, family.root, family.poses);
         }
 
+        // Main $7ED8-$7F36 selects a signed elevation offset through
+        // $35088, then one of the row's 16 bank entries.
+        constexpr unsigned helicopter_table = 0x35088;
+        if (main.size() >= helicopter_table + 8) {
+            roots.clear();
+            valid = true;
+            for (unsigned i = 0; i < 4; ++i) {
+                const auto row = helicopter_table + int16_t(word(main, helicopter_table + i * 2));
+                valid = read_row(roots, row, 16) && valid;
+            }
+            if (valid) register_family(roots, 0x18000, 20);
+        }
+
         std::sort(frames.begin(), frames.end(), [](const Frame& a, const Frame& b) {
             return std::tie(a.bank, a.pitch, a.offset) < std::tie(b.bank, b.pitch, b.offset);
         });

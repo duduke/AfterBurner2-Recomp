@@ -60,6 +60,23 @@ int main(int argc,char** argv) try {
         require(thumb()[0]<0,"Settings overview should fit without scrolling");
         enter(menu,"DISPLAY");require(thumb()[0]<0,"short Display page displayed a scrollbar");
         navigate(menu,{"SETTINGS","GRAPHICS"});require(thumb()[0]<0,"short Graphics page displayed a scrollbar");
+        enter(menu,"SPRITE REPLACEMENTS");
+        require(menu.page()==Menu::Page::sprite_replacements,"sprite submenu unavailable");
+        enter(menu,"PLAYER AIRCRAFT");
+        require(menu.settings.hd_player_sprite,"player sprite toggle failed");
+        select(menu,"ENEMY AIRCRAFT");menu.key(SDLK_LEFT);
+        require(menu.settings.enemy_sprite_pack==Frontend::enemy_sprite_pack_count-1,"helicopter selection failed");
+        thumb("build/oracle/sprite-replacements-menu.bmp");
+        menu.apply=[](const auto&){return false;};
+        menu.key(SDLK_RETURN);
+        require(menu.settings.enemy_sprite_pack==Frontend::enemy_sprite_pack_count-1,"rejected pack selection changed the menu");
+        menu.apply={};menu.key(SDLK_RETURN);
+        require(menu.settings.enemy_sprite_pack==0,"return to Original failed");
+        menu.enemy_sprite_override=true;menu.key(SDLK_LEFT);
+        require(menu.settings.enemy_sprite_pack==0,"menu overrode a CLI pack");
+        menu.enemy_sprite_override=false;
+        std::cout<<"Sprite Replacements submenu: player toggle, enemy selection, rejection and CLI override passed.\n";
+
         navigate(menu,{"SETTINGS","CRT AND SHADERS"});require(thumb()[0]<0,"short CRT page displayed a scrollbar");
         navigate(menu,{"SETTINGS","CONTROLS","BUTTON BINDINGS"});
         auto controls_top=thumb("build/oracle/scrollbar-controls-top.bmp");
@@ -433,7 +450,7 @@ int main(int argc,char** argv) try {
         menu.draw();auto* image=SDL_RenderReadPixels(renderer,nullptr);require(image,"DIP menu readback failed");
         require(SDL_SaveBMP(image,"build/oracle/dip-menu.bmp"),"DIP image save failed");SDL_DestroySurface(image);
         require(game.info().number==before.number && game.info().time_ns==before.time_ns && game.dip_switches()==std::array<uint8_t,3>{255,255,221},"pending DIP edit changed active board");
-        menu.key(SDLK_DOWN);require(menu.key(SDLK_RETURN)==Frontend::NativeMenu::Action::restart,"Apply and Restart action missing");
+        select(menu,"APPLY AND RESTART");require(menu.key(SDLK_RETURN)==Frontend::NativeMenu::Action::restart,"Apply and Restart action missing");
         menu.close(game);game.restart();game.set_dip_switches(Frontend::dip_switches(menu.settings));
         require(game.dip_switches()==std::array<uint8_t,3>{255,255,133},"restart did not apply selected DIP pins");
         const std::string recording_path="build/oracle/dip-menu-input.txt";
@@ -449,7 +466,7 @@ int main(int argc,char** argv) try {
         require(rejected,"running board accepted cold-only DIP configuration");
         menu.open(game);navigate(menu,{"SETTINGS","ARCADE SETTINGS"});
         menu.key(SDLK_ESCAPE);require(menu.in_options() && menu.row_label(menu.selection())=="ARCADE SETTINGS","DIP Escape did not restore Options row");
-        menu.key(SDLK_RETURN);menu.pointer(40,128,true);require(!menu.in_dips(),"DIP pointer Back failed");menu.close(game);
+        menu.key(SDLK_RETURN);select(menu,"BACK");menu.pointer(40,60+17*menu.selection(),true);require(!menu.in_dips(),"DIP pointer Back failed");menu.close(game);
     }
     {
         Frontend::NativeInput input("");Frontend::NativeHaptics feedback(input,"");

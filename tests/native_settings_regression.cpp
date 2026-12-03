@@ -40,6 +40,13 @@ int main() try {
         auto filter=chosen;filter.sprites=static_cast<Frontend::SpriteFilter>(i);
         require(Frontend::save_settings(path,filter) && Frontend::load_settings(path,true)==filter,"sprite filter persistence failed");
     }
+    for(unsigned i=0;i<Frontend::enemy_sprite_pack_count;++i)for(bool player:{false,true}){
+        auto art=chosen;art.hd_player_sprite=player;art.enemy_sprite_pack=i;
+        require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
+            "sprite replacement preferences did not round trip");
+    }
+    auto invalid_pack=chosen;invalid_pack.enemy_sprite_pack=Frontend::enemy_sprite_pack_count;
+    require(!Frontend::save_settings(path,invalid_pack),"invalid enemy sprite pack accepted");
     for(unsigned i=0;i<Frontend::hud_count;++i) {
         auto hud=chosen;hud.hud=static_cast<Frontend::Hud>(i);hud.hud_atlas="build/my HUD atlas.png";
         require(Frontend::save_settings(path,hud) && Frontend::load_settings(path,true)==hud,"HUD/atlas preference persistence failed");

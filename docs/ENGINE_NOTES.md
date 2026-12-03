@@ -16605,3 +16605,23 @@ orientation and scan combinations across all 35 records and checked mirrored
 texture drawing, wide placement and native occlusion. The existing
 `sub_011530` regression still covered its 175 records. The 1440p preview used
 the Mac software renderer.
+
+### HD helicopter pack and sprite menu (2026-12-03)
+
+The helicopter selector at Main `$35088` has four signed elevation offsets.
+Each row has sixteen selectable bank entries and five unique base poses.
+Sub `$9E4` supplies four extra distance records per pose. The presentation
+regression matched all 100 records and 1,600 orientation and scan combinations,
+and checked rendered mirrors, widescreen anchoring and native occlusion.
+
+A 1,000-frame Stage 18 run drew 32 distinct helicopter frame records across
+four LODs and both bank directions. All 176 observed descriptor log rows
+matched with the pack enabled and disabled. The saved menu setting loaded
+the same pack in a separate flight on the Mac's 2560×1440 software renderer.
+
+**Settings → Graphics → Sprite Replacements** saves the player art and one
+enemy manifest choice. A command-line override takes priority for its
+corresponding row. Failed pack loads retain the selected art. Desktop releases
+include the authored files beside the executable, and Android uses an
+allowlisted APK asset directory. The flight validation was desktop software;
+Android package and device validation remain open.
