@@ -72,7 +72,7 @@ registration specifies a different palette.
 Loads are transactional: a failed image or manifest reload retains all previous
 textures, registrations and admitted roots. Bounds are 64 KiB per manifest,
 64 poses, eight nozzle annotations and 64 LOD overrides per pose, images through
-4096×4096, and 32 Mi cached texture pixels per GPU pack or 128 Mi per software
+4096×4096, and 44 Mi cached texture pixels per GPU pack or 176 Mi per software
 pack. A 22-pose set at 1440×564 per image fits both budgets. Scale is finite and
 within 1/4096..4096 pixels per reference unit. Paths cannot escape the pack
 directory, including through symlinks. Software rendering counts all four cached
@@ -219,6 +219,21 @@ During landing and rearm, the service palette selects the **Ground Service**
 truck textures. The scoring-object palette selects the **Ground Targets**
 textures for the same two ROM truck families. Both toggles default to
 **Original** and can be enabled independently.
+
+## HD trees and buildings
+
+Enable **Scenery** under **Settings → Graphics → Sprite Replacements**. It
+defaults to **Original** and works alongside **Ground Targets** and
+**Ground Service**. The bundled art covers 29 tree, foliage and architectural
+families with 131 bank textures and 655 original frame registrations. The ROM
+still chooses the bank, mirror flags and distance record.
+
+The five [scenery manifests](../assets/scenery/antigravity-v1/) normalize the
+HD art to each ROM record's visible bounds. The shipped textures use a
+320-pixel maximum dimension so the scenery can load alongside the other
+bundled sprite packs. Each family uses one representative colorway across
+its native palette variants. Five architecture families have indexed artwork
+but no placement in the standard stage scenery streams.
 
 ## HD missiles and explosions
 

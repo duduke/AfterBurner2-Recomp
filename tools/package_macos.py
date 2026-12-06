@@ -52,7 +52,7 @@ def run(*args):
 def aircraft_asset_paths():
     bundled = run("git", "ls-tree", "-r", "--name-only", "HEAD", "--",
                   "assets/player-aircraft/antigravity-f14-v1", "assets/enemy-aircraft", "assets/ground-targets", "assets/projectile-effects", "assets/rearm",
-                  "assets/ground-service")
+                  "assets/ground-service", "assets/scenery")
     return AIRCRAFT_ASSETS + tuple(
         name for name in bundled.splitlines()
         if Path(name).suffix in {".aircraft", ".png", ".md"}

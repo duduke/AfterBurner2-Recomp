@@ -318,12 +318,19 @@ int main() try {
     check_projectiles(renderer.get(),rom,catalog);
     check_rearm(renderer.get(),screen.get(),rom,catalog);
     check_ground_service(renderer.get(),screen.get(),rom,catalog);
-    const std::array<std::filesystem::path,7> manifests{
+    constexpr std::array<unsigned,5> scenery_counts{26,17,28,30,30};
+    constexpr std::array<unsigned,5> scenery_examples{0x140f0,0x1daa0,0x127d0,0x14500,0x157c0};
+    static_assert(scenery_counts.size()==std::size(Frontend::hd_scenery_manifests));
+    for(size_t i=0;i<scenery_counts.size();++i)
+        check_pack(renderer.get(),screen.get(),rom,catalog,Frontend::hd_scenery_manifests[i],
+            scenery_counts[i],scenery_examples[i]);
+    std::vector<std::filesystem::path> manifests{
         "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest,
         Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest,
         Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest,Frontend::hd_ground_service_manifest};
+    for(const auto* path:Frontend::hd_scenery_manifests)manifests.emplace_back(path);
     if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
-    require(combined.supported_roots().size()==148 && combined.supported_art().size()==150,"combined pack lost registered roots");
+    require(combined.supported_roots().size()==279 && combined.supported_art().size()==281,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

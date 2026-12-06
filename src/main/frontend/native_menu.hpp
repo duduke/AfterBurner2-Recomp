@@ -147,6 +147,7 @@ public:
             else if(row.id==5)changed.hd_tanker_sprites=!changed.hd_tanker_sprites;
             else if(row.id==6)changed.hd_carrier_sprites=!changed.hd_carrier_sprites;
             else if(row.id==7)changed.hd_ground_service_sprites=!changed.hd_ground_service_sprites;
+            else if(row.id==8)changed.hd_scenery_sprites=!changed.hd_scenery_sprites;
             else changed.enemy_sprite_pack=unsigned((int(settings.enemy_sprite_pack)+enemy_sprite_pack_count+direction)%enemy_sprite_pack_count);
             change(changed);
         } else if(in_video() || current==Page::diagnostics){
@@ -402,6 +403,7 @@ private:
             setting(5,"REFUELING TANKER",settings.hd_tanker_sprites?"HD":"ORIGINAL");
             setting(6,"AIRCRAFT CARRIER",settings.hd_carrier_sprites?"HD":"ORIGINAL");
             setting(7,"GROUND SERVICE",settings.hd_ground_service_sprites?"HD":"ORIGINAL");
+            setting(8,"SCENERY",settings.hd_scenery_sprites?"HD":"ORIGINAL");
             back();break;
         case Page::effects:
             setting(2,"CLOUDS",settings.clouds?"TRANSLUCENT":"OPAQUE");setting(3,"TRAILS",settings.trails?"TRANSLUCENT":"OPAQUE");

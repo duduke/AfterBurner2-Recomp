@@ -236,7 +236,7 @@ public:
             size_t total_pixels=0;
             // Software caches four orientations. Allow the largest bundled
             // enemy pack plus the other bundled scene packs.
-            const size_t pixel_budget=(software_renderer?128u:32u)*1024*1024;
+            const size_t pixel_budget=(software_renderer?176u:44u)*1024*1024;
             for(const auto& path:paths) {
                 for(auto& pose:AircraftPack::read(path)) {
                     if(pose.palette && !enemies)

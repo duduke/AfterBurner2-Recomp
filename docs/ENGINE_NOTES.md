@@ -16719,3 +16719,21 @@ Real-ROM Stage 5 and Stage 13 automatic landings and rearm showed all 11 live
 ground-service pose roots across 23 frame IDs. The HD-on and HD-off native
 sprite timelines matched in both runs. The focused renderer check covered all
 60 records, 960 scan/reflection combinations, and both truck art variants.
+
+
+### HD tree and building scenery (2026-12-06)
+
+The scenery loader follows Main `$8466` through the `$3F000` object
+directory. Its 29 selected families contain 131 bank roots. The sprite
+request controls zoom and mirror flags, and Sub `$9E4` selects among five
+records per bank. The authored canvases keep their original native
+registration, with separate visible-bounds registration for each LOD.
+Bank texture dimensions are capped at 320 pixels for the combined
+scene-pack budget. Each family uses a representative palette.
+
+The renderer check covered 655 real-ROM records and 10,480
+scan/reflection combinations and verified the combined bundled scene packs.
+Real-ROM flights in Stages 4, 10, 12, 18, 19 and 21, including directed
+steering in Stages 4, 12 and 18, drew 66 frame IDs across 13 families. The
+flights exercised four bank angles, horizontal reflection and three LODs.
+Stage 12's native sprite timeline matched with Scenery enabled and disabled.

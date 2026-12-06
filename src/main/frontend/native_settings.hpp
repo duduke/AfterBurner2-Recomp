@@ -48,6 +48,13 @@ inline constexpr EnemySpritePack enemy_sprite_packs[]{
 };
 inline constexpr int enemy_sprite_pack_count=sizeof(enemy_sprite_packs)/sizeof(*enemy_sprite_packs);
 inline constexpr const char* hd_player_manifest="assets/player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft";
+inline constexpr const char* hd_scenery_manifests[]{
+    "assets/scenery/antigravity-v1/foliage-a.aircraft",
+    "assets/scenery/antigravity-v1/foliage-b.aircraft",
+    "assets/scenery/antigravity-v1/architecture-a.aircraft",
+    "assets/scenery/antigravity-v1/architecture-b.aircraft",
+    "assets/scenery/antigravity-v1/architecture-c.aircraft",
+};
 inline constexpr const char* hd_ground_service_manifest="assets/ground-service/antigravity-v1/ground-service.aircraft";
 inline constexpr const char* hd_tanker_manifest="assets/rearm/antigravity-v1/tanker.aircraft";
 inline constexpr const char* hd_carrier_manifest="assets/rearm/antigravity-v1/carrier.aircraft";
@@ -59,7 +66,7 @@ struct Settings {
     bool fullscreen{};
     Stats stats{Stats::off};
     SpriteFilter sprites{SpriteFilter::none};
-    bool hd_tanker_sprites{},hd_carrier_sprites{},hd_ground_service_sprites{};
+    bool hd_tanker_sprites{},hd_carrier_sprites{},hd_ground_service_sprites{},hd_scenery_sprites{};
     bool hd_player_sprite{},hd_ground_sprites{},hd_missile_sprites{},hd_explosion_sprites{};
     unsigned enemy_sprite_pack{};
     bool clouds{},trails{},explosions{},afterburner{};
@@ -112,6 +119,8 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
             if(line==std::string("sprites=")+sprite_filter_keys[i]) result.sprites=static_cast<SpriteFilter>(i);
         for(int i=0;i<enemy_sprite_pack_count;++i)
             if(line==std::string("enemy-sprite-pack=")+enemy_sprite_packs[i].key)result.enemy_sprite_pack=unsigned(i);
+        if(line=="hd-scenery-sprites=1")result.hd_scenery_sprites=true;
+        if(line=="hd-scenery-sprites=0")result.hd_scenery_sprites=false;
         if(line=="hd-ground-service-sprites=1")result.hd_ground_service_sprites=true;
         if(line=="hd-ground-service-sprites=0")result.hd_ground_service_sprites=false;
         if(line=="hd-tanker-sprites=1")result.hd_tanker_sprites=true;
@@ -170,6 +179,7 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nclouds=" << settings.clouds << "\ntrails=" << settings.trails
          << "\nexplosions=" << settings.explosions << "\nafterburner=" << settings.afterburner
          << "\nwidescreen=" << is_wide(settings) << "\nviewport=" << viewport_keys[static_cast<unsigned>(settings.viewport)] << "\nground=" << settings.ground << "\ninteractive-rearm=" << settings.interactive_rearm
+         << "\nhd-scenery-sprites=" << settings.hd_scenery_sprites
          << "\nhd-ground-service-sprites=" << settings.hd_ground_service_sprites
          << "\nhd-tanker-sprites=" << settings.hd_tanker_sprites
          << "\nhd-carrier-sprites=" << settings.hd_carrier_sprites

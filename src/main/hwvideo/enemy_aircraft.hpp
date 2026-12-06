@@ -132,6 +132,48 @@ public:
             if (valid) register_family(roots, 0x19310, 11);
         }
 
+        // The scenery pack covers selected foliage and architecture entries.
+        // Resolve their bank rows through the same object directory as $8466.
+        struct SceneryRow { unsigned object, neutral, count; };
+        constexpr SceneryRow scenery[]{
+            {0x54, 0x11080, 3}, // Scrub patch
+            {0x76, 0x12640, 5}, // Cypress grove
+            {0x16, 0x12af0, 5}, // Autumn canopy bank
+            {0x6b, 0x140f0, 5}, // Palm grove
+            {0x8d, 0x15180, 3}, // Sparse tropical trees
+            {0x42, 0x15310, 5}, // Bare trees
+            {0x89, 0x16320, 5}, // Deciduous tree row
+            {0x0e, 0x165f0, 3}, // Bright green canopy
+            {0x1a, 0x166e0, 3}, // Golden canopy
+            {0x3d, 0x1d0e0, 5}, // Dense tropical canopy
+            {0xea, 0x1daa0, 1}, // Golden roadside tree
+            {0xa9, 0x11170, 5}, // Stone pillar group
+            {0xb6, 0x11300, 5}, // Low desert hamlet
+            {0x2f, 0x12000, 3}, // Ruined colonnade
+            {0x37, 0x12320, 5}, // Three-tower palace
+            {0x95, 0x127d0, 5}, // Apartment blocks
+            {0x96, 0x12960, 5}, // Gatehouse castle
+            {0x99, 0x12c80, 5}, // Domed research complex
+            {0x2a, 0x14280, 5}, // Spired church
+            {0x2b, 0x14500, 5}, // Terracotta roof town
+            {0x2d, 0x14820, 5}, // Thatched village
+            {0x38, 0x14cd0, 5}, // Blue roof village
+            {0x26, 0x14e60, 5}, // Fortification wall
+            {0x97, 0x14ff0, 5}, // Round stone tower
+            {0x2e, 0x154a0, 5}, // Green roof settlement
+            {0x55, 0x15630, 5}, // Twin capped towers
+            {0x71, 0x157c0, 5}, // Stepped pyramid
+            {0x9c, 0x16190, 5}, // Twin-crane works
+            {0x2c, 0x1c500, 5}, // Stone column
+        };
+        for (const auto& group : scenery) {
+            const unsigned row=pointer(ground_table+group.object*8);
+            if (!row || row+4>main.size() || main[row]!=group.count) continue;
+            roots.clear();
+            if (read_row(roots,row+4,group.count))
+                register_family(roots,group.neutral,group.count);
+        }
+
         // Carrier departure and landing both request this hull. Sub $9E4
         // selects its four smaller records from the common zoom table.
         const unsigned carrier = pointer(0x108be);

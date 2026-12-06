@@ -94,6 +94,10 @@ int main(int argc,char** argv) try {
         enter(menu,"GROUND SERVICE");
         require(menu.settings.hd_ground_service_sprites && menu.settings.hd_ground_sprites,
             "ground service toggle changed the scoring ground targets");
+        require(!menu.settings.hd_scenery_sprites,"scenery art should default to Original");
+        enter(menu,"SCENERY");
+        require(menu.settings.hd_scenery_sprites && menu.settings.hd_ground_service_sprites &&
+            menu.settings.hd_ground_sprites,"scenery toggle changed another pack");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};
