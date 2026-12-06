@@ -51,6 +51,8 @@ tasks.register('prepareAircraft', Sync) {
         include 'assets/ground-targets/**/art/*.png'
         include 'assets/projectile-effects/**/*.aircraft'
         include 'assets/projectile-effects/**/art/*.png'
+        include 'assets/rearm/**/*.aircraft'
+        include 'assets/rearm/**/art/*.png'
     }
     into layout.buildDirectory.dir('aircraft')
 }

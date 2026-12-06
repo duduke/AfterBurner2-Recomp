@@ -39,13 +39,20 @@ void copy_descriptor(Presentation::SceneClip& clip,unsigned slot,const std::arra
     }
 }
 
+unsigned rearm_palette(unsigned frame) {
+    if (frame < 0x1d770) return 0x6f;
+    if (frame == 0x1d770) return 0x46;
+    if (frame == 0x1d780) return 0x70;
+    return 0x8c;
+}
+
 void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativePlayerAircraft& pack,
-        const Roms& rom,const Presentation::EnemyAircraftAssets& catalog) {
+        const Roms& rom,const Presentation::EnemyAircraftAssets& catalog,bool rearm=false) {
     require(SDL_SetRenderScale(renderer,2,2),SDL_GetError());
     require(SDL_SetRenderDrawColor(renderer,0,0,0,255),SDL_GetError());
     for(const auto& pose:pack.poses())for(unsigned distance=0;distance<=pose.lods.size();++distance){
         const unsigned frame=distance?pose.lods[distance-1].frame_address:pose.root_frame_address;
-        const auto words=descriptor(rom,frame,true,false);
+        const auto words=descriptor(rom,frame,true,false,false,false,rearm?rearm_palette(frame):0xcb);
         auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_roots()).value();
         draw.mask_x=draw.x;draw.mask_width=draw.width;
         const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
@@ -183,6 +190,41 @@ void check_projectiles(SDL_Renderer* renderer,const Roms& rom,
     require(registered.size()==395,"expected all 395 missile and explosion records");
     std::cout<<"Missiles and explosions: 395 ROM records, 6320 orientation/scan combinations, shared and hardware shadow exclusion passed.\n";
 }
+void check_rearm(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
+        const Presentation::EnemyAircraftAssets& catalog) {
+    const std::array paths{Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest};
+    std::set<unsigned> frames;
+    for(const auto* path:paths){
+        const bool tanker=path==Frontend::hd_tanker_manifest;
+        Frontend::NativePlayerAircraft pack(renderer);
+        if(!pack.load_pack(path,&catalog))throw std::runtime_error(pack.load_error());
+        require(pack.poses().size()==(tanker?12u:1u),"incomplete rearm pack");
+        for(const auto& pose:pack.poses()){
+            require(pose.lods.size()==(tanker?0u:4u),"boom cels and carrier LODs confused");
+            for(unsigned i=0;i<=pose.lods.size();++i){
+                const auto frame=i?pose.lods[i-1].frame_address:pose.root_frame_address;
+                require(frames.insert(frame).second,"duplicate rearm frame");
+                for(unsigned flags=0;flags<16;++flags){
+                    const bool mirror=flags&1;
+                    auto words=descriptor(rom,frame,mirror,flags&2,flags&4,flags&8,rearm_palette(frame));
+                    const auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),
+                        Presentation::SpriteOwner::object,frame);
+                    require(draw && draw->frame_address==frame && draw->root_frame_address==pose.root_frame_address &&
+                        draw->flip_x==mirror && draw->flip_y==bool(flags&2),"rearm frame failed to resolve or reflect");
+                    words[6]^=1;
+                    require(!catalog.match(words,0,223,INT32_MIN,pack.supported_roots()),"rearm art accepted the wrong palette");
+                }
+            }
+        }
+        check_textures(renderer,screen,pack,rom,catalog,true);
+    }
+    require(frames.size()==17,"expected all 17 rearm frames");
+    for(unsigned frame=0x1d770;frame<=0x1d820;frame+=16)
+        require(frames.contains(frame),"missing tanker part or boom cel");
+    for(unsigned frame=0x19c70;frame<=0x19cb0;frame+=16)
+        require(frames.contains(frame),"missing carrier distance frame");
+    std::cout<<"Rearm HD: 12 tanker frames, 5 carrier distance frames, 272 orientation/scan combinations and HD texture draws passed.\n";
+}
 } // namespace
 
 int main() try {
@@ -216,11 +258,13 @@ int main() try {
         Frontend::hd_ground_manifest,11,0x1d310);
     Frontend::NativePlayerAircraft combined(renderer.get());
     check_projectiles(renderer.get(),rom,catalog);
-    const std::array<std::filesystem::path,4> manifests{
+    check_rearm(renderer.get(),screen.get(),rom,catalog);
+    const std::array<std::filesystem::path,6> manifests{
         "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest,
-        Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest};
-    require(combined.load_packs(manifests,&catalog),"ground, air and effect packs did not load together");
-    require(combined.supported_roots().size()==125,"combined pack lost registered roots");
+        Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest,
+        Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest};
+    if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
+    require(combined.supported_roots().size()==138,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

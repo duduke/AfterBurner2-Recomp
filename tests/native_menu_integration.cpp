@@ -81,6 +81,15 @@ int main(int argc,char** argv) try {
         enter(menu,"MISSILES");
         require(!menu.settings.hd_missile_sprites && menu.settings.hd_explosion_sprites,
             "turning missiles off changed the explosion setting");
+        require(!menu.settings.hd_tanker_sprites && !menu.settings.hd_carrier_sprites,
+            "tanker and carrier art should default to Original");
+        enter(menu,"REFUELING TANKER");
+        require(menu.settings.hd_tanker_sprites && !menu.settings.hd_carrier_sprites,
+            "tanker toggle changed the carrier setting");
+        enter(menu,"AIRCRAFT CARRIER");
+        enter(menu,"REFUELING TANKER");
+        require(!menu.settings.hd_tanker_sprites && menu.settings.hd_carrier_sprites,
+            "turning the tanker off changed the carrier setting");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

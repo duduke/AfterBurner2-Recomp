@@ -12,7 +12,7 @@ namespace Presentation {
 // share a pose; Sub $9E4 selects the actual distance frame.
 class EnemyAircraftAssets {
     struct Frame {
-        unsigned address, root, width, height, bank, offset, pitch, projectile;
+        unsigned address, root, width, height, bank, offset, pitch, projectile, palette;
     };
     std::vector<Frame> frames;
     ProjectileArt projectile_art;
@@ -39,14 +39,15 @@ public:
             const int offset = int16_t(word(sub, 0x9e4 + z * 8 + 4));
             if (std::find(offsets.begin(), offsets.end(), offset) == offsets.end()) offsets.push_back(offset);
         }
-        const auto register_family = [&](std::span<const unsigned> roots, unsigned expected_root, size_t count, unsigned projectile=0) {
+        const auto register_family = [&](std::span<const unsigned> roots, unsigned expected_root, size_t count, unsigned projectile=0, unsigned palette=0, bool lods=true) {
             if (roots.size() != count || std::find(roots.begin(), roots.end(), expected_root) == roots.end()) return;
             std::vector<Frame> catalog;
             for (const auto root : roots) for (const auto offset : offsets) {
+                if (!lods && offset) continue;
                 const unsigned address = root + offset;
                 if (address < 0x10000 || address + 16 > sub.size() || address % 16) return;
                 const Frame frame{address, root, word(sub, address), word(sub, address + 2) + 1,
-                    word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8), projectile};
+                    word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8), projectile, palette};
                 if (!frame.pitch || frame.pitch > 63 || frame.width != frame.pitch * 8 || frame.height > 4096 ||
                     (word(sub, address + 4) & ~0xe00u) ||
                     frame.offset + frame.pitch * frame.height > 65536 ||
@@ -120,6 +121,26 @@ public:
             if (valid) register_family(roots, 0x19310, 11);
         }
 
+        // Carrier departure and landing both request this hull. Sub $9E4
+        // selects its four smaller records from the common zoom table.
+        const unsigned carrier = pointer(0x108be);
+        if (carrier == pointer(0x11bd2))
+            register_family({&carrier,1}, 0x19c70, 1, 0, 0x6f);
+
+        // The refuel projection requests the body, the same wing twice
+        // (one flipped), and a boom selected by an eight-byte timing row.
+        // These records are separate cels, with no alternate zoom records.
+        const unsigned fuselage = pointer(0x1689e), wing = pointer(0x168d4);
+        register_family({&fuselage,1}, 0x1d770, 1, 0, 0x46, false);
+        if (wing == pointer(0x16912))
+            register_family({&wing,1}, 0x1d780, 1, 0, 0x70, false);
+        roots.clear();
+        for (unsigned row = 0; row < 19; ++row) {
+            const unsigned root = pointer(0x166ce + row * 8 + 2);
+            if (std::find(roots.begin(), roots.end(), root) == roots.end()) roots.push_back(root);
+        }
+        register_family(roots, 0x1d790, 10, 0, 0x8c, false);
+
         unsigned projectile=0;
         for (const auto& pose:projectile_art.entries())
             register_family({&pose.root,1},pose.root,1,++projectile);
@@ -153,7 +174,8 @@ public:
         const Frame* match = nullptr;
         for (auto it = first; it != frames.end() && it->bank == bank && it->pitch == stride; ++it) {
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
-            if (start != offset || (selected_frame && it->projectile && it->address!=selected_frame)) continue;
+            if (start != offset || (it->palette && it->palette != (d[6] & 255)) ||
+                (selected_frame && (it->projectile || it->palette) && it->address != selected_frame)) continue;
             if (match) return {};
             match = &*it;
         }

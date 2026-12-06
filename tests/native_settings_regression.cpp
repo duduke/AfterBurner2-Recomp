@@ -50,6 +50,11 @@ int main() try {
         require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
             "missile and explosion preferences did not round trip independently");
     }
+    for(bool tanker:{false,true})for(bool carrier:{false,true}){
+        auto art=chosen;art.hd_tanker_sprites=tanker;art.hd_carrier_sprites=carrier;
+        require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
+            "tanker and carrier preferences did not round trip independently");
+    }
     auto invalid_pack=chosen;invalid_pack.enemy_sprite_pack=Frontend::enemy_sprite_pack_count;
     require(!Frontend::save_settings(path,invalid_pack),"invalid enemy sprite pack accepted");
     for(unsigned i=0;i<Frontend::hud_count;++i) {

@@ -227,9 +227,9 @@ public:
             std::vector<Texture> next_textures;
             std::vector<Reflections> next_reflections;
             std::vector<unsigned> next_roots;size_t total_pixels=0;
-            // Software caches four orientations. Leave room for a full
-            // 22-pose pack at 1440x564 while retaining an aggregate limit.
-            const size_t pixel_budget=(software_renderer?96u:32u)*1024*1024;
+            // Software caches four orientations. Allow the largest bundled
+            // enemy pack plus the ground, effects, tanker and carrier packs.
+            const size_t pixel_budget=(software_renderer?112u:32u)*1024*1024;
             for(const auto& path:paths) {
                 for(auto& pose:AircraftPack::read(path)) {
                     if(std::find(next_roots.begin(),next_roots.end(),pose.root_frame_address)!=next_roots.end())

@@ -1,0 +1,7 @@
+aircraft-pack 1
+# One carrier pose registered against all five ROM distance frames.
+pose 0x019c70 "art/sub_019c70.png" 0 0 1440 708 240 118 720 354 120 59 6 6
+lod 0x019c70 0x019c80 60 30 12.206897 12
+lod 0x019c70 0x019c90 31.5 14.5 24 24
+lod 0x019c70 0x019ca0 16 7 50.571429 49.714286
+lod 0x019c70 0x019cb0 8 3.5 118 99.428571

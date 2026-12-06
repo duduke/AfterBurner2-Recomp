@@ -16681,3 +16681,19 @@ short fins and recessed exhausts. Late launch cels keep the body close to
 the expanding flash. The existing explosion, smoke and debris textures
 are reused. Flight comparisons include the arcade frame, previous HD
 art and revised HD art for Stages 5 and 7.
+
+
+### HD tanker and carrier sprites (2026-12-06)
+
+The tanker pack retains the first Antigravity artwork. The body and shared wing
+come from Main `$1689C/$168D2/$16910`. The game mirrors one wing request and
+selects ten distinct boom cels through the 19 timing rows at `$166CE`. The
+carrier departure and landing selectors at `$108BC/$11BD0` share one hull. Its
+four smaller distance records are selected by the Sub CPU zoom table at
+`$9E4` and reuse one authored texture with per-record registration.
+
+The presentation catalog verifies record geometry and the original palette IDs
+before replacing a descriptor. The SDL presentation checks exercise all
+17 records and 272 scan/reflection combinations, including texture draws at
+each carrier distance. Real-ROM refueling drew both wings and the deployed
+boom, and the native Stage 23 landing drew both `$19C80` and `$19C70`.

@@ -170,6 +170,12 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-06: [HD tanker and carrier](SPRITE_REPLACEMENT.md#hd-tanker-and-carrier)
+  register 12 tanker sprites and five carrier distance frames with separate
+  Sprite Replacements toggles. Real-ROM refueling and Stage 23 landing
+  exercised both packs.
+  [Validation](ENGINE_NOTES.md#hd-tanker-and-carrier-sprites-2026-12-06)
+
 - 2026-12-06: [HD missiles and explosions](SPRITE_REPLACEMENT.md#hd-missiles-and-explosions)
   register 395 frames with separate Sprite Replacements toggles. Mac flight
   tests verified the original missile shadows.

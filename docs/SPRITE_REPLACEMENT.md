@@ -190,6 +190,19 @@ bounds. Each family shares a single HD texture across its five records. The
 pack uses the descriptor's zoom, anchor and reflections and the existing
 sprite ownership masks, including priority relative to HD enemy aircraft.
 
+## HD tanker and carrier
+
+In **Settings → Graphics → Sprite Replacements**, enable **Refueling Tanker**
+or **Aircraft Carrier** independently. Both default to **Original**.
+
+The [tanker pack](../assets/rearm/antigravity-v1/tanker.aircraft) uses the first
+Antigravity design. The game places the fuselage and wing sprites, flips the
+same wing for the opposite side, and chooses among the ten boom cels using the
+original refueling sequence. The [carrier pack](../assets/rearm/antigravity-v1/carrier.aircraft)
+uses one HD hull texture registered to all five arcade distance frames.
+These options apply to the arcade sprites, including stages that reuse them.
+Custom-stage packages can also supply their own deck artwork.
+
 ## HD missiles and explosions
 
 In **Settings → Graphics → Sprite Replacements**, **Missiles** switches the
