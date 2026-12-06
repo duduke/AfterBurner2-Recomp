@@ -170,6 +170,11 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-06: [HD missiles and explosions](SPRITE_REPLACEMENT.md#hd-missiles-and-explosions)
+  register 395 frames with separate Sprite Replacements toggles. Mac flight
+  tests verified the original missile shadows.
+  [Validation](ENGINE_NOTES.md#hd-missiles-and-explosions-2026-12-06)
+
 - 2026-12-03: [HD ground targets](SPRITE_REPLACEMENT.md#hd-ground-targets)
   cover 11 families and 55 distance records, with an independent Sprite
   Replacements toggle. [Mac flight checks](ENGINE_NOTES.md#hd-scoring-ground-targets-2026-12-03)

@@ -16647,3 +16647,37 @@ combinations, widescreen anchoring, native occlusion, and combined ground
 and aircraft pack loading. The main profile, native settings and native
 menu checks passed. Logs and paired image captures are retained locally
 under `build/antigravity-ground-enemies/flight/`.
+
+### HD missiles and explosions (2026-12-06)
+
+The two Sprite Replacements settings register 115 missile and trail
+frames and 280 blast, impact and debris frames. The revised art uses
+slimmer faceted projectiles and irregular shaded fire, smoke and embers.
+Bundled textures are cropped to a maximum 320 pixels per axis. Five
+distance registrations share each of the 79 textures.
+
+The existing wide observer records the request's Sub ROM distance frame
+and the Main object's role. The source frame resolves the three player
+launch cels with identical hardware data across all five distance IDs.
+The shadow test covers `$1500C/$15026` requests whose frames and palette
+overlap with visible crash effects. When ownership is unavailable, the
+shared case uses the original descriptor.
+
+Scripted physical controls exercised the revised art in real-ROM flight
+in Stages 2, 5 and 7 at 320- and 398-column viewports on Mac software.
+The union included 80 rendered HD frame IDs. Across 521 flight frames,
+35,449 visible topmost missile-shadow pixels agreed exactly with the
+original composition. A separate Stage 7 app run produced identical
+native sprite logs for all four toggle combinations. The focused check
+passed all 395 frame registrations and 6,320 orientation/scan
+combinations. The integration build, main profile, settings and menu
+checks passed before the art refresh. The art refresh repeated the
+focused checks and flight routes. Paired captures are retained under
+`build/antigravity-missiles-effects/`.
+
+A follow-up rebuilt the 22 missile designs with a shared 3D model for each
+side. The revision uses the original rear, oblique and front perspectives,
+short fins and recessed exhausts. Late launch cels keep the body close to
+the expanding flash. The existing explosion, smoke and debris textures
+are reused. Flight comparisons include the arcade frame, previous HD
+art and revised HD art for Stages 5 and 7.

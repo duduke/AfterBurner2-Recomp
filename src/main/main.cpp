@@ -444,12 +444,16 @@ int main(int argc, char** argv)try
             else if(!bundled.empty())paths.push_back(Frontend::bundled_aircraft(bundled,settings_path));
             if(value.hd_ground_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_manifest,settings_path));
+            if(value.hd_missile_sprites)
+                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_missiles_manifest,settings_path));
+            if(value.hd_explosion_sprites)
+                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_explosions_manifest,settings_path));
             if(paths.empty()){result.reset();return true;}
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-            // One draw list for both packs keeps the ROM sprite slot order,
-            // including aircraft in front of a target and targets in front of aircraft.
+            // All scene packs share hardware sprite order and ownership.
             if(!next->load_packs(paths,&enemy_catalog))throw std::runtime_error(next->load_error());
-            std::cout<<(value.hd_ground_sprites?"Enemy HD packs: ":"Enemy-aircraft HD pack: ")
+            std::cout<<(value.hd_ground_sprites || value.hd_missile_sprites || value.hd_explosion_sprites?
+                         "Enemy HD packs: ":"Enemy-aircraft HD pack: ")
                      <<next->supported_roots().size()<<" registered poses.\n";
             result=std::move(next);
             return true;
@@ -463,15 +467,18 @@ int main(int argc, char** argv)try
         settings.hd_player_sprite=false;
     }
     if(!build_enemies(settings,enemy_renderer)){
-        // Give each independent setting a chance to load on startup if the
-        // other pack is missing or invalid.
-        const bool ground_requested=settings.hd_ground_sprites;
-        settings.hd_ground_sprites=false;
+        // Retry the air pack and each requested independent pack in order.
+        const auto requested=settings;
+        constexpr bool Frontend::Settings::* independent[]{
+            &Frontend::Settings::hd_ground_sprites,&Frontend::Settings::hd_missile_sprites,
+            &Frontend::Settings::hd_explosion_sprites};
+        for(auto choice:independent)settings.*choice=false;
         if(!build_enemies(settings,enemy_renderer)){
-            settings.enemy_sprite_pack=0;
-            enemy_aircraft.clear();
-            settings.hd_ground_sprites=ground_requested;
-            if(ground_requested && !build_enemies(settings,enemy_renderer))settings.hd_ground_sprites=false;
+            settings.enemy_sprite_pack=0;enemy_aircraft.clear();
+        }
+        for(auto choice:independent)if(requested.*choice){
+            settings.*choice=true;
+            if(!build_enemies(settings,enemy_renderer))settings.*choice=false;
         }
     }
     const auto atlas_path=settings.hud_atlas.empty()?settings_path+".hud.png":settings.hud_atlas;
@@ -707,6 +714,8 @@ int main(int argc, char** argv)try
         if(changed.hud==Frontend::Hud::custom && !hud_renderer->custom_available())return false;
         const bool new_player=changed.hd_player_sprite!=previous.hd_player_sprite && player_aircraft.empty();
         const bool new_enemy=changed.hd_ground_sprites!=previous.hd_ground_sprites ||
+            changed.hd_missile_sprites!=previous.hd_missile_sprites ||
+            changed.hd_explosion_sprites!=previous.hd_explosion_sprites ||
             (changed.enemy_sprite_pack!=previous.enemy_sprite_pack && enemy_aircraft.empty());
         AircraftRenderer next_player,next_enemy;
         if((new_player && !build_player(changed,next_player)) ||

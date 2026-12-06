@@ -217,7 +217,7 @@ private:
         std::copy(indices.begin()+c.top*w,indices.begin()+(c.bottom+1)*w,ground_indices.begin()+c.top*w);
         const bool boost=full_throttle_flame(c.mode,c.throttle);
         if(player_enabled)bank=replace_player(bank,c.top,c.bottom,boost,original_hud,c.mode==0x10);
-        const bool hd_enemies=!enemy_roots.empty() && prepare_enemies(bank,c.top,c.bottom,original_hud);
+        const bool hd_enemies=!enemy_roots.empty() && prepare_enemies(bank,c,original_hud);
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             const unsigned i=y*w+unsigned(x+int(margin));
             if(hd_enemies && enemy_slots[slot]>=0){
@@ -241,7 +241,8 @@ private:
         }
         profile_charge(2,phase_started);
     }
-    bool prepare_enemies(std::span<const uint8_t> bank,unsigned top,unsigned bottom,bool original_hud){
+    bool prepare_enemies(std::span<const uint8_t> bank,const SceneClip& clip,bool original_hud){
+        const unsigned top=clip.top,bottom=clip.bottom;
         enemy_slots.assign(bank.size()/16,-1);
         const size_t first=enemy_draws.size();
         for(unsigned slot=0;slot<enemy_slots.size();++slot){
@@ -251,8 +252,14 @@ private:
             const unsigned mark=1u<<((d[3]>>12)&3);
             if(!original_hud && mark>4)continue;
             const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
-            auto draw=enemy_assets.match(d,top,bottom,anchor,enemy_roots);
+            const auto identity=anchors.empty()?clip.sprite_identity[slot]:clip.extended_sprites[slot].identity;
+            auto draw=enemy_assets.match(d,top,bottom,anchor,enemy_roots,identity.owner,identity.frame);
             if(!draw)continue;
+            const auto effect=assets.identify(d);
+            if(player_translucent_effects & (1u<<unsigned(effect))){
+                if(effect==Effect::missile_trail)draw->opacity=112;
+                if(effect==Effect::explosion)draw->opacity=explosion_opacity;
+            }
             const int left=std::max(draw->x,-int(margin));
             const int right=std::min(draw->x+int(draw->width),int(w-margin));
             if(left>=right)continue;

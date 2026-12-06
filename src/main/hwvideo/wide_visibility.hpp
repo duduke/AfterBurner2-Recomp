@@ -17,7 +17,7 @@ class WideVisibility {
     using Host=XBoardGame::Host;
     using Request=std::array<uint8_t,16>;
     struct Ghost {uint32_t object{};std::array<uint8_t,64> data{};unsigned size{},effect{},trail{};bool fresh=true,explosion=false,visible=true;};
-    using Extra=std::pair<Request,unsigned>;
+    struct Extra {Request request;unsigned kind;SpriteOwner owner{};};
     struct Submission {Request request;unsigned index;bool rejected;uint32_t object;std::array<uint8_t,64> data;};
     struct Bank {std::vector<WideDescriptor> full,half;std::vector<Extra> extras;std::vector<Submission> submitted;};
     struct WaterPosition {uint16_t x,y,depth;};
@@ -32,6 +32,7 @@ class WideVisibility {
     uint32_t horizon_object{};
     std::array<uint32_t,4> previous_horizon{};uint32_t horizon_scene{};bool horizon_history{};
     std::vector<WideDescriptor> current;
+    std::array<SpriteIdentity,256> identities{};
     uint32_t serial{},selected{};bool interpolated{};uint16_t stage=0xffff,scene_mode=0xffff;
     Roms& rom;unsigned margin;
     WideSpriteProjection projector;
@@ -176,7 +177,9 @@ class WideVisibility {
                 i=ghosts.erase(i);continue;
             }
             g.fresh=false;
-            auto r=request(bus,g.object);if(g.visible)out.push_back({r,g.trail?9u+g.trail:g.effect?7u+g.effect:g.explosion?7u:2u});
+            auto r=request(bus,g.object);if(g.visible)out.push_back({r,g.trail?9u+g.trail:g.effect?7u+g.effect:g.explosion?7u:2u,
+                g.trail==TrailEffectProjection::player || g.trail==TrailEffectProjection::enemy
+                    ?SpriteOwner::missile_trail:SpriteOwner::object});
             auto projected=projector.project(r,std::span(scratch_memory.bytes).subspan(MainBus::SHARED,0x8000),{rom.subcpu.rom,rom.subcpu.length},margin);g.size=projected.width;
             for(unsigned n=0;n<64;++n)g.data[n]=bus.read8(g.object+n);
             restore_scratch(h,g.object,64);restore_scratch(h,width_addr,2);
@@ -218,10 +221,17 @@ class WideVisibility {
             b.submitted=submitted[requests];
             for(unsigned i=0;i<b.full.size();++i){auto& full=b.full[i];const unsigned offset=word(full.bytes,14);auto q=region(h,(requests|0x200000)+offset,16);
                 if(!full.recovered){b.half[i]={};continue;}
-                WideSpriteProjection::Result value{full.bytes,full.x,0};auto half=WideSpriteProjection::halfway(value,q);b.half[i]={half.descriptor,half.x,full.depth,true,1};}
+                WideSpriteProjection::Result value{full.bytes,full.x,0};auto half=WideSpriteProjection::halfway(value,q);b.half[i]={half.descriptor,half.x,full.depth,true,1,full.identity};}
             return;
         }
         b={};b.extras=pending[requests];b.submitted=submitted[requests];
+    }
+    unsigned distance_frame(std::span<const uint8_t> request) const {
+        const auto root=longword(request,12)&0xffffff;
+        const unsigned zoom=word(request,0)&0x3ff;
+        if(zoom>=0x40)return root;
+        const auto sub=std::span(rom.subcpu.rom,rom.subcpu.length);
+        return root+int16_t(word(sub,0x9e8+zoom*8));
     }
     void project_native(const Host& h,const Host::Entry& e){
         const auto& r=e.state.registers;auto shared=std::span(h.memory.bytes).subspan(MainBus::SHARED,0x8000);
@@ -230,21 +240,37 @@ class WideVisibility {
         auto q=region(h,r.a[5]|0x200000,16);auto result=projector.project(q,shared,{rom.subcpu.rom,rom.subcpu.length},margin);
         result.descriptor[14]=region(h,r.a[4]|0x200000,16)[14];result.descriptor[15]=region(h,r.a[4]|0x200000,16)[15];
         auto& b=banks[sorted];b.full.resize(slot+1);b.half.resize(slot+1);
-        b.full[slot]={result.descriptor,result.x,q[2],true,1};auto half=WideSpriteProjection::halfway(result,q);b.half[slot]={half.descriptor,half.x,q[2],true,1};
+        const SpriteIdentity identity{SpriteOwner::unknown,distance_frame(q)};
+        b.full[slot]={result.descriptor,result.x,q[2],true,1,identity};
+        auto half=WideSpriteProjection::halfway(result,q);
+        b.half[slot]={half.descriptor,half.x,q[2],true,1,identity};
+    }
+    static SpriteOwner owner(const Submission& s){
+        const auto handler=longword(s.data,16)&0xffffff;
+        if(handler==0x1500c || handler==0x15026)return SpriteOwner::missile_shadow;
+        if(handler==0xaaee || handler==0x14ee2)return SpriteOwner::missile_trail;
+        return SpriteOwner::object;
     }
     void latch(const Host& h){
-        auto found=banks.find(selected);current.clear();if(found==banks.end())return;
+        auto found=banks.find(selected);current.clear();identities.fill({});if(found==banks.end())return;
         const auto& bank=found->second;const auto& projected=interpolated?bank.half:bank.full;
         std::array<bool,256> represented{};
+        std::array<const Submission*,256> sources{};
+        for(const auto& s:bank.submitted)if(!s.rejected && s.index<sources.size())sources[s.index]=&s;
         // Preserve the hardware's actual depth order and untouched palette metadata;
         // extended projection recovers hidden entries and far-left clipped columns.
         for(unsigned i=0;i<256;++i){auto native=std::span(h.memory.sprite_buffer).subspan(i*16,16);if(native[0]&0x80)break;
             if(i<bank.full.size()&&bank.full[i].recovered){
                 const unsigned index=word(bank.full[i].bytes,14)/16;
-                if(index<represented.size()){if(represented[index])continue;represented[index]=true;}
+                if(index<represented.size()){
+                    identities[i]=bank.full[i].identity;
+                    if(sources[index])identities[i].owner=owner(*sources[index]);
+                    if(represented[index])continue;
+                    represented[index]=true;
+                }
             }
             WideDescriptor d;std::copy(native.begin(),native.end(),d.bytes.begin());d.depth=i<projected.size()&&projected[i].recovered?projected[i].depth:0;
-            if(i<projected.size()&&projected[i].recovered&&!(projected[i].bytes[0]&0x50)){d=projected[i];d.bytes[12]=native[12];if(!(native[0]&0x40)){d.recovered=false;d.kind=0;}}current.push_back(d);
+            if(i<projected.size()&&projected[i].recovered&&!(projected[i].bytes[0]&0x50)){d=projected[i];d.bytes[12]=native[12];if(!(native[0]&0x40)){d.recovered=false;d.kind=0;}}d.identity=identities[i];current.push_back(d);
         }
         const auto shared=std::span(h.memory.bytes).subspan(MainBus::SHARED,0x8000);
         auto extras=bank.extras;
@@ -253,10 +279,10 @@ class WideVisibility {
             // the native 30-entry depth bucket. Keep native order untouched;
             // add missing requests in stable depth order in presentation only.
             const bool present=s.index<represented.size()&&represented[s.index];
-            if(s.rejected||!present)extras.push_back({s.request,s.rejected?4u:5u});
+            if(s.rejected||!present)extras.push_back({s.request,s.rejected?4u:5u,owner(s)});
         }
-        for(auto& extra:extras){auto& q=extra.first;auto p=projector.project(q,shared,{rom.subcpu.rom,rom.subcpu.length},margin);if(interpolated)p=WideSpriteProjection::halfway(p,q);if(p.descriptor[0]&0x50)continue;
-            WideDescriptor d{p.descriptor,p.x,q[2],true,extra.second};auto where=std::find_if(current.begin(),current.end(),[&](auto& x){return x.depth>d.depth;});current.insert(where,d);}
+        for(auto& extra:extras){auto& q=extra.request;auto p=projector.project(q,shared,{rom.subcpu.rom,rom.subcpu.length},margin);if(interpolated)p=WideSpriteProjection::halfway(p,q);if(p.descriptor[0]&0x50)continue;
+            WideDescriptor d{p.descriptor,p.x,q[2],true,extra.kind,{extra.owner,distance_frame(q)}};auto where=std::find_if(current.begin(),current.end(),[&](auto& x){return x.depth>d.depth;});current.insert(where,d);}
     }
 public:
     explicit WideVisibility(Roms& r,unsigned m=39):rom(r),margin(m),scratch_bus(r.maincpu.rom,r.maincpu.length,r.subcpu.rom,r.subcpu.length,scratch_memory){
@@ -264,8 +290,9 @@ public:
         // Native water animation header and seven frame pointers.
         for(unsigned i=0;i<main[0x3f918];++i)water_frames.push_back(longword(main,0x3f91c+i*4)&0xffffff);
     }
-    void reset(){ghosts.clear();water_history.clear();pending.clear();banks.clear();submitted.clear();collecting.clear();horizon.clear();current.clear();horizon_history=false;stage=scene_mode=0xffff;selected=0;interpolated=false;}
+    void reset(){ghosts.clear();water_history.clear();pending.clear();banks.clear();submitted.clear();collecting.clear();horizon.clear();current.clear();identities.fill({});horizon_history=false;stage=scene_mode=0xffff;selected=0;interpolated=false;}
     const std::vector<WideDescriptor>& descriptors()const{return current;}
+    const std::array<SpriteIdentity,256>& sprite_identity()const{return identities;}
     void observe(const Host::Phase& p,const Host& h){
         if(p.cpu==0&&p.write&&p.address>=0x110000&&p.address<0x120000){latch(h);return;}
         if(!p.entry)return;const auto pc=p.entry->state.pc;

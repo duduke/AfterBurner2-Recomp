@@ -190,6 +190,29 @@ bounds. Each family shares a single HD texture across its five records. The
 pack uses the descriptor's zoom, anchor and reflections and the existing
 sprite ownership masks, including priority relative to HD enemy aircraft.
 
+## HD missiles and explosions
+
+In **Settings → Graphics → Sprite Replacements**, **Missiles** switches the
+player and enemy projectiles and missile smoke. **Explosions** switches the
+blast, impact, and burst or crash debris art. The two saved options default to
+Original and work with the player, enemy aircraft, and ground-target packs.
+Existing Transparency settings still apply to the missile trails and
+explosions they cover.
+
+The [missile manifest](../assets/projectile-effects/antigravity-v1/missiles.aircraft)
+registers 115 frames, and the
+[explosion manifest](../assets/projectile-effects/antigravity-v1/explosions.aircraft)
+registers 280. The 79 authored textures retain separate pivots and scales for the
+five ROM distance records. The bundled textures use a 320-pixel maximum
+dimension so both packs fit alongside the aircraft and ground art.
+
+The presentation observer retains the selected Sub ROM frame and the source
+object's role. The frame disambiguates launch sprites whose five LOD records
+share pixels. The source role distinguishes crash flashes from missile
+shadows that use the same frames and palette. Shadow requests stay in the
+original sprite composition. The original hardware descriptors still control
+placement, reflection, and sprite order.
+
 ## Remaining work
 
 - Review silhouette and shading in motion.

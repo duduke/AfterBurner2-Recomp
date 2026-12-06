@@ -22,6 +22,7 @@ struct PlayerAircraftDraw {
     unsigned root_frame_address{};
     int mask_x{};
     unsigned mask_width{}; // Zero uses the legacy 320x224 safe-area mask.
+    uint8_t opacity{255};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;

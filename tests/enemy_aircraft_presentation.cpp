@@ -18,7 +18,7 @@ unsigned word(const RomLoader& rom,unsigned address) {
 }
 
 std::array<uint16_t,8> descriptor(const Roms& rom,unsigned frame,bool flip_x,bool flip_y,
-        bool scan_left=false,bool scan_up=false) {
+        bool scan_left=false,bool scan_up=false,unsigned palette=0xcb) {
     const auto& sub=rom.subcpu;
     const unsigned width=word(sub,frame),height=word(sub,frame+2)+1,pitch=word(sub,frame+8);
     const bool reverse_words=flip_x!=scan_left,reverse_rows=flip_y!=scan_up;
@@ -29,7 +29,7 @@ std::array<uint16_t,8> descriptor(const Roms& rom,unsigned frame,bool flip_x,boo
         uint16_t((stride<<9)|(x+190)),0x2200,
         uint16_t(512|(scan_left?0:0x2000)|(scan_up?0:0x8000)|
             (reverse_words?0:0x4000)|(reverse_rows?0x1000:0)),
-        uint16_t(height-1),0xcb,0};
+        uint16_t(height-1),uint16_t(palette),0};
 }
 
 void copy_descriptor(Presentation::SceneClip& clip,unsigned slot,const std::array<uint16_t,8>& words) {
@@ -142,6 +142,47 @@ void check_pack(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
     std::cout<<"Enemy aircraft 0x"<<std::hex<<neutral<<std::dec<<": "<<distance_frames.size()<<" real-ROM frames, "<<instances
              <<" orientation/scan combinations, mirrored HD draws at each LOD, widescreen anchoring and native occlusion passed.\n";
 }
+void check_projectiles(SDL_Renderer* renderer,const Roms& rom,
+        const Presentation::EnemyAircraftAssets& catalog) {
+    const Presentation::ProjectileArt art({rom.maincpu.rom,rom.maincpu.length});
+    std::set<unsigned> registered;
+    for(const auto* path:{Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest}){
+        Frontend::NativePlayerAircraft pack(renderer);
+        if(!pack.load_pack(path,&catalog))throw std::runtime_error(pack.load_error());
+        require(pack.poses().size()==(path==Frontend::hd_missiles_manifest?23u:56u),"incomplete projectile effect pack");
+        for(const auto& entry:pack.poses()){
+            const auto root=entry.root_frame_address;
+            const auto source=std::find_if(art.entries().begin(),art.entries().end(),[&](const auto& p){return p.root==root;});
+            require(source!=art.entries().end() && source->palettes.any(),"projectile root lacks ROM palette coverage");
+            unsigned palette=0;
+            while(!source->palettes[palette])++palette;
+            if(source->shared_shadow)palette=0x2c;  // Both owners use this palette.
+            const auto owner=source->trail?Presentation::SpriteOwner::missile_trail:Presentation::SpriteOwner::object;
+            require(entry.lods.size()==4,"missing projectile distance registration");
+            for(unsigned i=0;i<5;++i){
+                const auto frame=i?entry.lods[i-1].frame_address:root;
+                require(registered.insert(frame).second,"duplicate projectile registration");
+                for(unsigned flags=0;flags<16;++flags){
+                    auto words=descriptor(rom,frame,flags&1,flags&2,flags&4,flags&8,palette);
+                    const auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),owner,frame);
+                    if(!draw)std::cerr<<"Missing projectile match at 0x"<<std::hex<<frame<<std::dec<<" scan "<<flags<<'\n';
+                    require(draw && draw->root_frame_address==root && draw->frame_address==frame,
+                        "projectile LOD or scan direction did not resolve");
+                    if(source->shared_shadow){
+                        for(auto native:{Presentation::SpriteOwner::missile_shadow,Presentation::SpriteOwner::unknown})
+                            require(!catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),native,frame),
+                                "shared crash frame stole an original missile shadow");
+                    }
+                    words[3]|=0x4000;
+                    require(!catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),owner,frame),
+                        "replacement sprite stole a hardware shadow");
+                }
+            }
+        }
+    }
+    require(registered.size()==395,"expected all 395 missile and explosion records");
+    std::cout<<"Missiles and explosions: 395 ROM records, 6320 orientation/scan combinations, shared and hardware shadow exclusion passed.\n";
+}
 } // namespace
 
 int main() try {
@@ -174,10 +215,12 @@ int main() try {
     check_pack(renderer.get(),screen.get(),rom,catalog,
         Frontend::hd_ground_manifest,11,0x1d310);
     Frontend::NativePlayerAircraft combined(renderer.get());
-    const std::array<std::filesystem::path,2> manifests{
-        "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest};
-    require(combined.load_packs(manifests,&catalog),"ground and air packs did not load together");
-    require(combined.supported_roots().size()==46,"combined pack lost registered roots");
+    check_projectiles(renderer.get(),rom,catalog);
+    const std::array<std::filesystem::path,4> manifests{
+        "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest,
+        Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest};
+    require(combined.load_packs(manifests,&catalog),"ground, air and effect packs did not load together");
+    require(combined.supported_roots().size()==125,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

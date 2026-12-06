@@ -70,6 +70,17 @@ int main(int argc,char** argv) try {
         enter(menu,"GROUND TARGETS");
         require(menu.settings.hd_ground_sprites && menu.settings.enemy_sprite_pack==Frontend::enemy_sprite_pack_count-1,
             "ground toggle changed the aircraft selection");
+        require(!menu.settings.hd_missile_sprites && !menu.settings.hd_explosion_sprites,
+            "missile and explosion art should default to Original");
+        enter(menu,"MISSILES");
+        require(menu.settings.hd_missile_sprites && !menu.settings.hd_explosion_sprites,
+            "missile toggle changed the explosion setting");
+        enter(menu,"EXPLOSIONS");
+        require(menu.settings.hd_missile_sprites && menu.settings.hd_explosion_sprites,
+            "explosion toggle changed the missile setting");
+        enter(menu,"MISSILES");
+        require(!menu.settings.hd_missile_sprites && menu.settings.hd_explosion_sprites,
+            "turning missiles off changed the explosion setting");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

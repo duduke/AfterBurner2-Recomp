@@ -153,6 +153,10 @@ class NativePlayerAircraft {
             const float art_top=item.y+top*item.height,art_bottom=item.y+bottom*item.height;
             const auto reflected=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
             auto* texture=pack_textures[pose_index].get();
+            auto* modulated=software_renderer && reflected!=SDL_FLIP_NONE?
+                pack_reflections[pose_index].textures[unsigned(reflected)-1].get():texture;
+            if(!SDL_SetTextureColorMod(modulated,item.opacity,item.opacity,item.opacity) ||
+               !SDL_SetTextureAlphaMod(modulated,item.opacity))throw std::runtime_error(SDL_GetError());
             const unsigned columns=item.mask_width?item.mask_width:320;
             const int mask_x=item.mask_width?item.mask_x:0;
             for(unsigned row=item.top;row<=item.bottom;) {
@@ -225,7 +229,7 @@ public:
             std::vector<unsigned> next_roots;size_t total_pixels=0;
             // Software caches four orientations. Leave room for a full
             // 22-pose pack at 1440x564 while retaining an aggregate limit.
-            const size_t pixel_budget=(software_renderer?72u:32u)*1024*1024;
+            const size_t pixel_budget=(software_renderer?96u:32u)*1024*1024;
             for(const auto& path:paths) {
                 for(auto& pose:AircraftPack::read(path)) {
                     if(std::find(next_roots.begin(),next_roots.end(),pose.root_frame_address)!=next_roots.end())

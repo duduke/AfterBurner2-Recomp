@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hwvideo/player_aircraft.hpp"
+#include "hwvideo/projectile_art.hpp"
 #include <cstdlib>
 #include <tuple>
 #include <utility>
@@ -11,11 +12,12 @@ namespace Presentation {
 // share a pose; Sub $9E4 selects the actual distance frame.
 class EnemyAircraftAssets {
     struct Frame {
-        unsigned address, root, width, height, bank, offset, pitch;
+        unsigned address, root, width, height, bank, offset, pitch, projectile;
     };
     std::vector<Frame> frames;
+    ProjectileArt projectile_art;
 public:
-    EnemyAircraftAssets(std::span<const uint8_t> main, std::span<const uint8_t> sub) {
+    EnemyAircraftAssets(std::span<const uint8_t> main, std::span<const uint8_t> sub): projectile_art(main) {
         const auto word = [](auto rom, unsigned address) {
             return unsigned(rom[address]) << 8 | rom[address + 1];
         };
@@ -37,14 +39,14 @@ public:
             const int offset = int16_t(word(sub, 0x9e4 + z * 8 + 4));
             if (std::find(offsets.begin(), offsets.end(), offset) == offsets.end()) offsets.push_back(offset);
         }
-        const auto register_family = [&](std::span<const unsigned> roots, unsigned expected_root, size_t count) {
+        const auto register_family = [&](std::span<const unsigned> roots, unsigned expected_root, size_t count, unsigned projectile=0) {
             if (roots.size() != count || std::find(roots.begin(), roots.end(), expected_root) == roots.end()) return;
             std::vector<Frame> catalog;
             for (const auto root : roots) for (const auto offset : offsets) {
                 const unsigned address = root + offset;
                 if (address < 0x10000 || address + 16 > sub.size() || address % 16) return;
                 const Frame frame{address, root, word(sub, address), word(sub, address + 2) + 1,
-                    word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8)};
+                    word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8), projectile};
                 if (!frame.pitch || frame.pitch > 63 || frame.width != frame.pitch * 8 || frame.height > 4096 ||
                     (word(sub, address + 4) & ~0xe00u) ||
                     frame.offset + frame.pitch * frame.height > 65536 ||
@@ -118,6 +120,10 @@ public:
             if (valid) register_family(roots, 0x19310, 11);
         }
 
+        unsigned projectile=0;
+        for (const auto& pose:projectile_art.entries())
+            register_family({&pose.root,1},pose.root,1,++projectile);
+
         std::sort(frames.begin(), frames.end(), [](const Frame& a, const Frame& b) {
             return std::tie(a.bank, a.pitch, a.offset) < std::tie(b.bank, b.pitch, b.offset);
         });
@@ -131,7 +137,8 @@ public:
     }
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d, unsigned top,
-            unsigned bottom, int anchor, std::span<const unsigned> roots) const {
+            unsigned bottom, int anchor, std::span<const unsigned> roots,
+            SpriteOwner owner=SpriteOwner::unknown,unsigned selected_frame=0) const {
         if ((d[0] & 0xd000) || (d[3] & 0xc800) || (d[4] & 0x0800)) return {};
         const int pitch = int16_t((d[2] >> 1) | ((d[4] & 0x1000) << 3)) >> 8;
         if (!pitch) return {};
@@ -146,11 +153,11 @@ public:
         const Frame* match = nullptr;
         for (auto it = first; it != frames.end() && it->bank == bank && it->pitch == stride; ++it) {
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
-            if (start != offset) continue;
+            if (start != offset || (selected_frame && it->projectile && it->address!=selected_frame)) continue;
             if (match) return {};
             match = &*it;
         }
-        if (!match || std::find(roots.begin(), roots.end(), match->root) == roots.end()) return {};
+        if (!match || !projectile_art.permits(match->projectile,d[6]&255,owner) || std::find(roots.begin(), roots.end(), match->root) == roots.end()) return {};
 
         const unsigned hz = std::max(64u, unsigned(d[4] & 2047));
         const unsigned vz = std::max(64u, unsigned(d[3] & 2047));

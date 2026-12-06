@@ -464,7 +464,9 @@ private:
                 p.palette_gen=h.palette_gen;
             }
             p.road=m.road_buffer;p.sprites=m.sprite_buffer;p.road_control=m.road_control;p.registers=game.video_registers();
-            if(visibility)p.extended_sprites=visibility->descriptors();else p.extended_sprites.clear();
+            if(visibility){
+                p.extended_sprites=visibility->descriptors();p.sprite_identity=visibility->sprite_identity();
+            }else{p.extended_sprites.clear();p.sprite_identity.fill({});}
             p.mode=feedback_word(0x29c09c);p.throttle=feedback_word(0x29c0d2);p.roll=feedback_word(0x29c09e);
             wide_clip_open=true;
         };
