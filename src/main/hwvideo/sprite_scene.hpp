@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace Presentation {
-inline constexpr unsigned explosion_opacity=128,afterburner_opacity=128;
+inline constexpr unsigned cloud_opacity=160,explosion_opacity=128,afterburner_opacity=128;
 enum class Effect : uint32_t { opaque, cloud, missile_trail, background, shadow, explosion, afterburner };
 // $B262..$B2B0 clamps the raw throttle to $B0, subtracts $40 and
 // divides ($70 << 8) by $71: the game's maximum processed throttle is $FD.

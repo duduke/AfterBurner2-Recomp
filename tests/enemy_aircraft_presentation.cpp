@@ -283,6 +283,26 @@ void check_ground_service(SDL_Renderer* renderer,SDL_Surface* screen,const Roms&
         "duplicate root and palette replaced the accepted pack");
     std::cout<<"Ground service: 60 records, 960 orientations, texture draws, and independent shared truck palettes passed.\n";
 }
+void check_scenery_cloud_opacity(const Roms& rom) {
+    Presentation::WideScene scene(rom,398);
+    const std::array<Presentation::SpriteArtSelection,3> clouds{{{0x16500,{}},{0x16550,{}},{0x165a0,{}}}};
+    scene.enemy_aircraft(clouds);
+    auto clip=std::make_unique<Presentation::SceneClip>();
+    clip->display=true;clip->top=0;clip->bottom=223;
+    clip->palette.fill(0x7777);
+    clip->sprites[16]=0x80;
+    uint64_t frame=0;
+    for(const auto& cloud:clouds)for(unsigned opacity:{255u,Presentation::cloud_opacity}){
+        const unsigned flags=opacity==255?0u:1u<<unsigned(Presentation::Effect::cloud);
+        scene.player_aircraft(false,flags);
+        copy_descriptor(*clip,0,descriptor(rom,cloud.root,false,false,false,false,0x0a));
+        clip->ns=++frame;
+        scene.render({clip.get(),1},frame,false);
+        const auto draws=scene.view().enemies.draws;
+        require(draws.size()==1 && draws.front().opacity==opacity,
+            "HD cloud bank does not follow the transparency setting");
+    }
+}
 } // namespace
 
 int main() try {
@@ -318,19 +338,20 @@ int main() try {
     check_projectiles(renderer.get(),rom,catalog);
     check_rearm(renderer.get(),screen.get(),rom,catalog);
     check_ground_service(renderer.get(),screen.get(),rom,catalog);
-    constexpr std::array<unsigned,5> scenery_counts{26,17,28,30,30};
-    constexpr std::array<unsigned,5> scenery_examples{0x140f0,0x1daa0,0x127d0,0x14500,0x157c0};
+    constexpr std::array<unsigned,8> scenery_counts{26,17,28,30,30,15,15,16};
+    constexpr std::array<unsigned,8> scenery_examples{0x140f0,0x1daa0,0x127d0,0x14500,0x157c0,0x14000,0x1d960,0x15f60};
     static_assert(scenery_counts.size()==std::size(Frontend::hd_scenery_manifests));
     for(size_t i=0;i<scenery_counts.size();++i)
         check_pack(renderer.get(),screen.get(),rom,catalog,Frontend::hd_scenery_manifests[i],
             scenery_counts[i],scenery_examples[i]);
+    check_scenery_cloud_opacity(rom);
     std::vector<std::filesystem::path> manifests{
         "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest,
         Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest,
         Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest,Frontend::hd_ground_service_manifest};
     for(const auto* path:Frontend::hd_scenery_manifests)manifests.emplace_back(path);
     if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
-    require(combined.supported_roots().size()==279 && combined.supported_art().size()==281,"combined pack lost registered roots");
+    require(combined.supported_roots().size()==325 && combined.supported_art().size()==327,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

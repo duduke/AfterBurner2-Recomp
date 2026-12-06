@@ -54,6 +54,9 @@ inline constexpr const char* hd_scenery_manifests[]{
     "assets/scenery/antigravity-v1/architecture-a.aircraft",
     "assets/scenery/antigravity-v1/architecture-b.aircraft",
     "assets/scenery/antigravity-v1/architecture-c.aircraft",
+    "assets/scenery/antigravity-v1/rocks.aircraft",
+    "assets/scenery/antigravity-v1/terrain-props.aircraft",
+    "assets/scenery/antigravity-v1/water-and-atmosphere.aircraft",
 };
 inline constexpr const char* hd_ground_service_manifest="assets/ground-service/antigravity-v1/ground-service.aircraft";
 inline constexpr const char* hd_tanker_manifest="assets/rearm/antigravity-v1/tanker.aircraft";

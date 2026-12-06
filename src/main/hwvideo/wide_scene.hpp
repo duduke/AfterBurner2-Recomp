@@ -256,6 +256,9 @@ private:
             auto draw=enemy_assets.match(d,top,bottom,anchor,enemy_selections,identity.owner,identity.frame);
             if(!draw)continue;
             const auto effect=assets.identify(d);
+            // The last cloud bank uses the HD path's cloud opacity too.
+            if((effect==Effect::cloud || draw->root_frame_address==0x165a0) &&
+                (player_translucent_effects & (1u<<unsigned(Effect::cloud))))draw->opacity=cloud_opacity;
             if(player_translucent_effects & (1u<<unsigned(effect))){
                 if(effect==Effect::missile_trail)draw->opacity=112;
                 if(effect==Effect::explosion)draw->opacity=explosion_opacity;

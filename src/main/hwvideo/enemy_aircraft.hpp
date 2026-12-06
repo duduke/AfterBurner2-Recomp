@@ -165,6 +165,20 @@ public:
             {0x71, 0x157c0, 5}, // Stepped pyramid
             {0x9c, 0x16190, 5}, // Twin-crane works
             {0x2c, 0x1c500, 5}, // Stone column
+            {0x02, 0x14000, 3}, // Jagged sandstone outcrop
+            {0x9f, 0x14410, 3}, // Scattered boulder field
+            {0x34, 0x167d0, 5}, // Dark shale shelves
+            {0x08, 0x16af0, 3}, // Rounded shore boulders
+            {0x39, 0x1d270, 1}, // Canyon cliff slab
+            {0x9a, 0x124b0, 5}, // Rock-rimmed pool
+            {0x28, 0x12e10, 3}, // Sparse gravel field
+            {0x56, 0x16960, 5}, // Lily pad cluster
+            {0xc9, 0x1d960, 1}, // Timber palisade
+            {0xe6, 0x1da00, 1}, // Low stone wall
+            {0x65, 0x15bd0, 5}, // Small terrain glint
+            {0x01, 0x15f60, 7}, // Sea surface patch
+            {0xe9, 0x16500, 3}, // Cumulus bank
+            {0x31, 0x1da50, 1}, // Scattered surface specks
         };
         for (const auto& group : scenery) {
             const unsigned row=pointer(ground_table+group.object*8);

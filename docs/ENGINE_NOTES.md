@@ -16737,3 +16737,23 @@ Real-ROM flights in Stages 4, 10, 12, 18, 19 and 21, including directed
 steering in Stages 4, 12 and 18, drew 66 frame IDs across 13 families. The
 flights exercised four bank angles, horizontal reflection and three LODs.
 Stage 12's native sprite timeline matched with Scenery enabled and disabled.
+
+
+### HD terrain and atmospheric scenery (2026-12-06)
+
+The existing Scenery setting also loads the 46 remaining bank textures and
+their 230 frame registrations across 14 terrain and atmospheric families.
+They use the same Main object directory, five Sub zoom records per bank, and
+hardware reflection flags as trees and buildings. Textures use the same
+320-pixel cap and representative family palettes. The smallest gravel and
+surface-speck LODs register a visible fleck to the native pixel. All three
+HD cloud banks follow the cloud-transparency setting.
+
+The renderer check covered all 230 records and 3,680 scan/reflection
+combinations. Real-ROM flights in Stages 3, 6, 7, 8, 10, 13, 17 and 20
+drew 55 distinct frame IDs across 13 families, six bank angles, and
+three LODs. Directed steering in Stages 6 and 10 showed both horizontal
+orientations. Stage 8 produced byte-identical native sprite logs with
+Scenery enabled and disabled.
+The rock-rimmed pool is in the object directory without a known standard-stage
+placement. Its 25 records were exercised by the renderer check.

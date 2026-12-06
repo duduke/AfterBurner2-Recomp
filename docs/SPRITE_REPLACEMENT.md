@@ -235,6 +235,21 @@ bundled sprite packs. Each family uses one representative colorway across
 its native palette variants. Five architecture families have indexed artwork
 but no placement in the standard stage scenery streams.
 
+## HD terrain and atmospheric scenery
+
+The same **Scenery** toggle also covers 14 additional families with 46 bank
+textures and 230 ROM frame registrations. The [rocks](../assets/scenery/antigravity-v1/rocks.aircraft),
+[terrain props](../assets/scenery/antigravity-v1/terrain-props.aircraft), and
+[water and atmosphere](../assets/scenery/antigravity-v1/water-and-atmosphere.aircraft)
+manifests cover cliffs, boulders, timber and stone barriers, pools, sea
+patches, clouds, and several small ambient sprites.
+
+The game selects native banks, reflections and distance records. At the
+one-dot gravel and surface-speck LODs, the registrations sample a single
+authored fleck. **Transparency → Clouds** also applies to the HD cloud
+banks. The indexed rock-rimmed pool has no verified standard stage placement.
+With trees and buildings, **Scenery** covers 885 frame registrations.
+
 ## HD missiles and explosions
 
 In **Settings → Graphics → Sprite Replacements**, **Missiles** switches the

@@ -1357,7 +1357,7 @@ int main(int argc, char** argv)try
                 if(last_sprite_frame!=game.info().number || last_sprite_filter!=sprite_filter) {
                     const auto filter_start=SDL_GetPerformanceCounter();
 
-                    const unsigned cloud_alpha=menu->settings.clouds?160:255,trail_alpha=menu->settings.trails?112:255,explosion_alpha=menu->settings.explosions?Presentation::explosion_opacity:255,afterburner_alpha=menu->settings.afterburner?Presentation::afterburner_opacity:255;
+                    const unsigned cloud_alpha=menu->settings.clouds?Presentation::cloud_opacity:255,trail_alpha=menu->settings.trails?112:255,explosion_alpha=menu->settings.explosions?Presentation::explosion_opacity:255,afterburner_alpha=menu->settings.afterburner?Presentation::afterburner_opacity:255;
                     if(gpu_scaler) {
                         sprite_texture=gpu_scaler->compose(planes.background,planes.sprites,render_width,SCREEN_HEIGHT,sprite_filter,planes.protected_pixels,scene.heads,scene.fragments,cloud_alpha,trail_alpha,explosion_alpha,afterburner_alpha);
                         if(!Frontend::apply_texture_settings(sprite_texture,menu->settings))throw std::runtime_error(SDL_GetError());
