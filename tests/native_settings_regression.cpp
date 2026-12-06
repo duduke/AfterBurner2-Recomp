@@ -55,6 +55,11 @@ int main() try {
         require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
             "tanker and carrier preferences did not round trip independently");
     }
+    for(bool ground:{false,true})for(bool service:{false,true}){
+        auto art=chosen;art.hd_ground_sprites=ground;art.hd_ground_service_sprites=service;
+        require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
+            "ground service and ground-target preferences did not round trip independently");
+    }
     auto invalid_pack=chosen;invalid_pack.enemy_sprite_pack=Frontend::enemy_sprite_pack_count;
     require(!Frontend::save_settings(path,invalid_pack),"invalid enemy sprite pack accepted");
     for(unsigned i=0;i<Frontend::hud_count;++i) {

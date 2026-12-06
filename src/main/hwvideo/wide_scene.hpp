@@ -59,9 +59,9 @@ public:
             player_supported_roots.assign(supported_roots.begin(),supported_roots.end());reset();
         }
     }
-    void enemy_aircraft(std::span<const unsigned> roots){
-        if(!std::equal(roots.begin(),roots.end(),enemy_roots.begin(),enemy_roots.end())){
-            enemy_roots.assign(roots.begin(),roots.end());reset();
+    void enemy_aircraft(std::span<const SpriteArtSelection> selections){
+        if(!std::equal(selections.begin(),selections.end(),enemy_selections.begin(),enemy_selections.end())){
+            enemy_selections.assign(selections.begin(),selections.end());reset();
         }
     }
     void render(std::span<const SceneClip> clips,uint64_t frame,bool corrected_ground,bool extend_visibility=true,bool original_hud=true){
@@ -126,7 +126,7 @@ private:
     std::vector<uint8_t> hud_occlusion_pixels;
     std::vector<PlayerAircraftDraw> player_draws;
     std::vector<uint8_t> player_visibility,player_bank;
-    std::vector<unsigned> enemy_roots;
+    std::vector<SpriteArtSelection> enemy_selections;
     std::vector<PlayerAircraftDraw> enemy_draws;
     std::vector<uint8_t> enemy_visibility;
     std::vector<int> enemy_slots,front_native;
@@ -205,7 +205,7 @@ private:
             for(unsigned y=c.top;y<=c.bottom;++y)for(unsigned x=0;x<320;++x){unsigned a=y*320+x,b=y*w+x+margin;
                 if(text_priority[a]){indices[b]=text_indices[a];priority[b]|=text_priority[a];}}
         }
-        if((player_enabled || !enemy_roots.empty()) && !original_hud){
+        if((player_enabled || !enemy_selections.empty()) && !original_hud){
             // Detached text is drawn later, but still retains its original
             // hardware ownership over the authored aircraft's full rectangle.
             std::fill(text_priority.begin()+c.top*320,text_priority.begin()+(c.bottom+1)*320,0);
@@ -217,7 +217,7 @@ private:
         std::copy(indices.begin()+c.top*w,indices.begin()+(c.bottom+1)*w,ground_indices.begin()+c.top*w);
         const bool boost=full_throttle_flame(c.mode,c.throttle);
         if(player_enabled)bank=replace_player(bank,c.top,c.bottom,boost,original_hud,c.mode==0x10);
-        const bool hd_enemies=!enemy_roots.empty() && prepare_enemies(bank,c,original_hud);
+        const bool hd_enemies=!enemy_selections.empty() && prepare_enemies(bank,c,original_hud);
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             const unsigned i=y*w+unsigned(x+int(margin));
             if(hd_enemies && enemy_slots[slot]>=0){
@@ -253,7 +253,7 @@ private:
             if(!original_hud && mark>4)continue;
             const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
             const auto identity=anchors.empty()?clip.sprite_identity[slot]:clip.extended_sprites[slot].identity;
-            auto draw=enemy_assets.match(d,top,bottom,anchor,enemy_roots,identity.owner,identity.frame);
+            auto draw=enemy_assets.match(d,top,bottom,anchor,enemy_selections,identity.owner,identity.frame);
             if(!draw)continue;
             const auto effect=assets.identify(d);
             if(player_translucent_effects & (1u<<unsigned(effect))){

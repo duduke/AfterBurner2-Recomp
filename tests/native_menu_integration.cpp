@@ -90,6 +90,10 @@ int main(int argc,char** argv) try {
         enter(menu,"REFUELING TANKER");
         require(!menu.settings.hd_tanker_sprites && menu.settings.hd_carrier_sprites,
             "turning the tanker off changed the carrier setting");
+        require(!menu.settings.hd_ground_service_sprites,"ground service art should default to Original");
+        enter(menu,"GROUND SERVICE");
+        require(menu.settings.hd_ground_service_sprites && menu.settings.hd_ground_sprites,
+            "ground service toggle changed the scoring ground targets");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

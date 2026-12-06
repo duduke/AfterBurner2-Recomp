@@ -47,13 +47,13 @@ unsigned rearm_palette(unsigned frame) {
 }
 
 void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativePlayerAircraft& pack,
-        const Roms& rom,const Presentation::EnemyAircraftAssets& catalog,bool rearm=false) {
+        const Roms& rom,const Presentation::EnemyAircraftAssets& catalog,unsigned (*palette_for)(unsigned)=nullptr) {
     require(SDL_SetRenderScale(renderer,2,2),SDL_GetError());
     require(SDL_SetRenderDrawColor(renderer,0,0,0,255),SDL_GetError());
     for(const auto& pose:pack.poses())for(unsigned distance=0;distance<=pose.lods.size();++distance){
         const unsigned frame=distance?pose.lods[distance-1].frame_address:pose.root_frame_address;
-        const auto words=descriptor(rom,frame,true,false,false,false,rearm?rearm_palette(frame):0xcb);
-        auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_roots()).value();
+        const auto words=descriptor(rom,frame,true,false,false,false,pose.palette.value_or(palette_for?palette_for(frame):0xcb));
+        auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_art()).value();
         draw.mask_x=draw.x;draw.mask_width=draw.width;
         const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
         const Presentation::PlayerAircraftScene scene{{&draw,1},mask};
@@ -72,9 +72,9 @@ void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativeP
     }
 }
 
-void check_composition(const Roms& rom,std::span<const unsigned> roots,unsigned neutral) {
+void check_composition(const Roms& rom,std::span<const Presentation::SpriteArtSelection> selections,unsigned neutral) {
     Presentation::WideScene scene(rom,398),original(rom,398);
-    scene.enemy_aircraft(roots);
+    scene.enemy_aircraft(selections);
     auto clip=std::make_unique<Presentation::SceneClip>();
     clip->display=true;clip->top=0;clip->bottom=223;clip->ns=1;
     clip->palette.fill(0x7777);
@@ -121,8 +121,8 @@ void check_pack(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
         const Presentation::EnemyAircraftAssets& catalog,const char* manifest,size_t count,unsigned neutral) {
     Frontend::NativePlayerAircraft pack(renderer);
     if(!pack.load_pack(manifest,&catalog))throw std::runtime_error(pack.load_error());
-    const auto roots=pack.supported_roots();
-    require(roots.size()==count,"expected a complete enemy pose pack");
+    const auto selections=pack.supported_art();
+    require(selections.size()==count,"expected a complete enemy pose pack");
     std::set<unsigned> distance_frames;
     unsigned instances=0;
     for(const auto& pose:pack.poses()) {
@@ -133,8 +133,8 @@ void check_pack(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
             require(distance_frames.insert(frame).second,"duplicate distance frame");
             for(unsigned flags=0;flags<16;++flags) {
                 const bool flip_x=flags&1,flip_y=flags&2,left=flags&4,up=flags&8;
-                const auto words=descriptor(rom,frame,flip_x,flip_y,left,up);
-                const auto draw=catalog.match(words,0,223,INT32_MIN,roots);
+                const auto words=descriptor(rom,frame,flip_x,flip_y,left,up,pose.palette.value_or(0xcb));
+                const auto draw=catalog.match(words,0,223,INT32_MIN,selections);
                 require(draw && draw->frame_address==frame && draw->root_frame_address==pose.root_frame_address,
                     "hardware orientation or distance record did not resolve to the authored pose");
                 require(draw->x==42 && draw->y==int(std::min(24u,256-draw->source_height)) && draw->width==word(rom.subcpu,frame) &&
@@ -144,7 +144,7 @@ void check_pack(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
             }
         }
     }
-    check_composition(rom,roots,neutral);
+    check_composition(rom,selections,neutral);
     check_textures(renderer,screen,pack,rom,catalog);
     std::cout<<"Enemy aircraft 0x"<<std::hex<<neutral<<std::dec<<": "<<distance_frames.size()<<" real-ROM frames, "<<instances
              <<" orientation/scan combinations, mirrored HD draws at each LOD, widescreen anchoring and native occlusion passed.\n";
@@ -171,17 +171,17 @@ void check_projectiles(SDL_Renderer* renderer,const Roms& rom,
                 require(registered.insert(frame).second,"duplicate projectile registration");
                 for(unsigned flags=0;flags<16;++flags){
                     auto words=descriptor(rom,frame,flags&1,flags&2,flags&4,flags&8,palette);
-                    const auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),owner,frame);
+                    const auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_art(),owner,frame);
                     if(!draw)std::cerr<<"Missing projectile match at 0x"<<std::hex<<frame<<std::dec<<" scan "<<flags<<'\n';
                     require(draw && draw->root_frame_address==root && draw->frame_address==frame,
                         "projectile LOD or scan direction did not resolve");
                     if(source->shared_shadow){
                         for(auto native:{Presentation::SpriteOwner::missile_shadow,Presentation::SpriteOwner::unknown})
-                            require(!catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),native,frame),
+                            require(!catalog.match(words,0,223,INT32_MIN,pack.supported_art(),native,frame),
                                 "shared crash frame stole an original missile shadow");
                     }
                     words[3]|=0x4000;
-                    require(!catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),owner,frame),
+                    require(!catalog.match(words,0,223,INT32_MIN,pack.supported_art(),owner,frame),
                         "replacement sprite stole a hardware shadow");
                 }
             }
@@ -207,16 +207,16 @@ void check_rearm(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
                 for(unsigned flags=0;flags<16;++flags){
                     const bool mirror=flags&1;
                     auto words=descriptor(rom,frame,mirror,flags&2,flags&4,flags&8,rearm_palette(frame));
-                    const auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_roots(),
+                    const auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_art(),
                         Presentation::SpriteOwner::object,frame);
                     require(draw && draw->frame_address==frame && draw->root_frame_address==pose.root_frame_address &&
                         draw->flip_x==mirror && draw->flip_y==bool(flags&2),"rearm frame failed to resolve or reflect");
                     words[6]^=1;
-                    require(!catalog.match(words,0,223,INT32_MIN,pack.supported_roots()),"rearm art accepted the wrong palette");
+                    require(!catalog.match(words,0,223,INT32_MIN,pack.supported_art()),"rearm art accepted the wrong palette");
                 }
             }
         }
-        check_textures(renderer,screen,pack,rom,catalog,true);
+        check_textures(renderer,screen,pack,rom,catalog,rearm_palette);
     }
     require(frames.size()==17,"expected all 17 rearm frames");
     for(unsigned frame=0x1d770;frame<=0x1d820;frame+=16)
@@ -224,6 +224,64 @@ void check_rearm(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
     for(unsigned frame=0x19c70;frame<=0x19cb0;frame+=16)
         require(frames.contains(frame),"missing carrier distance frame");
     std::cout<<"Rearm HD: 12 tanker frames, 5 carrier distance frames, 272 orientation/scan combinations and HD texture draws passed.\n";
+}
+unsigned service_palette(unsigned frame) {
+    if(frame>=0x1f270)return 0x65;
+    if(frame>=0x1f180)return 0xc1;
+    if(frame>=0x1ee70)return 0xcf;
+    return 0x55;
+}
+
+void check_ground_service(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
+        const Presentation::EnemyAircraftAssets& catalog) {
+    Frontend::NativePlayerAircraft service(renderer),ground(renderer),combined(renderer);
+    const std::array<std::filesystem::path,2> manifests{Frontend::hd_ground_manifest,Frontend::hd_ground_service_manifest};
+    if(!service.load_pack(manifests[1],&catalog))throw std::runtime_error(service.load_error());
+    if(!ground.load_pack(manifests[0],&catalog))throw std::runtime_error(ground.load_error());
+    if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
+    require(service.poses().size()==12,"missing ground service pose");
+    std::set<unsigned> frames;
+    for(const auto& pose:service.poses()){
+        require(pose.lods.size()==4,"incomplete ground service LODs");
+        for(unsigned i=0;i<=pose.lods.size();++i){
+            const auto frame=i?pose.lods[i-1].frame_address:pose.root_frame_address;
+            require(frames.insert(frame).second,"duplicate ground service frame");
+            for(unsigned flags=0;flags<16;++flags){
+                const auto words=descriptor(rom,frame,flags&1,flags&2,flags&4,flags&8,service_palette(frame));
+                const auto draw=catalog.match(words,0,223,INT32_MIN,service.supported_art(),
+                    Presentation::SpriteOwner::object,frame);
+                require(draw && draw->frame_address==frame && draw->root_frame_address==pose.root_frame_address &&
+                    draw->flip_x==bool(flags&1) && draw->flip_y==bool(flags&2),"ground service frame or reflection did not resolve");
+            }
+        }
+    }
+    require(frames.size()==60,"expected all ground service records");
+    check_textures(renderer,screen,service,rom,catalog,service_palette);
+    for(const unsigned frame:{0x1ee70u,0x1eec0u}) {
+        auto raster=[&](Frontend::NativePlayerAircraft& pack,unsigned palette){
+            const auto words=descriptor(rom,frame,false,false,false,false,palette);
+            const auto match=catalog.match(words,0,223,INT32_MIN,pack.supported_art());
+            if(!match)return std::vector<uint8_t>{};
+            auto draw=*match;
+            draw.mask_x=draw.x;draw.mask_width=draw.width;
+            const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
+            require(SDL_RenderClear(renderer),SDL_GetError());
+            pack.draw({{&draw,1},mask},398);
+            require(SDL_FlushRenderer(renderer),SDL_GetError());
+            const auto* pixels=static_cast<const uint8_t*>(screen->pixels);
+            return std::vector<uint8_t>(pixels,pixels+screen->pitch*screen->h);
+        };
+        require(raster(service,0xd5).empty() && raster(ground,0xcf).empty(),
+            "ground and service toggles are not independent for shared truck art");
+        const auto normal=raster(ground,0xd5),rearm=raster(service,0xcf);
+        require(!normal.empty() && !rearm.empty() && normal!=rearm,"truck palette variants did not render differently");
+        require(normal==raster(combined,0xd5) && rearm==raster(combined,0xcf),
+            "combined scene pack changed the selected truck artwork");
+    }
+    const std::array duplicate{manifests[1],manifests[1]};
+    require(!combined.load_packs(duplicate,&catalog) && combined.supported_art().size()==23,
+        "duplicate root and palette replaced the accepted pack");
+    std::cout<<"Ground service: 60 records, 960 orientations, texture draws, and independent shared truck palettes passed.\n";
 }
 } // namespace
 
@@ -259,12 +317,13 @@ int main() try {
     Frontend::NativePlayerAircraft combined(renderer.get());
     check_projectiles(renderer.get(),rom,catalog);
     check_rearm(renderer.get(),screen.get(),rom,catalog);
-    const std::array<std::filesystem::path,6> manifests{
+    check_ground_service(renderer.get(),screen.get(),rom,catalog);
+    const std::array<std::filesystem::path,7> manifests{
         "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest,
         Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest,
-        Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest};
+        Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest,Frontend::hd_ground_service_manifest};
     if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
-    require(combined.supported_roots().size()==138,"combined pack lost registered roots");
+    require(combined.supported_roots().size()==148 && combined.supported_art().size()==150,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

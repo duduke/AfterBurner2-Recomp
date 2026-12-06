@@ -16697,3 +16697,25 @@ before replacing a descriptor. The SDL presentation checks exercise all
 17 records and 272 scan/reflection combinations, including texture draws at
 each carrier distance. Real-ROM refueling drew both wings and the deployed
 boom, and the native Stage 23 landing drew both `$19C80` and `$19C70`.
+
+
+### HD ground crew and service vehicles (2026-12-06)
+
+The landing setup at Main `$12540` uses the two ground layouts at
+`$12A2A/$12C4A`. It supplies the service trucks and the crew walking cycle
+from `$12A1A`, which repeats its middle cel. `$13090` selects the Stage 5
+motorcycle or the Stage 13 chase car from the three-pose turn tables at
+`$130C0/$130D8`. The archive crew group at Sub `$1EE20` has a ROM graphics row
+at Main `$3FCA8` with no live selector identified. All 12 poses are registered
+against the five Sub `$9E4` zoom records.
+
+The two trucks also appear as scoring scenery via object IDs `$F3/$F5`.
+They share frame IDs with the service sequence but use palette `$D5` for the
+scoring objects and `$CF` for service. Presentation uses those palette IDs to
+apply the two independently enabled packs while preserving hardware sprite
+ordering, reflections and clipping.
+
+Real-ROM Stage 5 and Stage 13 automatic landings and rearm showed all 11 live
+ground-service pose roots across 23 frame IDs. The HD-on and HD-off native
+sprite timelines matched in both runs. The focused renderer check covered all
+60 records, 960 scan/reflection combinations, and both truck art variants.

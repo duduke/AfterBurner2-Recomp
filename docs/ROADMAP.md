@@ -170,6 +170,11 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-06: The [HD ground-service pack](SPRITE_REPLACEMENT.md#hd-ground-service)
+  registers 60 crew and vehicle frames with an independent toggle. Real-ROM
+  landing and rearm in Stages 5 and 13 exercised the crew and revised vehicles.
+  [Validation](ENGINE_NOTES.md#hd-ground-crew-and-service-vehicles-2026-12-06)
+
 - 2026-12-06: [HD tanker and carrier](SPRITE_REPLACEMENT.md#hd-tanker-and-carrier)
   register 12 tanker sprites and five carrier distance frames with separate
   Sprite Replacements toggles. Real-ROM refueling and Stage 23 landing

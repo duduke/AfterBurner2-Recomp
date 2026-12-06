@@ -8,6 +8,17 @@
 
 namespace Presentation {
 
+// A ROM frame can be shared by objects in different palettes, such as
+// parked scenery trucks and landing-sequence service vehicles.
+struct SpriteArtSelection {
+    unsigned root{};
+    std::optional<unsigned> palette;
+    bool operator==(const SpriteArtSelection&) const = default;
+    bool matches(unsigned frame,unsigned color) const {
+        return root==frame && (!palette || *palette==color);
+    }
+};
+
 // Enemy orientation selectors supply the authored roots. Repeated pointers
 // share a pose; Sub $9E4 selects the actual distance frame.
 class EnemyAircraftAssets {
@@ -141,6 +152,22 @@ public:
         }
         register_family(roots, 0x1d790, 10, 0, 0x8c, false);
 
+        // $12A1A is the four-step walking cycle, with one repeated cel.
+        roots.clear();
+        if (read_row(roots,0x12a1a,4))
+            register_family(roots,0x1ed30,3);
+        // The ROM's extra standing-crew art has no known live object selector.
+        const unsigned crew_group=pointer(0x3fcac);
+        register_family({&crew_group,1},0x1ee20,1);
+        // $13090 selects one of two three-entry turn rows and their palettes.
+        // The two service trucks already share records with scenery IDs F3/F5.
+        for (const auto table : {0x130c0u,0x130d8u}) {
+            roots.clear();
+            for (unsigned i=0;i<3;++i) roots.push_back(pointer(table+i*8));
+            const bool motorcycle=table==0x130c0;
+            register_family(roots,motorcycle?0x1f180:0x1f270,3,0,motorcycle?0xc1:0x65);
+        }
+
         unsigned projectile=0;
         for (const auto& pose:projectile_art.entries())
             register_family({&pose.root,1},pose.root,1,++projectile);
@@ -158,7 +185,7 @@ public:
     }
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d, unsigned top,
-            unsigned bottom, int anchor, std::span<const unsigned> roots,
+            unsigned bottom, int anchor, std::span<const SpriteArtSelection> selections,
             SpriteOwner owner=SpriteOwner::unknown,unsigned selected_frame=0) const {
         if ((d[0] & 0xd000) || (d[3] & 0xc800) || (d[4] & 0x0800)) return {};
         const int pitch = int16_t((d[2] >> 1) | ((d[4] & 0x1000) << 3)) >> 8;
@@ -179,7 +206,11 @@ public:
             if (match) return {};
             match = &*it;
         }
-        if (!match || !projectile_art.permits(match->projectile,d[6]&255,owner) || std::find(roots.begin(), roots.end(), match->root) == roots.end()) return {};
+        const unsigned palette=d[6]&255;
+        if (!match || !projectile_art.permits(match->projectile,palette,owner) ||
+            std::none_of(selections.begin(),selections.end(),[&](const auto& art){
+                return art.matches(match->root,palette);
+            })) return {};
 
         const unsigned hz = std::max(64u, unsigned(d[4] & 2047));
         const unsigned vz = std::max(64u, unsigned(d[3] & 2047));
@@ -197,7 +228,7 @@ public:
         return PlayerAircraftDraw{match->address, match->width, match->height,
             leftwards ? x - int(width) + 1 : x, upwards ? y - int(height) + 1 : y,
             width, height, unsigned(clip_top), unsigned(clip_bottom),
-            backwards != leftwards, reverse_rows != upwards, 0, match->root};
+            backwards != leftwards, reverse_rows != upwards, 0, match->root, 0, 0, 255, uint8_t(palette)};
     }
 };
 }

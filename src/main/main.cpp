@@ -452,12 +452,14 @@ int main(int argc, char** argv)try
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_tanker_manifest,settings_path));
             if(value.hd_carrier_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_carrier_manifest,settings_path));
+            if(value.hd_ground_service_sprites)
+                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_service_manifest,settings_path));
             if(paths.empty()){result.reset();return true;}
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
             // All scene packs share hardware sprite order and ownership.
             if(!next->load_packs(paths,&enemy_catalog))throw std::runtime_error(next->load_error());
             std::cout<<(value.hd_ground_sprites || value.hd_missile_sprites || value.hd_explosion_sprites ||
-                         value.hd_tanker_sprites || value.hd_carrier_sprites?
+                         value.hd_tanker_sprites || value.hd_carrier_sprites || value.hd_ground_service_sprites?
                          "Enemy HD packs: ":"Enemy-aircraft HD pack: ")
                      <<next->supported_roots().size()<<" registered poses.\n";
             result=std::move(next);
@@ -477,7 +479,7 @@ int main(int argc, char** argv)try
         constexpr bool Frontend::Settings::* independent[]{
             &Frontend::Settings::hd_ground_sprites,&Frontend::Settings::hd_missile_sprites,
             &Frontend::Settings::hd_explosion_sprites,&Frontend::Settings::hd_tanker_sprites,
-            &Frontend::Settings::hd_carrier_sprites};
+            &Frontend::Settings::hd_carrier_sprites,&Frontend::Settings::hd_ground_service_sprites};
         for(auto choice:independent)settings.*choice=false;
         if(!build_enemies(settings,enemy_renderer)){
             settings.enemy_sprite_pack=0;enemy_aircraft.clear();
@@ -571,7 +573,7 @@ int main(int argc, char** argv)try
                 (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
             wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
-            wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_roots():std::span<const unsigned>{});
+            wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
         }
 
         if(accelerated_sprites()) {last_sprite_frame=UINT64_MAX;return true;}
@@ -607,7 +609,7 @@ int main(int argc, char** argv)try
             (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
         wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
-        wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_roots():std::span<const unsigned>{});
+        wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
     };
     Frontend::NativePractice practice;
     menu->practice_allowed=recording_path.empty();
@@ -724,6 +726,7 @@ int main(int argc, char** argv)try
             changed.hd_explosion_sprites!=previous.hd_explosion_sprites ||
             changed.hd_tanker_sprites!=previous.hd_tanker_sprites ||
             changed.hd_carrier_sprites!=previous.hd_carrier_sprites ||
+            changed.hd_ground_service_sprites!=previous.hd_ground_service_sprites ||
             (changed.enemy_sprite_pack!=previous.enemy_sprite_pack && enemy_aircraft.empty());
         AircraftRenderer next_player,next_enemy;
         if((new_player && !build_player(changed,next_player)) ||

@@ -36,6 +36,7 @@ class NativePlayerAircraft {
     std::vector<Texture> pack_textures;
     std::vector<Reflections> pack_reflections;
     std::vector<unsigned> roots;
+    std::vector<Presentation::SpriteArtSelection> art_selections;
     struct RasterAxis {float scale{1};double offset{};};
     RasterAxis raster_x,raster_y;
 
@@ -135,7 +136,10 @@ class NativePlayerAircraft {
     void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width) {
         const float origin=(viewport_width-320)*0.5f;
         for(const auto& item:scene.draws) {
-            const auto found=std::find_if(pack_poses.begin(),pack_poses.end(),[&](const auto& pose){return pose.root_frame_address==item.root_frame_address;});
+            const auto found=std::find_if(pack_poses.begin(),pack_poses.end(),[&](const auto& pose){
+                return pose.root_frame_address==item.root_frame_address &&
+                    (!pose.palette || *pose.palette==item.palette);
+            });
             if(found==pack_poses.end())continue;
             if(!valid_scene_item(item,scene) || !item.source_width || !item.source_height ||
                item.source_width>4096 || item.source_height>4096)
@@ -212,6 +216,7 @@ public:
     bool available()const{return bool(texture) || !pack_textures.empty();}
     const std::string& load_error()const{return error;}
     std::span<const unsigned> supported_roots()const{return roots;}
+    std::span<const Presentation::SpriteArtSelection> supported_art()const{return art_selections;}
     std::span<const AircraftPose> poses()const{return pack_poses;}
     std::span<const AircraftPose> registrations()const{return pack_poses;}
 
@@ -226,14 +231,21 @@ public:
             std::vector<AircraftPose> descriptions;
             std::vector<Texture> next_textures;
             std::vector<Reflections> next_reflections;
-            std::vector<unsigned> next_roots;size_t total_pixels=0;
+            std::vector<unsigned> next_roots;
+            std::vector<Presentation::SpriteArtSelection> next_art;
+            size_t total_pixels=0;
             // Software caches four orientations. Allow the largest bundled
-            // enemy pack plus the ground, effects, tanker and carrier packs.
-            const size_t pixel_budget=(software_renderer?112u:32u)*1024*1024;
+            // enemy pack plus the other bundled scene packs.
+            const size_t pixel_budget=(software_renderer?128u:32u)*1024*1024;
             for(const auto& path:paths) {
                 for(auto& pose:AircraftPack::read(path)) {
-                    if(std::find(next_roots.begin(),next_roots.end(),pose.root_frame_address)!=next_roots.end())
-                        throw std::invalid_argument("Sprite packs share a pose root");
+                    if(pose.palette && !enemies)
+                        throw std::invalid_argument("Sprite palette restrictions require a scene pack");
+                    const Presentation::SpriteArtSelection selection{pose.root_frame_address,pose.palette};
+                    if(std::any_of(next_art.begin(),next_art.end(),[&](const auto& prior){
+                        return prior.root==selection.root &&
+                            (!prior.palette || !selection.palette || prior.palette==selection.palette);
+                    }))throw std::invalid_argument("Sprite packs share a pose root and palette");
                     if(enemies && (!enemies->contains(pose.root_frame_address,pose.root_frame_address,pose.base_width,pose.base_height) ||
                             std::any_of(pose.lods.begin(),pose.lods.end(),[&](const auto& lod){
                                 return !enemies->contains(pose.root_frame_address,lod.frame_address);
@@ -270,12 +282,15 @@ public:
                     if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
                        !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
                     auto reflected=make_reflections(rgba.get());
-                    next_textures.push_back(std::move(next));next_reflections.push_back(std::move(reflected));next_roots.push_back(pose.root_frame_address);
+                    next_textures.push_back(std::move(next));next_reflections.push_back(std::move(reflected));
+                    next_art.push_back(selection);
+                    if(std::find(next_roots.begin(),next_roots.end(),selection.root)==next_roots.end())
+                        next_roots.push_back(selection.root);
                     descriptions.push_back(std::move(pose));
                 }
             }
             pack_poses=std::move(descriptions);pack_textures=std::move(next_textures);pack_reflections=std::move(next_reflections);
-            roots=std::move(next_roots);texture.reset();texture_reflections={};
+            roots=std::move(next_roots);art_selections=std::move(next_art);texture.reset();texture_reflections={};
             return true;
         } catch(const std::exception& e) {error=e.what();return false;}
     }
@@ -312,7 +327,7 @@ public:
         // The legacy 4096x4096 allowance implies at most 64 million cached
         // texels on software (four orientations); packs share a 32M total cap.
         texture=std::move(next);texture_reflections=std::move(next_reflections);
-        pack_poses.clear();pack_textures.clear();pack_reflections.clear();roots=std::move(next_roots);return true;
+        pack_poses.clear();pack_textures.clear();pack_reflections.clear();art_selections.clear();roots=std::move(next_roots);return true;
     }
 
     void draw(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width) {

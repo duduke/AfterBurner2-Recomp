@@ -44,6 +44,7 @@ without ROM pixels or copied gameplay tables.
 pose ROOT "IMAGE" SX SY SW SH BASE_W BASE_H ART_PIVOT_X ART_PIVOT_Y NATIVE_PIVOT_X NATIVE_PIVOT_Y SCALE_X SCALE_Y
 nozzle ROOT "NAME" ART_X ART_Y NATIVE_X NATIVE_Y
 align-exhaust ROOT
+palette ROOT PALETTE
 lod ROOT FRAME NATIVE_PIVOT_X NATIVE_PIVOT_Y SCALE_X SCALE_Y
 ```
 
@@ -63,13 +64,15 @@ same flame sprites and timing. Unmatched pairs retain Original. `lod` is
 optional and uses the matched
 LOD's native source-pixel units. Missing overrides use the base pose's normalized
 registration; an override whose pivot does not fit the actual ROM LOD also uses
-that default. `nozzle`, `align-exhaust` and `lod` rows follow their `pose`; duplicate roots or
-annotation identities are rejected.
+that default. `palette` restricts a scene pose to one hardware palette ID from
+0 to 255. All annotations follow their `pose`. Duplicate roots within a
+manifest are rejected. Separate scene packs may share a root if each
+registration specifies a different palette.
 
 Loads are transactional: a failed image or manifest reload retains all previous
 textures, registrations and admitted roots. Bounds are 64 KiB per manifest,
 64 poses, eight nozzle annotations and 64 LOD overrides per pose, images through
-4096×4096, and 32 Mi cached texture pixels per GPU pack or 72 Mi per software
+4096×4096, and 32 Mi cached texture pixels per GPU pack or 128 Mi per software
 pack. A 22-pose set at 1440×564 per image fits both budgets. Scale is finite and
 within 1/4096..4096 pixels per reference unit. Paths cannot escape the pack
 directory, including through symlinks. Software rendering counts all four cached
@@ -202,6 +205,20 @@ original refueling sequence. The [carrier pack](../assets/rearm/antigravity-v1/c
 uses one HD hull texture registered to all five arcade distance frames.
 These options apply to the arcade sprites, including stages that reuse them.
 Custom-stage packages can also supply their own deck artwork.
+
+## HD ground service
+
+Enable **Ground Service** in **Settings → Graphics → Sprite Replacements** for
+the walking crew, fuel and missile trucks, dispatch motorcycle and chase car.
+The [ground-service pack](../assets/ground-service/antigravity-v1/ground-service.aircraft)
+has 12 base poses and four smaller distance records per pose. The motorcycle
+and car use the revised arcade-inspired artwork. The additional standing crew
+group is registered, though no live arcade selector has been identified.
+
+During landing and rearm, the service palette selects the **Ground Service**
+truck textures. The scoring-object palette selects the **Ground Targets**
+textures for the same two ROM truck families. Both toggles default to
+**Original** and can be enabled independently.
 
 ## HD missiles and explosions
 

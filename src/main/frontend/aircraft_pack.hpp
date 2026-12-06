@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iomanip>
 #include <locale>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -36,6 +37,7 @@ struct AircraftPose {
     std::vector<AircraftNozzle> nozzles;
     std::vector<AircraftLodRegistration> lods;
     bool align_exhaust{};
+    std::optional<unsigned> palette;
 };
 
 // Artist metadata only: identity and LOD membership still come from the runtime
@@ -125,7 +127,7 @@ public:
                     if(!inside(pose.registration.art_pivot,pose.source))throw std::invalid_argument("Aircraft art pivot is outside source rectangle");
                     native(pose.registration.native_pivot,pose.base_width,pose.base_height);scale(pose.registration.pixels_per_native);
                     image_file(manifest,pose.image_path);poses.push_back(std::move(pose));
-                } else if(command=="nozzle" || command=="lod" || command=="align-exhaust") {
+                } else if(command=="nozzle" || command=="lod" || command=="palette" || command=="align-exhaust") {
                     const auto root=address(row);
                     const auto found=std::find_if(poses.begin(),poses.end(),[&](const auto& pose){return pose.root_frame_address==root;});
                     if(found==poses.end())throw std::invalid_argument("Aircraft annotation has no preceding pose");
@@ -143,6 +145,10 @@ public:
                         // An override uses that LOD's source-pixel units. Its
                         // actual dimensions are known only to the ROM matcher.
                         native(lod.native_pivot,4096,4096);scale(lod.pixels_per_native);found->lods.push_back(lod);
+                    } else if(command=="palette") {
+                        const auto palette=integer(row);
+                        if(found->palette || palette>255)throw std::invalid_argument("Invalid or duplicate aircraft palette restriction");
+                        found->palette=palette;
                     } else {
                         if(found->align_exhaust)throw std::invalid_argument("Duplicate aircraft exhaust registration");
                         found->align_exhaust=true;

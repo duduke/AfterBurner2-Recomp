@@ -1,0 +1,88 @@
+aircraft-pack 1
+# Original HD replacement art. A pose shares its PNG across its distance records.
+
+# Walking crew / Stride A
+pose 0x01ed30 "art/sub_01ed30.png" 0 0 384 696 16 29 192 348 8 14.5 24 24
+lod 0x01ed30 0x01ed40 4 7.5 72 46.4
+lod 0x01ed30 0x01ed50 3.5 3 96 116
+lod 0x01ed30 0x01ed60 3.5 1 288 348
+lod 0x01ed30 0x01ed70 3.5 1 288 348
+
+# Walking crew / Passing
+pose 0x01ed80 "art/sub_01ed80.png" 0 0 384 696 16 29 192 348 8 14.5 24 24
+lod 0x01ed80 0x01ed90 4 7.5 43.5 46.4
+lod 0x01ed80 0x01eda0 3.5 3.5 58 99.4285714
+lod 0x01ed80 0x01edb0 3.5 1.5 174 232
+lod 0x01ed80 0x01edc0 3.5 1.5 174 232
+
+# Walking crew / Stride B
+pose 0x01edd0 "art/sub_01edd0.png" 0 0 384 696 16 29 192 348 8 14.5 24 24
+lod 0x01edd0 0x01ede0 4 7.5 72 46.4
+lod 0x01edd0 0x01edf0 3.5 3.5 96 99.4285714
+lod 0x01edd0 0x01ee00 3.5 1 288 348
+lod 0x01edd0 0x01ee10 3.5 1 288 348
+
+# Crew group / Standing group
+pose 0x01ee20 "art/sub_01ee20.png" 0 0 880 480 88 48 440 240 44 24 10 10
+lod 0x01ee20 0x01ee30 23 12 20 20
+lod 0x01ee20 0x01ee40 12 5.5 42 43.6363636
+lod 0x01ee20 0x01ee50 8 3 84 80
+lod 0x01ee20 0x01ee60 4 1.5 210 160
+
+# Fuel truck / Left profile
+pose 0x01eec0 "art/sub_01eec0.png" 0 0 952 301 136 43 472.5 150.5 67.5 21.5 7 7
+palette 0x01eec0 0xcf
+lod 0x01eec0 0x01eed0 35.5 10.5 14.1111111 14.3333333
+lod 0x01eec0 0x01eee0 19.5 5.5 28.6774194 27.3636364
+lod 0x01eec0 0x01eef0 11.5 2.5 59.2666667 60.2
+lod 0x01eec0 0x01ef00 3 1 148.166667 150.5
+
+# Missile truck / Left profile
+pose 0x01ee70 "art/sub_01ee70.png" 0 0 840 294 120 42 420 147 60 21 7 7
+palette 0x01ee70 0xcf
+lod 0x01ee70 0x01ee80 32 10.5 14 14
+lod 0x01ee70 0x01ee90 16 5 28 29.4
+lod 0x01ee70 0x01eea0 8 2.5 65.3333333 58.8
+lod 0x01ee70 0x01eeb0 7.5 1 112 147
+
+# Dispatch motorcycle / Left profile
+pose 0x01f180 "art/sub_01f180.png" 0 0 800 560 40 28 400 280 20 14 20 20
+lod 0x01f180 0x01f190 12 7 40 40
+lod 0x01f180 0x01f1a0 7.5 3.5 80 80
+lod 0x01f180 0x01f1b0 3.5 1.5 240 186.666667
+lod 0x01f180 0x01f1c0 4 0.5 360 560
+
+# Dispatch motorcycle / Rear three-quarter
+pose 0x01f1d0 "art/sub_01f1d0.png" 0 0 640 560 32 28 320 280 16 14 20 20
+lod 0x01f1d0 0x01f1e0 8 7 40 40
+lod 0x01f1d0 0x01f1f0 4 3.5 120 80
+lod 0x01f1d0 0x01f200 3.5 1.5 160 186.666667
+lod 0x01f1d0 0x01f210 3.5 0.5 480 560
+
+# Dispatch motorcycle / Rear
+pose 0x01f220 "art/sub_01f220.png" 0 0 320 620 16 31 160 310 8 15.5 20 20
+lod 0x01f220 0x01f230 4 8 60 38.75
+lod 0x01f220 0x01f240 3.5 4 80 77.5
+lod 0x01f220 0x01f250 4 2 120 155
+lod 0x01f220 0x01f260 3.5 1 240 310
+
+# Airfield chase car / Left profile
+pose 0x01f270 "art/sub_01f270.png" 0 0 936 351 72 27 468 175.5 36 13.5 13 13
+lod 0x01f270 0x01f280 20 7 26 25.0714286
+lod 0x01f270 0x01f290 11.5 3.5 52 50.1428571
+lod 0x01f270 0x01f2a0 7.5 1.5 98.2222222 117
+lod 0x01f270 0x01f2b0 4 0.5 221 351
+
+# Airfield chase car / Rear three-quarter
+pose 0x01f2c0 "art/sub_01f2c0.png" 0 0 832 351 64 27 416 175.5 32 13.5 13 13
+lod 0x01f2c0 0x01f2d0 16 6.5 27.8571429 27
+lod 0x01f2c0 0x01f2e0 11.5 3 52 58.5
+lod 0x01f2c0 0x01f2f0 8 1.5 97.5 117
+lod 0x01f2c0 0x01f300 4 0.5 195 351
+
+# Airfield chase car / Rear
+pose 0x01f310 "art/sub_01f310.png" 0 0 624 338 48 26 312 169 24 13 13 13
+lod 0x01f310 0x01f320 15.5 6.5 24.8695652 26
+lod 0x01f310 0x01f330 7.5 3.5 52 48.2857143
+lod 0x01f310 0x01f340 4 1.5 143 112.666667
+lod 0x01f310 0x01f350 3.5 0.5 190.666667 338
