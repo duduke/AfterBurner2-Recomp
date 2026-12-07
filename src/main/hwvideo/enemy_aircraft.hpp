@@ -2,6 +2,7 @@
 
 #include "hwvideo/player_aircraft.hpp"
 #include "hwvideo/projectile_art.hpp"
+#include "hwvideo/sprite_scene.hpp"
 #include <cstdlib>
 #include <tuple>
 #include <utility>
@@ -13,6 +14,7 @@ namespace Presentation {
 struct SpriteArtSelection {
     unsigned root{};
     std::optional<unsigned> palette;
+    std::optional<std::array<float,2>> attachment{};
     bool operator==(const SpriteArtSelection&) const = default;
     bool matches(unsigned frame,unsigned color) const {
         return root==frame && (!palette || *palette==color);
@@ -224,6 +226,17 @@ public:
             register_family(roots,motorcycle?0x1f180:0x1f270,3,0,motorcycle?0xc1:0x65);
         }
 
+        // Exhaust selectors point at interleaved cels. A physical frame can
+        // serve multiple phase/bank/LOD entries and owns a single texture.
+        roots.clear();
+        visit_exhaust_roots(pointer,[&](unsigned root){
+            for(int offset:offsets){
+                const unsigned frame=root+offset;
+                if(std::find(roots.begin(),roots.end(),frame)==roots.end())roots.push_back(frame);
+            }
+        });
+        for(unsigned frame:roots)register_family({&frame,1},frame,1,0,0x80,false);
+
         unsigned projectile=0;
         for (const auto& pose:projectile_art.entries())
             register_family({&pose.root,1},pose.root,1,++projectile);
@@ -242,7 +255,7 @@ public:
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d, unsigned top,
             unsigned bottom, int anchor, std::span<const SpriteArtSelection> selections,
-            SpriteOwner owner=SpriteOwner::unknown,unsigned selected_frame=0) const {
+            SpriteOwner owner=SpriteOwner::unknown,unsigned selected_frame=0,SpriteShift shift={}) const {
         if ((d[0] & 0xd000) || (d[3] & 0xc800) || (d[4] & 0x0800)) return {};
         const int pitch = int16_t((d[2] >> 1) | ((d[4] & 0x1000) << 3)) >> 8;
         if (!pitch) return {};
@@ -276,8 +289,8 @@ public:
         const bool leftwards = !(d[4] & 0x2000), upwards = !(d[4] & 0x8000);
         int x = d[2] & 511;
         if (x < 128 && leftwards) x += 512;
-        x = anchor == INT32_MIN ? x - 190 : anchor;
-        const int y = int(d[0] & 511) - 256;
+        x = (anchor == INT32_MIN ? x - 190 : anchor)+shift.x;
+        const int y = int(d[0] & 511) - 256+shift.y;
         const int clip_top = std::max(int(top), upwards ? y - int(rows) + 1 : y);
         const int clip_bottom = std::min(int(bottom), upwards ? y : y + int(rows) - 1);
         if (clip_top > clip_bottom) return {};

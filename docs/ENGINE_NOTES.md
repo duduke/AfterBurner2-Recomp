@@ -16757,3 +16757,26 @@ orientations. Stage 8 produced byte-identical native sprite logs with
 Scenery enabled and disabled.
 The rock-rimmed pool is in the object directory without a known standard-stage
 placement. Its 25 records were exercised by the renderer check.
+
+### HD F-14 afterburner flames (2026-12-07)
+
+The two palette-`$80` phase selectors at Main `$29018` and `$2939C`,
+combined with the Sub `$9E4` zoom table, reference 90 distinct physical
+frames. Each ships with its own texture and frame-local nozzle point. The
+presentation pass associates the two flame descriptors with the airframe
+nozzles, projects the authored mouth through the descriptor's reflection and
+zoom, and draws the aligned pair with the aircraft. The standalone pack
+uses the original positions. The full-throttle transparency policy is shared
+with the original exhaust.
+
+The focused renderer check exercised all 90 IDs in 550 pitch, bank, LOD
+and phase pairs, including 250 mirrored pairs. The authored flame mouths
+were within half a native pixel of the nozzles. The test also checks that
+the aligned HD draws suppress their original flame pixels.
+
+Real-ROM flights on the macOS software renderer in Stages 1 and 7 showed
+both phases and horizontal orientations. Stage 1 used 300 aligned HD
+pairs and compared 45 sampled native RGB hashes and frame/time values
+across HD on, HD off, and HD flames with the stock airframe. All samples
+matched. Stage 7 also exercised the separate full-throttle transparency
+setting. No oracle tests were run.

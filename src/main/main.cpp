@@ -448,6 +448,9 @@ int main(int argc, char** argv)try
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_missiles_manifest,settings_path));
             if(value.hd_explosion_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_explosions_manifest,settings_path));
+            if(value.hd_afterburner_sprites)
+                for(const auto* manifest:Frontend::hd_afterburner_manifests)
+                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
             if(value.hd_tanker_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_tanker_manifest,settings_path));
             if(value.hd_carrier_sprites)
@@ -461,7 +464,7 @@ int main(int argc, char** argv)try
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
             // All scene packs share hardware sprite order and ownership.
             if(!next->load_packs(paths,&enemy_catalog))throw std::runtime_error(next->load_error());
-            std::cout<<(value.hd_ground_sprites || value.hd_missile_sprites || value.hd_explosion_sprites ||
+            std::cout<<(value.hd_ground_sprites || value.hd_missile_sprites || value.hd_explosion_sprites || value.hd_afterburner_sprites ||
                          value.hd_tanker_sprites || value.hd_carrier_sprites || value.hd_ground_service_sprites || value.hd_scenery_sprites?
                          "Enemy HD packs: ":"Enemy-aircraft HD pack: ")
                      <<next->supported_roots().size()<<" registered poses.\n";
@@ -483,7 +486,7 @@ int main(int argc, char** argv)try
             &Frontend::Settings::hd_ground_sprites,&Frontend::Settings::hd_missile_sprites,
             &Frontend::Settings::hd_explosion_sprites,&Frontend::Settings::hd_tanker_sprites,
             &Frontend::Settings::hd_carrier_sprites,&Frontend::Settings::hd_ground_service_sprites,
-            &Frontend::Settings::hd_scenery_sprites};
+            &Frontend::Settings::hd_scenery_sprites,&Frontend::Settings::hd_afterburner_sprites};
         for(auto choice:independent)settings.*choice=false;
         if(!build_enemies(settings,enemy_renderer)){
             settings.enemy_sprite_pack=0;enemy_aircraft.clear();
@@ -728,6 +731,7 @@ int main(int argc, char** argv)try
         const bool new_enemy=changed.hd_ground_sprites!=previous.hd_ground_sprites ||
             changed.hd_missile_sprites!=previous.hd_missile_sprites ||
             changed.hd_explosion_sprites!=previous.hd_explosion_sprites ||
+            changed.hd_afterburner_sprites!=previous.hd_afterburner_sprites ||
             changed.hd_tanker_sprites!=previous.hd_tanker_sprites ||
             changed.hd_carrier_sprites!=previous.hd_carrier_sprites ||
             changed.hd_ground_service_sprites!=previous.hd_ground_service_sprites ||
@@ -1383,20 +1387,28 @@ int main(int argc, char** argv)try
                 }
                 SDL_RenderTexture(renderer,sprite_texture,nullptr,nullptr);
             } else {SDL_FRect center{float((Frontend::viewport_width(menu->settings)-SCREEN_WIDTH)/2),0,float(SCREEN_WIDTH),float(SCREEN_HEIGHT)};SDL_RenderTexture(renderer, texture, nullptr, &center);}
-            if(composed && wide_ready && enemy_renderer){
+            if(composed && wide_ready){
                 const auto wide=wide_renderer->view();
-                if(!wide.enemies.draws.empty()){
-                    enemy_renderer->draw(wide.enemies,Frontend::viewport_width(menu->settings));
-                    if(profile)for(const auto& draw:wide.enemies.draws){
-                        const auto mask=wide.enemies.visibility.subspan(draw.mask_offset,(draw.bottom-draw.top+1)*draw.mask_width);
+                const unsigned viewport=Frontend::viewport_width(menu->settings);
+                const auto profile_hd_draws=[&](const auto& scene){
+                    if(profile)for(const auto& draw:scene.draws){
+                        const auto mask=scene.visibility.subspan(draw.mask_offset,(draw.bottom-draw.top+1)*draw.mask_width);
                         if(std::any_of(mask.begin(),mask.end(),[](uint8_t value){return value!=0;}))
                             enemy_draws_seen.emplace(draw.root_frame_address,draw.frame_address,draw.flip_x,draw.flip_y);
                     }
+                };
+                if(enemy_renderer && !wide.enemies.draws.empty()){
+                    enemy_renderer->draw(wide.enemies,viewport);
+                    profile_hd_draws(wide.enemies);
                 }
+                aircraft_renderer->draw(wide.player,viewport);
+                if(enemy_renderer && !wide.hd_exhaust.draws.empty()){
+                    enemy_renderer->draw(wide.hd_exhaust,viewport);
+                    profile_hd_draws(wide.hd_exhaust);
+                }
+                if(menu->settings.hud!=Frontend::Hud::original)
+                    hud_renderer->draw(wide.hud,menu->settings.hud,viewport);
             }
-            if(composed && wide_ready)aircraft_renderer->draw(wide_renderer->view().player,Frontend::viewport_width(menu->settings));
-            if(composed && wide_ready && menu->settings.hud!=Frontend::Hud::original)
-                hud_renderer->draw(wide_renderer->view().hud,menu->settings.hud,Frontend::viewport_width(menu->settings));
             if(shader_capture) {
                 const auto started=SDL_GetPerformanceCounter();
                 if(!slang_renderer->end(shader_frame,1.0/GameSession::frame_seconds,

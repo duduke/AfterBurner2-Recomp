@@ -1,4 +1,5 @@
 #include "frontend/native_player_aircraft.hpp"
+#include "frontend/native_settings.hpp"
 #include "hwvideo/aircraft_exhaust.hpp"
 #include "hwvideo/wide_scene.hpp"
 #include "roms.hpp"
@@ -60,6 +61,17 @@ int main(int argc,char** argv)try{
     const auto sprites=std::span(rom.sprites.rom,rom.sprites.length);
     const PlayerAircraftAssets catalog(main,sub);
     const EffectAssets effects(main,sub);
+    const EnemyAircraftAssets scene_catalog(main,sub);
+    Frontend::NativePlayerAircraft flames(renderer.get());
+    std::vector<std::filesystem::path> manifests;
+    for(const auto* path:Frontend::hd_afterburner_manifests)manifests.emplace_back(path);
+    if(!flames.load_packs(manifests,&scene_catalog))throw std::runtime_error(flames.load_error());
+    require(flames.supported_art().size()==90,"Expected all 90 afterburner frame registrations");
+    std::set<unsigned> all_flames;
+    auto hd=std::make_unique<WideScene>(rom,398);
+    hd->enemy_aircraft(flames.supported_art());
+    hd->aircraft_exhaust([&](const auto& draw){return aircraft.exhaust(draw);});
+    hd->player_aircraft(true,1u<<unsigned(Effect::afterburner),aircraft.supported_roots());
     auto wide=std::make_unique<WideScene>(rom,398);
     wide->player_aircraft(true,0,aircraft.supported_roots());
     wide->aircraft_exhaust([&](const auto& draw){return aircraft.exhaust(draw);});
@@ -139,12 +151,48 @@ int main(int argc,char** argv)try{
             for(unsigned y=0;y<224;++y)for(int x=0;x<320;++x)
                 if(scene.sprites[y*scene.width+x+scene.origin])actual_layer.emplace(x,y);
             require(actual_layer==expected_layer,"Scene retained stale or misplaced exhaust pixels after a pose/LOD transition");
+            const auto opacity=phase?afterburner_opacity:255u;
+            clip.throttle=phase?0xff:0x80;
+            hd->render(std::span(&clip,1),pairs+1,false,false);
+            clip.throttle=0xff;
+            const auto scene_hd=hd->view();
+            require(scene_hd.exhaust_aligned && scene_hd.player.draws.size()==1 &&
+                scene_hd.hd_exhaust.draws.size()==2 &&
+                scene_hd.enemies.draws.empty(),"HD pair failed to replace the aligned ROM pair");
+            require(std::none_of(scene_hd.fragments.begin(),scene_hd.fragments.end(),[](const auto& fragment){
+                return ((fragment.raw>>4)&255)==0x80;
+            }),"HD flames left original exhaust pixels behind");
+            for(unsigned i=0;i<2;++i){
+                const auto& art=scene_hd.hd_exhaust.draws[i];
+                const auto frame=pointer(main.data(),entry+(i^1)*4)+lod;
+                require(art.frame_address==frame && art.root_frame_address==frame &&
+                    art.flip_x==(i==0?bank<=0:bank<0) && !art.flip_y && art.opacity==opacity,
+                    "HD flame changed frame, reflection or full-throttle opacity");
+                all_flames.insert(frame);
+                const auto entries=flames.supported_art();
+                const auto item=std::find_if(entries.begin(),entries.end(),[&](const auto& value){return value.root==frame;});
+                require(item!=entries.end() && item->attachment.has_value(),"HD flame has no mouth registration");
+                const auto point=(*item->attachment);
+                const float px=art.x+(art.flip_x?1-point[0]:point[0])*art.width;
+                const float py=art.y+point[1]*art.height;
+                const auto target=(*nozzles)[i^1].art;
+                require(std::abs(px-target.x)<=.501f && std::abs(py-target.y)<=.501f,
+                    "Registered HD flame mouth stayed away from the aircraft nozzle");
+                const auto mask=scene_hd.hd_exhaust.visibility.subspan(art.mask_offset,(art.bottom-art.top+1)*art.mask_width);
+                require(std::any_of(mask.begin(),mask.end(),[](uint8_t pixel){return pixel!=0;}),
+                    "HD exhaust has no visible ownership cells");
+            }
+            require(SDL_RenderClear(renderer.get()),SDL_GetError());
+            flames.draw(scene_hd.hd_exhaust,398);
+            require(SDL_FlushRenderer(renderer.get()),SDL_GetError());
             bank_bytes[16]=0x80;
             require(align_aircraft_exhaust(bank_bytes,sprites,effects,{},*nozzles,shifts,slots,inside_native)==ExhaustAlignment::unmatched,
                     "A single flame was given an ambiguous registration");
             ++pairs;mirrored+=bank<0;
         }
     }
+    require(all_flames.size()==90,"The two phases and all LODs did not exercise every HD frame");
+    std::cout<<"HD afterburner: "<<all_flames.size()<<" frames across "<<pairs<<" nozzle-aligned pairs.\n";
     std::cout<<"Aircraft exhaust: "<<pairs<<" pose/LOD/phase pairs ("<<mirrored<<" mirrored), nozzle projection and native flame raster passed.\n";
     return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}

@@ -98,6 +98,10 @@ int main(int argc,char** argv) try {
         enter(menu,"SCENERY");
         require(menu.settings.hd_scenery_sprites && menu.settings.hd_ground_service_sprites &&
             menu.settings.hd_ground_sprites,"scenery toggle changed another pack");
+        require(!menu.settings.hd_afterburner_sprites,"afterburner replacement should default to Original");
+        enter(menu,"AFTERBURNER FLAMES");
+        require(menu.settings.hd_afterburner_sprites && menu.settings.hd_player_sprite && !menu.settings.afterburner,
+            "afterburner replacement changed the airframe or transparency setting");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

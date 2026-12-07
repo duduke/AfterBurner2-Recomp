@@ -350,8 +350,9 @@ int main() try {
         Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest,
         Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest,Frontend::hd_ground_service_manifest};
     for(const auto* path:Frontend::hd_scenery_manifests)manifests.emplace_back(path);
+    for(const auto* path:Frontend::hd_afterburner_manifests)manifests.emplace_back(path);
     if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
-    require(combined.supported_roots().size()==325 && combined.supported_art().size()==327,"combined pack lost registered roots");
+    require(combined.supported_roots().size()==415 && combined.supported_art().size()==417,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

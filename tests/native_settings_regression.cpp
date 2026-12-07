@@ -97,6 +97,11 @@ int main() try {
         require(crt.crt==Frontend::Crt::arcade && crt.crt_scanlines==10 && crt.crt_mask==90,"malformed duplicate CRT strength erased a valid setting");
     }
     for(bool explosions:{false,true})for(bool afterburner:{false,true}){auto effects=chosen;effects.explosions=explosions;effects.afterburner=afterburner;require(Frontend::save_settings(path,effects) && Frontend::load_settings(path,true)==effects,"explosion/flame persistence failed");}
+    for(bool hd:{false,true}){
+        auto flames=chosen;flames.hd_afterburner_sprites=hd;
+        require(Frontend::save_settings(path,flames) && Frontend::load_settings(path,true)==flames,
+            "HD afterburner toggle did not round trip");
+    }
     for(bool clouds:{false,true})for(bool trails:{false,true}){auto effects=chosen;effects.clouds=clouds;effects.trails=trails;require(Frontend::save_settings(path,effects) && Frontend::load_settings(path,true)==effects,"independent effect persistence failed");}
     for(bool corrected:{false,true}) {
         auto ground=chosen;ground.ground=corrected;

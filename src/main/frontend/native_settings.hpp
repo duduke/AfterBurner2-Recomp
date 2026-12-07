@@ -64,13 +64,17 @@ inline constexpr const char* hd_carrier_manifest="assets/rearm/antigravity-v1/ca
 inline constexpr const char* hd_ground_manifest="assets/ground-targets/antigravity-v1/ground-targets.aircraft";
 inline constexpr const char* hd_missiles_manifest="assets/projectile-effects/antigravity-v1/missiles.aircraft";
 inline constexpr const char* hd_explosions_manifest="assets/projectile-effects/antigravity-v1/explosions.aircraft";
+inline constexpr const char* hd_afterburner_manifests[]{
+    "assets/projectile-effects/afterburner-v1/afterburner-phase-1.aircraft",
+    "assets/projectile-effects/afterburner-v1/afterburner-phase-2.aircraft",
+};
 struct Settings {
     Scaling scaling{Scaling::nearest};
     bool fullscreen{};
     Stats stats{Stats::off};
     SpriteFilter sprites{SpriteFilter::none};
     bool hd_tanker_sprites{},hd_carrier_sprites{},hd_ground_service_sprites{},hd_scenery_sprites{};
-    bool hd_player_sprite{},hd_ground_sprites{},hd_missile_sprites{},hd_explosion_sprites{};
+    bool hd_player_sprite{},hd_ground_sprites{},hd_missile_sprites{},hd_explosion_sprites{},hd_afterburner_sprites{};
     unsigned enemy_sprite_pack{};
     bool clouds{},trails{},explosions{},afterburner{};
     unsigned lives{},difficulty{1};
@@ -138,6 +142,8 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         if(line=="hd-missile-sprites=0")result.hd_missile_sprites=false;
         if(line=="hd-explosion-sprites=1")result.hd_explosion_sprites=true;
         if(line=="hd-explosion-sprites=0")result.hd_explosion_sprites=false;
+        if(line=="hd-afterburner-sprites=1")result.hd_afterburner_sprites=true;
+        if(line=="hd-afterburner-sprites=0")result.hd_afterburner_sprites=false;
         if (line=="scaling=nearest") result.scaling=Scaling::nearest;
         else if (line=="scaling=linear") result.scaling=Scaling::linear;
         else if (line=="scaling=integer") result.scaling=Scaling::integer;
@@ -190,6 +196,7 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nhd-ground-sprites=" << settings.hd_ground_sprites
          << "\nhd-missile-sprites=" << settings.hd_missile_sprites
          << "\nhd-explosion-sprites=" << settings.hd_explosion_sprites
+         << "\nhd-afterburner-sprites=" << settings.hd_afterburner_sprites
          << "\nenemy-sprite-pack=" << enemy_sprite_packs[settings.enemy_sprite_pack].key
          << "\nhud=" << hud_keys[static_cast<unsigned>(settings.hud)] << "\nhud-atlas=" << settings.hud_atlas
          << "\ncrt=" << crt_keys[static_cast<unsigned>(settings.crt)] << "\ncrt-scanlines=" << settings.crt_scanlines << "\ncrt-mask=" << settings.crt_mask

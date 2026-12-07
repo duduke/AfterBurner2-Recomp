@@ -273,6 +273,20 @@ shadows that use the same frames and palette. Shadow requests stay in the
 original sprite composition. The original hardware descriptors still control
 placement, reflection, and sprite order.
 
+## HD afterburner flames
+
+**Settings → Graphics → Sprite Replacements → Afterburner Flames** selects
+**Original** or **HD**, independently of the player airframe. The two
+[exhaust manifests](../assets/projectile-effects/afterburner-v1/) ship 90 PNGs
+at six pixels per native pixel. Each physical frame ID carries its own canvas
+and nozzle point, including frames shared by multiple distance records.
+
+The ROM selects the left and right flames, phase, bank, reflection and LOD.
+With a nozzle-registered player pack, the flame's registered mouth follows
+the corresponding airframe nozzle. With Original airframe art, the flame
+draws use the stock sprite positions. The separate **Transparency Effects →
+Afterburner** setting still applies at full throttle.
+
 ## Remaining work
 
 - Review silhouette and shading in motion.

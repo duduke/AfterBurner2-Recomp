@@ -11,6 +11,15 @@
 namespace Presentation {
 inline constexpr unsigned cloud_opacity=160,explosion_opacity=128,afterburner_opacity=128;
 enum class Effect : uint32_t { opaque, cloud, missile_trail, background, shadow, explosion, afterburner };
+// The two phase selectors share frame records across pitch, bank and nozzles.
+template<class Pointer,class Visit>
+void visit_exhaust_roots(Pointer pointer,Visit visit){
+    for(unsigned table:{0x29018u,0x2939cu})for(unsigned pitch=0;pitch<5;++pitch) {
+        const auto row=pointer(table+pitch*4);
+        for(int bank=-5;bank<=5;++bank)for(unsigned side=0;side<2;++side)
+            visit(pointer(row+bank*16+side*4));
+    }
+}
 // $B262..$B2B0 clamps the raw throttle to $B0, subtracts $40 and
 // divides ($70 << 8) by $71: the game's maximum processed throttle is $FD.
 // Restrict the optional flame effect to active flight at that maximum.
@@ -71,10 +80,7 @@ public:
         // -5..5, and left/right frame pointers in each sixteen-byte entry.
         // $AE8C/$AEE4 give both separate flame sprites palette $80. The F2
         // aircraft/nozzle glow is not part of this optional effect.
-        for(unsigned phase=0;phase<2;++phase)for(unsigned pitch=0;pitch<5;++pitch)for(int bank=-5;bank<=5;++bank){
-            const auto entry=pointer((phase?0x2939c:0x29018)+pitch*4)+bank*16;
-            for(unsigned side=0;side<2;++side)family(pointer(entry+side*4),Effect::afterburner,0x80);
-        }
+        visit_exhaust_roots(pointer,[&](unsigned root){family(root,Effect::afterburner,0x80);});
     }
 
     Effect identify(const std::array<uint16_t,8>& d)const{

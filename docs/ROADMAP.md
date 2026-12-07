@@ -170,6 +170,11 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-07: The [HD F-14 afterburner pack](SPRITE_REPLACEMENT.md#hd-afterburner-flames)
+  registers 90 flame frames under an independent Sprite Replacements toggle.
+  Real-ROM flights exercised both phases and mirrored banks.
+  [Validation](ENGINE_NOTES.md#hd-f-14-afterburner-flames-2026-12-07)
+
 - 2026-12-06: The [HD terrain and atmosphere pack](SPRITE_REPLACEMENT.md#hd-terrain-and-atmospheric-scenery)
   adds 230 frame registrations across 14 families under the existing Scenery
   toggle. Real-ROM flights exercised mirrored banks and distance transitions.

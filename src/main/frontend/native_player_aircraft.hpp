@@ -241,7 +241,9 @@ public:
                 for(auto& pose:AircraftPack::read(path)) {
                     if(pose.palette && !enemies)
                         throw std::invalid_argument("Sprite palette restrictions require a scene pack");
-                    const Presentation::SpriteArtSelection selection{pose.root_frame_address,pose.palette};
+                    Presentation::SpriteArtSelection selection{pose.root_frame_address,pose.palette};
+                    for(const auto& nozzle:pose.nozzles)if(nozzle.name=="flame")
+                        selection.attachment=std::array<float,2>{nozzle.native.x/pose.base_width,nozzle.native.y/pose.base_height};
                     if(std::any_of(next_art.begin(),next_art.end(),[&](const auto& prior){
                         return prior.root==selection.root &&
                             (!prior.palette || !selection.palette || prior.palette==selection.palette);
