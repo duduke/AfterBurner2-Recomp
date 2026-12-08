@@ -157,9 +157,11 @@ class NativePlayerAircraft {
             const float art_top=item.y+top*item.height,art_bottom=item.y+bottom*item.height;
             const auto reflected=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
             auto* texture=pack_textures[pose_index].get();
+            const unsigned red=(item.tint>>16)&255,green=(item.tint>>8)&255,blue=item.tint&255;
             auto* modulated=software_renderer && reflected!=SDL_FLIP_NONE?
                 pack_reflections[pose_index].textures[unsigned(reflected)-1].get():texture;
-            if(!SDL_SetTextureColorMod(modulated,item.opacity,item.opacity,item.opacity) ||
+            if(!SDL_SetTextureColorMod(modulated,(red*item.opacity+127)/255,
+                (green*item.opacity+127)/255,(blue*item.opacity+127)/255) ||
                !SDL_SetTextureAlphaMod(modulated,item.opacity))throw std::runtime_error(SDL_GetError());
             const unsigned columns=item.mask_width?item.mask_width:320;
             const int mask_x=item.mask_width?item.mask_x:0;
@@ -279,7 +281,10 @@ public:
                             for(unsigned c=0;c<3;++c)pixel[c]=uint8_t((unsigned(pixel[c])*alpha+127u)/255u);
                         }
                     }
-                    if(!nonempty || !transparent)throw std::invalid_argument("Aircraft source requires a nonempty silhouette and transparent background");
+                    const bool blank=enemies && enemies->blank(pose.root_frame_address);
+                    if(blank ? nonempty : (!nonempty || !transparent))
+                        throw std::invalid_argument(blank?"Blank arcade frame requires transparent art":
+                            "Aircraft source requires a nonempty silhouette and transparent background");
                     Texture next(SDL_CreateTextureFromSurface(renderer,rgba.get()));
                     if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
                        !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());

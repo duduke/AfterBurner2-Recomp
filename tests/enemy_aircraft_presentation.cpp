@@ -283,6 +283,83 @@ void check_ground_service(SDL_Renderer* renderer,SDL_Surface* screen,const Roms&
         "duplicate root and palette replaced the accepted pack");
     std::cout<<"Ground service: 60 records, 960 orientations, texture draws, and independent shared truck palettes passed.\n";
 }
+void check_vulcan_and_targeting(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
+        const Presentation::EnemyAircraftAssets& catalog) {
+    using namespace Presentation;
+    Frontend::NativePlayerAircraft vulcan(renderer),targeting(renderer);
+    const std::vector<std::filesystem::path> vulcan_paths(std::begin(Frontend::hd_vulcan_manifests),std::end(Frontend::hd_vulcan_manifests));
+    const std::vector<std::filesystem::path> targeting_paths(std::begin(Frontend::hd_targeting_manifests),std::end(Frontend::hd_targeting_manifests));
+    if(!vulcan.load_packs(vulcan_paths,&catalog))throw std::runtime_error(vulcan.load_error());
+    if(!targeting.load_packs(targeting_paths,&catalog))throw std::runtime_error(targeting.load_error());
+    require(vulcan.poses().size()==10 && vulcan.supported_roots().size()==5 &&
+        targeting.poses().size()==45 && targeting.supported_roots().size()==27,"Incorrect Vulcan or targeting pack coverage");
+    require(SDL_SetRenderScale(renderer,2,2) && SDL_SetRenderDrawColor(renderer,8,16,24,255),SDL_GetError());
+    for(auto* pack:{&vulcan,&targeting})for(const auto& pose:pack->poses()){
+        const auto frame=pose.root_frame_address;
+        const auto palette=pose.palette.value();
+        const auto owner=palette==0xf1?SpriteOwner::target_lock:SpriteOwner::object;
+        for(unsigned flags=0;flags<16;++flags){
+            const auto words=descriptor(rom,frame,flags&1,flags&2,flags&4,flags&8,palette);
+            const auto draw=catalog.match(words,0,223,INT32_MIN,pack->supported_art(),owner,frame);
+            require(draw && draw->frame_address==frame && draw->palette==palette &&
+                draw->flip_x==bool(flags&1) && draw->flip_y==bool(flags&2),
+                "Vulcan or targeting frame, palette or reflection did not resolve");
+            if(palette==0xf1){
+                for(auto other:{SpriteOwner::unknown,SpriteOwner::object})
+                    require(!catalog.match(words,0,223,INT32_MIN,pack->supported_art(),other,frame),
+                        "Targeting pack replaced a player shadow or an unknown sprite");
+            }
+        }
+        const auto words=descriptor(rom,frame,false,false,false,false,palette);
+        auto draw=catalog.match(words,0,223,INT32_MIN,pack->supported_art(),owner,frame).value();
+        draw.mask_x=draw.x;draw.mask_width=draw.width;
+        const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
+        require(SDL_RenderClear(renderer),SDL_GetError());
+        pack->draw({{&draw,1},mask},398);
+        require(SDL_FlushRenderer(renderer),SDL_GetError());
+        bool changed=false;
+        const uint32_t base=SDL_MapSurfaceRGB(screen,8,16,24);
+        for(int y=0;y<screen->h && !changed;++y){
+            const auto* row=reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(screen->pixels)+y*screen->pitch);
+            changed=std::any_of(row,row+screen->w,[&](uint32_t value){return value!=base;});
+        }
+        require(changed!=catalog.blank(frame),"HD texture changed native blank LOD behavior or lost its visible art");
+    }
+
+    WideScene original(rom,398),hd(rom,398);
+    hd.enemy_aircraft(targeting.supported_art());
+    auto clip=std::make_unique<SceneClip>();
+    clip->display=true;clip->top=0;clip->bottom=223;clip->ns=1;
+    clip->palette.fill(0x7777);
+    clip->palette[0xf1c]=0x7fff;
+    auto shared=descriptor(rom,0x11ea0,false,false,false,false,0xf1);
+    copy_descriptor(*clip,0,shared);
+    shared[2]+=80;
+    copy_descriptor(*clip,1,shared);
+    clip->sprites[32]=0x80;
+    clip->sprite_identity[0]={SpriteOwner::object,0x11ea0};
+    clip->sprite_identity[1]={SpriteOwner::target_lock,0x11ea0};
+    original.render({clip.get(),1},1,false);
+    hd.render({clip.get(),1},1,false);
+    const auto before=original.view(),after=hd.view();
+    require(after.enemies.draws.size()==1 && after.enemies.draws.front().x==122,
+        "Only the lock marker may be detached from the shared shadow art");
+    unsigned witness=0;
+    for(unsigned y=0;y<224;++y)for(unsigned x=0;x<115;++x){
+        const auto index=y*398+x+39;
+        require(before.sprites[index]==after.sprites[index],"Original player shadow pixels changed");
+        witness+=before.sprites[index]!=0;
+    }
+    require(witness>0,"Player shadow comparison never reached a sprite pixel");
+    require(after.enemies.draws.front().tint==0xffffff,"Target lock lost its white arcade palette");
+    clip->ns=2;
+    clip->palette[0xf1c]=0;
+    hd.render({clip.get(),1},2,false);
+    require(hd.view().enemies.draws.size()==1 && hd.view().enemies.draws.front().tint==0,
+        "Target lock did not follow the changed arcade palette");
+    std::cout<<"Vulcan and targeting: 32 frame IDs, 55 palette registrations, transparent LODs and original shadow passed.\n";
+}
+
 void check_scenery_cloud_opacity(const Roms& rom) {
     Presentation::WideScene scene(rom,398);
     const std::array<Presentation::SpriteArtSelection,3> clouds{{{0x16500,{}},{0x16550,{}},{0x165a0,{}}}};
@@ -345,14 +422,17 @@ int main() try {
         check_pack(renderer.get(),screen.get(),rom,catalog,Frontend::hd_scenery_manifests[i],
             scenery_counts[i],scenery_examples[i]);
     check_scenery_cloud_opacity(rom);
+    check_vulcan_and_targeting(renderer.get(),screen.get(),rom,catalog);
     std::vector<std::filesystem::path> manifests{
         "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest,
         Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest,
         Frontend::hd_tanker_manifest,Frontend::hd_carrier_manifest,Frontend::hd_ground_service_manifest};
     for(const auto* path:Frontend::hd_scenery_manifests)manifests.emplace_back(path);
     for(const auto* path:Frontend::hd_afterburner_manifests)manifests.emplace_back(path);
+    for(const auto* path:Frontend::hd_vulcan_manifests)manifests.emplace_back(path);
+    for(const auto* path:Frontend::hd_targeting_manifests)manifests.emplace_back(path);
     if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
-    require(combined.supported_roots().size()==415 && combined.supported_art().size()==417,"combined pack lost registered roots");
+    require(combined.supported_roots().size()==447 && combined.supported_art().size()==472,"combined pack lost registered roots");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

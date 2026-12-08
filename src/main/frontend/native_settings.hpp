@@ -68,6 +68,14 @@ inline constexpr const char* hd_afterburner_manifests[]{
     "assets/projectile-effects/afterburner-v1/afterburner-phase-1.aircraft",
     "assets/projectile-effects/afterburner-v1/afterburner-phase-2.aircraft",
 };
+inline constexpr const char* hd_vulcan_manifests[]{
+    "assets/projectile-effects/vulcan-targeting-v1/vulcan-player.aircraft",
+    "assets/projectile-effects/vulcan-targeting-v1/vulcan-enemy.aircraft",
+};
+inline constexpr const char* hd_targeting_manifests[]{
+    "assets/projectile-effects/vulcan-targeting-v1/targeting.aircraft",
+    "assets/projectile-effects/vulcan-targeting-v1/targeting-flash.aircraft",
+};
 struct Settings {
     Scaling scaling{Scaling::nearest};
     bool fullscreen{};
@@ -75,6 +83,7 @@ struct Settings {
     SpriteFilter sprites{SpriteFilter::none};
     bool hd_tanker_sprites{},hd_carrier_sprites{},hd_ground_service_sprites{},hd_scenery_sprites{};
     bool hd_player_sprite{},hd_ground_sprites{},hd_missile_sprites{},hd_explosion_sprites{},hd_afterburner_sprites{};
+    bool hd_vulcan_sprites{},hd_targeting_sprites{};
     unsigned enemy_sprite_pack{};
     bool clouds{},trails{},explosions{},afterburner{};
     unsigned lives{},difficulty{1};
@@ -144,6 +153,10 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         if(line=="hd-explosion-sprites=0")result.hd_explosion_sprites=false;
         if(line=="hd-afterburner-sprites=1")result.hd_afterburner_sprites=true;
         if(line=="hd-afterburner-sprites=0")result.hd_afterburner_sprites=false;
+        if(line=="hd-vulcan-sprites=1")result.hd_vulcan_sprites=true;
+        if(line=="hd-vulcan-sprites=0")result.hd_vulcan_sprites=false;
+        if(line=="hd-targeting-sprites=1")result.hd_targeting_sprites=true;
+        if(line=="hd-targeting-sprites=0")result.hd_targeting_sprites=false;
         if (line=="scaling=nearest") result.scaling=Scaling::nearest;
         else if (line=="scaling=linear") result.scaling=Scaling::linear;
         else if (line=="scaling=integer") result.scaling=Scaling::integer;
@@ -197,6 +210,8 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nhd-missile-sprites=" << settings.hd_missile_sprites
          << "\nhd-explosion-sprites=" << settings.hd_explosion_sprites
          << "\nhd-afterburner-sprites=" << settings.hd_afterburner_sprites
+         << "\nhd-vulcan-sprites=" << settings.hd_vulcan_sprites
+         << "\nhd-targeting-sprites=" << settings.hd_targeting_sprites
          << "\nenemy-sprite-pack=" << enemy_sprite_packs[settings.enemy_sprite_pack].key
          << "\nhud=" << hud_keys[static_cast<unsigned>(settings.hud)] << "\nhud-atlas=" << settings.hud_atlas
          << "\ncrt=" << crt_keys[static_cast<unsigned>(settings.crt)] << "\ncrt-scanlines=" << settings.crt_scanlines << "\ncrt-mask=" << settings.crt_mask

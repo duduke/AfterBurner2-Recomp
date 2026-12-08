@@ -11,7 +11,7 @@
 namespace Presentation {
 
 // Selected at the request producer, before the Sub CPU discards the owner.
-enum class SpriteOwner : uint8_t { unknown, object, missile_trail, missile_shadow };
+enum class SpriteOwner : uint8_t { unknown, object, missile_trail, missile_shadow, target_lock };
 
 class ProjectileArt {
 public:

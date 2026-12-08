@@ -287,6 +287,22 @@ the corresponding airframe nozzle. With Original airframe art, the flame
 draws use the stock sprite positions. The separate **Transparency Effects →
 Afterburner** setting still applies at full throttle.
 
+## HD Vulcan tracers and targeting sprites
+
+**Settings → Graphics → Sprite Replacements** has independent **Vulcan
+Tracers** and **Targeting Sprites** toggles. The
+[Vulcan and targeting pack](../assets/projectile-effects/vulcan-targeting-v1/)
+covers 32 ROM frame IDs and 55 palette registrations. The five Vulcan
+distance records use separate player and enemy colors, and the two farthest
+records stay blank. The targeting pack includes both aiming flash colors,
+the animated lock brackets, and the alternate lock alert. The brackets
+follow the live arcade palette.
+
+Lock marker ownership comes from the native request handler. Draws of the
+same frame and palette by the player shadow stay in the hardware sprite
+composition. Mirroring, scale, triggering and timing come from the original
+descriptors.
+
 ## Remaining work
 
 - Review silhouette and shading in motion.

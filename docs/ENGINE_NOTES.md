@@ -16780,3 +16780,23 @@ pairs and compared 45 sampled native RGB hashes and frame/time values
 across HD on, HD off, and HD flames with the stock airframe. All samples
 matched. Stage 7 also exercised the separate full-throttle transparency
 setting. No oracle tests were run.
+
+### HD Vulcan tracers and targeting sprites (2026-12-08)
+
+The player and enemy Vulcan handlers at Main `$A034` and `$4A38` select
+the same five physical records through Sub `$9E4`. Palettes `$2F` and
+`$54` have separate art, with transparent PNGs for the two blank distance
+records. The aiming indicator uses the fixed `$9D34` request and the
+alternate scale row at `$271D8`, with separate `$1D/$1E` flash colors.
+The two lock timing rows at `$2753E/$2755E` select nine frames. The
+presentation observer marks `$7BB6` requests as lock markers, preserving
+the player shadow even when both draws share a frame ID and palette
+`$F1`. The standalone brackets follow live pen `$F1C`.
+
+The focused renderer check exercised all 32 IDs and 55 palette
+registrations in all 16 scan/reflection combinations. It also compared
+the original player shadow's pixels when the same descriptor was used for
+a lock marker. Real-ROM Mac software runs covered all 32 IDs across
+Stages 1 and 7 and attract mode. Stage 1's 1,500 native RGB hashes and
+frame/time pairs matched with the packs off and on, including at 320 and
+398 logical pixels. No oracle tests ran.

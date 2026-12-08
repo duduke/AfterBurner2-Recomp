@@ -102,6 +102,11 @@ int main() try {
         require(Frontend::save_settings(path,flames) && Frontend::load_settings(path,true)==flames,
             "HD afterburner toggle did not round trip");
     }
+    for(bool vulcan:{false,true})for(bool targeting:{false,true}){
+        auto art=chosen;art.hd_vulcan_sprites=vulcan;art.hd_targeting_sprites=targeting;
+        require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
+            "Vulcan/targeting settings did not round trip independently");
+    }
     for(bool clouds:{false,true})for(bool trails:{false,true}){auto effects=chosen;effects.clouds=clouds;effects.trails=trails;require(Frontend::save_settings(path,effects) && Frontend::load_settings(path,true)==effects,"independent effect persistence failed");}
     for(bool corrected:{false,true}) {
         auto ground=chosen;ground.ground=corrected;

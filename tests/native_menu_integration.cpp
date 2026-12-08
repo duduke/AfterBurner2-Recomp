@@ -102,6 +102,12 @@ int main(int argc,char** argv) try {
         enter(menu,"AFTERBURNER FLAMES");
         require(menu.settings.hd_afterburner_sprites && menu.settings.hd_player_sprite && !menu.settings.afterburner,
             "afterburner replacement changed the airframe or transparency setting");
+        require(!menu.settings.hd_vulcan_sprites && !menu.settings.hd_targeting_sprites,"New packs should default to Original");
+        enter(menu,"VULCAN TRACERS");
+        require(menu.settings.hd_vulcan_sprites && !menu.settings.hd_targeting_sprites,"Vulcan toggle changed targeting");
+        enter(menu,"TARGETING SPRITES");
+        enter(menu,"VULCAN TRACERS");
+        require(!menu.settings.hd_vulcan_sprites && menu.settings.hd_targeting_sprites,"Turning Vulcan off changed targeting");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

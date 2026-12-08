@@ -249,6 +249,7 @@ class WideVisibility {
         const auto handler=longword(s.data,16)&0xffffff;
         if(handler==0x1500c || handler==0x15026)return SpriteOwner::missile_shadow;
         if(handler==0xaaee || handler==0x14ee2)return SpriteOwner::missile_trail;
+        if(handler==0x7bb6)return SpriteOwner::target_lock;
         return SpriteOwner::object;
     }
     void latch(const Host& h){

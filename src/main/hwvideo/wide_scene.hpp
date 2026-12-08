@@ -286,6 +286,10 @@ private:
             auto draw=enemy_assets.match(d,attached?0:top,attached?223:bottom,
                 anchor,enemy_selections,identity.owner,identity.frame,shift);
             if(!draw)continue;
+            // Bracket cels have one native pen. Use its live color after the
+            // arcade palette has been applied, including changes mid-frame.
+            if(identity.owner==SpriteOwner::target_lock && draw->palette==0xf1 && draw->frame_address!=0x1e590)
+                draw->tint=colors[0xf1c]&0xffffff;
             const auto effect=assets.identify(d);
             // The last cloud bank uses the HD path's cloud opacity too.
             if((effect==Effect::cloud || draw->root_frame_address==0x165a0) &&

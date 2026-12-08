@@ -26,6 +26,8 @@ struct SpriteArtSelection {
 class EnemyAircraftAssets {
     struct Frame {
         unsigned address, root, width, height, bank, offset, pitch, projectile, palette;
+        SpriteOwner required_owner{};
+        bool blank{};
     };
     std::vector<Frame> frames;
     ProjectileArt projectile_art;
@@ -52,7 +54,8 @@ public:
             const int offset = int16_t(word(sub, 0x9e4 + z * 8 + 4));
             if (std::find(offsets.begin(), offsets.end(), offset) == offsets.end()) offsets.push_back(offset);
         }
-        const auto register_family = [&](std::span<const unsigned> roots, unsigned expected_root, size_t count, unsigned projectile=0, unsigned palette=0, bool lods=true) {
+        const auto register_family = [&](std::span<const unsigned> roots, unsigned expected_root, size_t count, unsigned projectile=0, unsigned palette=0, bool lods=true,
+                SpriteOwner required_owner=SpriteOwner::unknown, bool blank=false) {
             if (roots.size() != count || std::find(roots.begin(), roots.end(), expected_root) == roots.end()) return;
             std::vector<Frame> catalog;
             for (const auto root : roots) for (const auto offset : offsets) {
@@ -60,7 +63,8 @@ public:
                 const unsigned address = root + offset;
                 if (address < 0x10000 || address + 16 > sub.size() || address % 16) return;
                 const Frame frame{address, root, word(sub, address), word(sub, address + 2) + 1,
-                    word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8), projectile, palette};
+                    word(sub, address + 4) >> 9, word(sub, address + 6), word(sub, address + 8), projectile, palette,
+                    required_owner, blank};
                 if (!frame.pitch || frame.pitch > 63 || frame.width != frame.pitch * 8 || frame.height > 4096 ||
                     (word(sub, address + 4) & ~0xe00u) ||
                     frame.offset + frame.pitch * frame.height > 65536 ||
@@ -237,6 +241,28 @@ public:
         });
         for(unsigned frame:roots)register_family({&frame,1},frame,1,0,0x80,false);
 
+        // Both Vulcan handlers select the same five distance records.
+        const unsigned vulcan=pointer(0xa036);
+        if(vulcan==0x15950 && vulcan==pointer(0x4a3a))for(int offset:offsets){
+            const unsigned frame=vulcan+offset;
+            // These two farthest records contain only transparent pens.
+            register_family({&frame,1},frame,1,0,0,false,SpriteOwner::unknown,
+                frame==0x15980 || frame==0x15990);
+        }
+
+        // Main $9D34 uses the fixed aiming indicator. $430C uses a
+        // 32-cell scale row in the alternate handler.
+        roots.clear();
+        roots.push_back(pointer(0x9d36));
+        if(read_row(roots,0x271d8,32))
+            register_family(roots,0x10a00,18,0,0,false);
+
+        // $7BB6 selects both lock marker rows. Some frames are also drawn
+        // with palette $F1 by the player shadow, so require the lock owner.
+        roots.clear();
+        if(read_row(roots,0x2753e,8) && read_row(roots,0x2755e,8))
+            register_family(roots,0x11ea0,9,0,0xf1,false,SpriteOwner::target_lock);
+
         unsigned projectile=0;
         for (const auto& pose:projectile_art.entries())
             register_family({&pose.root,1},pose.root,1,++projectile);
@@ -250,6 +276,12 @@ public:
         return std::any_of(frames.begin(), frames.end(), [&](const Frame& frame) {
             return frame.root == root && frame.address == address &&
                 (!width || frame.width == width) && (!height || frame.height == height);
+        });
+    }
+
+    bool blank(unsigned root) const {
+        return std::any_of(frames.begin(),frames.end(),[&](const auto& frame){
+            return frame.root==root && frame.address==root && frame.blank;
         });
     }
 
@@ -271,7 +303,8 @@ public:
         for (auto it = first; it != frames.end() && it->bank == bank && it->pitch == stride; ++it) {
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
             if (start != offset || (it->palette && it->palette != (d[6] & 255)) ||
-                (selected_frame && (it->projectile || it->palette) && it->address != selected_frame)) continue;
+                (it->required_owner!=SpriteOwner::unknown && it->required_owner!=owner) ||
+                (selected_frame && (it->projectile || it->palette || it->blank) && it->address != selected_frame)) continue;
             if (match) return {};
             match = &*it;
         }

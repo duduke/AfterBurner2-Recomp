@@ -1,0 +1,17 @@
+aircraft-pack 1
+# Palette-specific Vulcan and targeting cels.
+
+pose 0x015950 "art/sub_015950-2f.png" 0 0 192 32 48 8 0 0 0 0 4 4
+palette 0x015950 0x2f
+
+pose 0x015960 "art/sub_015960-2f.png" 0 0 96 16 24 4 0 0 0 0 4 4
+palette 0x015960 0x2f
+
+pose 0x015970 "art/sub_015970-2f.png" 0 0 64 8 16 2 0 0 0 0 4 4
+palette 0x015970 0x2f
+
+pose 0x015980 "art/sub_015980-2f.png" 0 0 32 4 8 1 0 0 0 0 4 4
+palette 0x015980 0x2f
+
+pose 0x015990 "art/sub_015990-2f.png" 0 0 32 4 8 1 0 0 0 0 4 4
+palette 0x015990 0x2f
