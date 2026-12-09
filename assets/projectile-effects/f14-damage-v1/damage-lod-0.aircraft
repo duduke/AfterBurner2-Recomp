@@ -1,0 +1,161 @@
+aircraft-pack 1
+# Player damage artwork at six texels per native pixel.
+
+pose 0x010000 "art/sub_010000.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x010000 0xf2
+
+pose 0x010050 "art/sub_010050.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x010050 0xf2
+
+pose 0x0100a0 "art/sub_0100a0.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x0100a0 0xf2
+
+pose 0x0100f0 "art/sub_0100f0.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x0100f0 0xf2
+
+pose 0x010140 "art/sub_010140.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x010140 0xf2
+
+pose 0x010190 "art/sub_010190.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x010190 0xf2
+
+pose 0x0101e0 "art/sub_0101e0.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x0101e0 0xf2
+
+pose 0x010230 "art/sub_010230.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x010230 0xf2
+
+pose 0x010280 "art/sub_010280.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x010280 0xf2
+
+pose 0x0102d0 "art/sub_0102d0.png" 0 0 720 282 120 47 0 0 0 0 6 6
+palette 0x0102d0 0xf2
+
+pose 0x010320 "art/sub_010320.png" 0 0 672 306 112 51 0 0 0 0 6 6
+palette 0x010320 0xf2
+
+pose 0x010370 "art/sub_010370.png" 0 0 672 306 112 51 0 0 0 0 6 6
+palette 0x010370 0xf2
+
+pose 0x0103c0 "art/sub_0103c0.png" 0 0 672 282 112 47 0 0 0 0 6 6
+palette 0x0103c0 0xf2
+
+pose 0x010410 "art/sub_010410.png" 0 0 672 282 112 47 0 0 0 0 6 6
+palette 0x010410 0xf2
+
+pose 0x010460 "art/sub_010460.png" 0 0 720 318 120 53 0 0 0 0 6 6
+palette 0x010460 0xf2
+
+pose 0x0104b0 "art/sub_0104b0.png" 0 0 672 330 112 55 0 0 0 0 6 6
+palette 0x0104b0 0xf2
+
+pose 0x010500 "art/sub_010500.png" 0 0 672 330 112 55 0 0 0 0 6 6
+palette 0x010500 0xf2
+
+pose 0x010550 "art/sub_010550.png" 0 0 672 318 112 53 0 0 0 0 6 6
+palette 0x010550 0xf2
+
+pose 0x0105a0 "art/sub_0105a0.png" 0 0 672 318 112 53 0 0 0 0 6 6
+palette 0x0105a0 0xf2
+
+pose 0x0105f0 "art/sub_0105f0.png" 0 0 672 330 112 55 0 0 0 0 6 6
+palette 0x0105f0 0xf2
+
+pose 0x010640 "art/sub_010640.png" 0 0 624 360 104 60 0 0 0 0 6 6
+palette 0x010640 0xf2
+
+pose 0x010690 "art/sub_010690.png" 0 0 624 372 104 62 0 0 0 0 6 6
+palette 0x010690 0xf2
+
+pose 0x0106e0 "art/sub_0106e0.png" 0 0 624 384 104 64 0 0 0 0 6 6
+palette 0x0106e0 0xf2
+
+pose 0x010730 "art/sub_010730.png" 0 0 624 384 104 64 0 0 0 0 6 6
+palette 0x010730 0xf2
+
+pose 0x010780 "art/sub_010780.png" 0 0 624 348 104 58 0 0 0 0 6 6
+palette 0x010780 0xf2
+
+pose 0x0107d0 "art/sub_0107d0.png" 0 0 624 444 104 74 0 0 0 0 6 6
+palette 0x0107d0 0xf2
+
+pose 0x010820 "art/sub_010820.png" 0 0 624 444 104 74 0 0 0 0 6 6
+palette 0x010820 0xf2
+
+pose 0x010870 "art/sub_010870.png" 0 0 624 372 104 62 0 0 0 0 6 6
+palette 0x010870 0xf2
+
+pose 0x0108c0 "art/sub_0108c0.png" 0 0 624 372 104 62 0 0 0 0 6 6
+palette 0x0108c0 0xf2
+
+pose 0x010910 "art/sub_010910.png" 0 0 624 408 104 68 0 0 0 0 6 6
+palette 0x010910 0xf2
+
+pose 0x010960 "art/sub_010960.png" 0 0 528 504 88 84 0 0 0 0 6 6
+palette 0x010960 0xf2
+
+pose 0x0109b0 "art/sub_0109b0.png" 0 0 528 504 88 84 0 0 0 0 6 6
+palette 0x0109b0 0xf2
+
+pose 0x010ae0 "art/sub_010ae0.png" 0 0 528 504 88 84 0 0 0 0 6 6
+palette 0x010ae0 0xf2
+
+pose 0x010b30 "art/sub_010b30.png" 0 0 528 504 88 84 0 0 0 0 6 6
+palette 0x010b30 0xf2
+
+pose 0x010b80 "art/sub_010b80.png" 0 0 528 408 88 68 0 0 0 0 6 6
+palette 0x010b80 0xf2
+
+pose 0x010bd0 "art/sub_010bd0.png" 0 0 432 660 72 110 0 0 0 0 6 6
+palette 0x010bd0 0xf2
+
+pose 0x010c20 "art/sub_010c20.png" 0 0 432 660 72 110 0 0 0 0 6 6
+palette 0x010c20 0xf2
+
+pose 0x010c70 "art/sub_010c70.png" 0 0 432 660 72 110 0 0 0 0 6 6
+palette 0x010c70 0xf2
+
+pose 0x010cc0 "art/sub_010cc0.png" 0 0 432 660 72 110 0 0 0 0 6 6
+palette 0x010cc0 0xf2
+
+pose 0x010d10 "art/sub_010d10.png" 0 0 480 600 80 100 0 0 0 0 6 6
+palette 0x010d10 0xf2
+
+pose 0x010d60 "art/sub_010d60.png" 0 0 384 720 64 120 0 0 0 0 6 6
+palette 0x010d60 0xf2
+
+pose 0x010db0 "art/sub_010db0.png" 0 0 384 720 64 120 0 0 0 0 6 6
+palette 0x010db0 0xf2
+
+pose 0x010e00 "art/sub_010e00.png" 0 0 384 720 64 120 0 0 0 0 6 6
+palette 0x010e00 0xf2
+
+pose 0x010e50 "art/sub_010e50.png" 0 0 384 720 64 120 0 0 0 0 6 6
+palette 0x010e50 0xf2
+
+pose 0x010ea0 "art/sub_010ea0.png" 0 0 384 720 64 120 0 0 0 0 6 6
+palette 0x010ea0 0xf2
+
+pose 0x010ef0 "art/sub_010ef0.png" 0 0 336 720 56 120 0 0 0 0 6 6
+palette 0x010ef0 0xf2
+
+pose 0x010f40 "art/sub_010f40.png" 0 0 336 720 56 120 0 0 0 0 6 6
+palette 0x010f40 0xf2
+
+pose 0x010f90 "art/sub_010f90.png" 0 0 336 720 56 120 0 0 0 0 6 6
+palette 0x010f90 0xf2
+
+pose 0x010fe0 "art/sub_010fe0.png" 0 0 336 720 56 120 0 0 0 0 6 6
+palette 0x010fe0 0xf2
+
+pose 0x011030 "art/sub_011030.png" 0 0 336 720 56 120 0 0 0 0 6 6
+palette 0x011030 0xf2
+
+pose 0x01c820 "art/sub_01c820.png" 0 0 672 324 112 54 0 0 0 0 6 6
+palette 0x01c820 0x15
+
+pose 0x01c870 "art/sub_01c870.png" 0 0 624 432 104 72 0 0 0 0 6 6
+palette 0x01c870 0x15
+
+pose 0x01c8c0 "art/sub_01c8c0.png" 0 0 624 396 104 66 0 0 0 0 6 6
+palette 0x01c8c0 0x15

@@ -108,6 +108,12 @@ int main(int argc,char** argv) try {
         enter(menu,"TARGETING SPRITES");
         enter(menu,"VULCAN TRACERS");
         require(!menu.settings.hd_vulcan_sprites && menu.settings.hd_targeting_sprites,"Turning Vulcan off changed targeting");
+        require(!menu.settings.hd_player_damage_sprites,"F-14 damage art should default to Original");
+        enter(menu,"F-14 DAMAGE & CRASH");
+        require(menu.settings.hd_player_damage_sprites && menu.settings.hd_player_sprite &&
+            menu.settings.hd_explosion_sprites,"F-14 damage toggle changed player or explosion art");
+        enter(menu,"F-14 DAMAGE & CRASH");
+        require(!menu.settings.hd_player_damage_sprites,"F-14 damage art could not be disabled");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

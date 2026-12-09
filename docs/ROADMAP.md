@@ -170,6 +170,10 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-09: The [HD F-14 crash pack](SPRITE_REPLACEMENT.md#hd-f-14-damage-and-crash)
+  adds 265 airframe frames and 20 metal debris overlays under one toggle.
+  [Validation](ENGINE_NOTES.md#hd-f-14-damage-and-crash-sprites-2026-12-09)
+
 - 2026-12-08: The [HD Vulcan and targeting packs](SPRITE_REPLACEMENT.md#hd-vulcan-tracers-and-targeting-sprites)
   register 32 frame IDs with independent Sprite Replacements toggles.
   Real-ROM flights exercised both tracer and aiming palettes and the lock markers.

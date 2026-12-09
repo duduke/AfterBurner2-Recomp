@@ -23,8 +23,8 @@ The two-pose packs contain neutral flight and the first gentle bank at the same
 pitch. A full pack supplies all 22 unique flight roots across the five pitch
 tables and 11 signed bank selections. Supply one image per root. The ROM reuses
 bank roots in both directions and applies hardware reflection. Each root covers
-its five ROM LOD records. Unlisted flight poses, carrier/crash art and unmatched
-descriptors use the original artwork. Native afterburner flames remain separate.
+its five ROM LOD records. Unlisted flight poses and unmatched descriptors use
+the original artwork. Carrier, crash and afterburner art have separate toggles.
 The original single-image option remains
 supported, with its neutral-only mapping and automatic alpha bounds:
 
@@ -302,6 +302,28 @@ Lock marker ownership comes from the native request handler. Draws of the
 same frame and palette by the player shadow stay in the hardware sprite
 composition. Mirroring, scale, triggering and timing come from the original
 descriptors.
+
+## HD F-14 damage and crash
+
+**Settings → Graphics → Sprite Replacements → F-14 Damage & Crash** defaults
+to **Original**. The [damage pack](../assets/projectile-effects/f14-damage-v1/)
+contains 50 intact damage and tumble poses and three fuselage breakup poses.
+Each pose has an individual PNG for each of the five ROM distance records,
+for 265 images at six pixels per native pixel.
+
+The three breakup poses use the HD F-14 airframe as their visual reference.
+They show progressive wing-root damage, exposed structure and a detached
+wingtip while keeping the canopy, twin tails and exhaust nozzles visible.
+The same toggle adds 20 metal overlay textures across four spark cels and
+five distances. These fragments follow the native companion tracks while
+the existing sparks, fire and smoke continue to render.
+
+The player damage handler and selected frame identify each replacement. The
+hardware descriptor still supplies bank reflection, scale and clipping. Enemy
+aircraft that use the same frame IDs retain their existing art. The pack
+works independently of **Player Aircraft** and **Explosions**. When both crash
+and explosion replacements are enabled, the damage pack supplies the player
+fuselage while the explosion pack continues to supply fire, smoke and debris.
 
 ## Remaining work
 

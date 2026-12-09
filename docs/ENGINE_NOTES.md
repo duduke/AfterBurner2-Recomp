@@ -16800,3 +16800,55 @@ a lock marker. Real-ROM Mac software runs covered all 32 IDs across
 Stages 1 and 7 and attract mode. Stage 1's 1,500 native RGB hashes and
 frame/time pairs matched with the packs off and on, including at 320 and
 398 logical pixels. No oracle tests ran.
+
+### HD F-14 damage and crash sprites (2026-12-09)
+
+The pack reads the player damage selector rows at Main `$2B9AE` and
+`$34BE0` and the two first-trajectory streams reached through `$E89E`.
+These supply 50 intact poses in palette `$F2` and three breakup poses in
+`$15`. Each of the 53 roots uses the five physical records selected through
+Sub `$9E4`. The HD images use the individual frame canvas at 6× scale.
+
+The presentation observer tags requests issued by the player handlers
+`$E8D0` and `$E94E`. The renderer requires that tag and the resolved
+physical frame ID before selecting a damage texture. The enemy callers of
+`$34BE0` continue using their existing art. When the HD explosion pack is
+active too, only the owned `$15` fuselage cels take precedence over its
+registrations. Impact flash `$2C` and the independent effect tracks follow
+their existing paths. Both axes of mirroring, magnification and sprite-slot
+occlusion still come from the board descriptors.
+
+The focused Mac renderer regression exercised all 265 frame registrations at
+all 16 combinations of reflection and scan direction, and loaded the damage
+pack alongside the other HD packs. The menu and settings tests cover the
+independent toggle and its saved value.
+
+Physical-input real-ROM sessions on the Mac SDL software renderer confirmed
+normal flight, intact tumbles, all three breakup cels and return to flight.
+The Stage 6 runs each saw 120 visible breakup frames at native 320 and
+widescreen 398 widths. A separate Stage 1 run at 398 saw 264 visible tumble
+frames and 40 breakup frames. Each run matched an unobserved board for
+4,200 native RGB, PCM and time samples. Some bank and distance combinations
+were reachable only in the focused renderer check. The main profile, native
+release build, menu and exhaust regressions passed. Oracle tests were omitted.
+
+The breakup artwork was then refined using the HD F-14 flight sprite as the
+airframe reference. The three revised cels replaced their 15 distance textures
+at the existing frame IDs and dimensions. The focused registration regression
+and 4,200-frame real-ROM replays starting in Stages 1 and 6 passed again.
+Both replays drew all three revised cels and confirmed the original native
+video, audio and timing against the unobserved board.
+
+The separately animated `$F766` companion streams use stock fire and spark
+sprites. The HD crash toggle adds metal to four of their sparse spark cels
+at the five original distance levels. Each overlay uses the same hardware
+sprite bounds, reflection and clip as its companion, and the underlying fire
+or spark can still use the original or HD artwork. The observer distinguishes
+the player companion handler from every other use of those effects.
+
+A Stage 6 real-ROM playback at 398 logical pixels showed metal in 66 of the
+161 captured frames with either Original or HD Explosions selected. Both
+clips included all three breakup cels, all four metal cels and 12 frames
+with the fuselage, metal and effects together. The frame interval was
+16,768,000 ns throughout the capture. No regression suites were rerun for
+this final art and playback review.

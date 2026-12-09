@@ -98,6 +98,11 @@ int main() try {
     }
     for(bool explosions:{false,true})for(bool afterburner:{false,true}){auto effects=chosen;effects.explosions=explosions;effects.afterburner=afterburner;require(Frontend::save_settings(path,effects) && Frontend::load_settings(path,true)==effects,"explosion/flame persistence failed");}
     for(bool hd:{false,true}){
+        auto damage=chosen;damage.hd_player_damage_sprites=hd;
+        require(Frontend::save_settings(path,damage) && Frontend::load_settings(path,true)==damage,
+            "F-14 damage toggle did not round trip");
+    }
+    for(bool hd:{false,true}){
         auto flames=chosen;flames.hd_afterburner_sprites=hd;
         require(Frontend::save_settings(path,flames) && Frontend::load_settings(path,true)==flames,
             "HD afterburner toggle did not round trip");

@@ -133,7 +133,7 @@ private:
     std::vector<SpriteArtSelection> enemy_selections;
     std::vector<PlayerAircraftDraw> enemy_draws,exhaust_draws;
     std::vector<uint8_t> enemy_visibility;
-    std::vector<int> enemy_slots,front_native;
+    std::vector<int> enemy_slots,debris_slots,front_native;
     void clear_enemies(){enemy_draws.clear();exhaust_draws.clear();enemy_visibility.clear();}
     bool player_enabled{};
     unsigned player_translucent_effects{};
@@ -223,7 +223,7 @@ private:
         profile_charge(1,phase_started);
         std::copy(indices.begin()+c.top*w,indices.begin()+(c.bottom+1)*w,ground_indices.begin()+c.top*w);
         const bool boost=full_throttle_flame(c.mode,c.throttle);
-        if(player_enabled)bank=replace_player(bank,c.top,c.bottom,boost,original_hud,c.mode==0x10);
+        if(player_enabled)bank=replace_player(bank,c,boost,original_hud);
         const bool hd_enemies=!enemy_selections.empty() && prepare_enemies(bank,c,original_hud,boost);
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             const unsigned i=y*w+unsigned(x+int(margin));
@@ -273,7 +273,19 @@ private:
     bool prepare_enemies(std::span<const uint8_t> bank,const SceneClip& clip,bool original_hud,bool boost){
         const unsigned top=clip.top,bottom=clip.bottom;
         enemy_slots.assign(bank.size()/16,-1);
+        debris_slots.assign(enemy_slots.size(),-1);
         const size_t first=enemy_draws.size();
+        const auto append_draw=[&](PlayerAircraftDraw& draw,int left,int right){
+            left=std::max(left,-int(margin));right=std::min(right,int(w-margin));
+            if(left>=right)return -1;
+            draw.mask_x=left;
+            draw.mask_width=unsigned(right-left);
+            draw.mask_offset=enemy_visibility.size();
+            const int index=int(enemy_draws.size());
+            enemy_draws.push_back(draw);
+            enemy_visibility.resize(draw.mask_offset+(draw.bottom-draw.top+1)*draw.mask_width);
+            return index;
+        };
         for(unsigned slot=0;slot<enemy_slots.size();++slot){
             const auto d=sprite_words(bank,slot);
             if(d[0]&0x8000)break;
@@ -285,44 +297,43 @@ private:
             const auto* attached=attached_flame(slot);
             auto draw=enemy_assets.match(d,attached?0:top,attached?223:bottom,
                 anchor,enemy_selections,identity.owner,identity.frame,shift);
-            if(!draw)continue;
-            // Bracket cels have one native pen. Use its live color after the
-            // arcade palette has been applied, including changes mid-frame.
-            if(identity.owner==SpriteOwner::target_lock && draw->palette==0xf1 && draw->frame_address!=0x1e590)
-                draw->tint=colors[0xf1c]&0xffffff;
-            const auto effect=assets.identify(d);
-            // The last cloud bank uses the HD path's cloud opacity too.
-            if((effect==Effect::cloud || draw->root_frame_address==0x165a0) &&
-                (player_translucent_effects & (1u<<unsigned(Effect::cloud))))draw->opacity=cloud_opacity;
-            if(player_translucent_effects & (1u<<unsigned(effect))){
-                if(effect==Effect::missile_trail)draw->opacity=112;
-                if(effect==Effect::explosion)draw->opacity=explosion_opacity;
-                if(effect==Effect::afterburner && boost)draw->opacity=afterburner_opacity;
+            if(draw){
+                // Bracket cels have one native pen. Use its live color after the
+                // arcade palette has been applied, including changes mid-frame.
+                if(identity.owner==SpriteOwner::target_lock && draw->palette==0xf1 && draw->frame_address!=0x1e590)
+                    draw->tint=colors[0xf1c]&0xffffff;
+                const auto effect=assets.identify(d);
+                // The last cloud bank uses the HD path's cloud opacity too.
+                if((effect==Effect::cloud || draw->root_frame_address==0x165a0) &&
+                    (player_translucent_effects & (1u<<unsigned(Effect::cloud))))draw->opacity=cloud_opacity;
+                if(!draw->player_damage && (player_translucent_effects & (1u<<unsigned(effect)))){
+                    if(effect==Effect::missile_trail)draw->opacity=112;
+                    if(effect==Effect::explosion)draw->opacity=explosion_opacity;
+                    if(effect==Effect::afterburner && boost)draw->opacity=afterburner_opacity;
+                }
+                int left=draw->x,right=draw->x+int(draw->width);
+                if(attached){
+                    const auto mouth=flame_attachment(*draw);
+                    if(!mouth)continue;
+                    const float x=draw->x+(draw->flip_x?1-(*mouth)[0]:(*mouth)[0])*draw->width;
+                    const float y=draw->y+(draw->flip_y?1-(*mouth)[1]:(*mouth)[1])*draw->height;
+                    const int dx=std::lround(attached->nozzle.x-x),dy=std::lround(attached->nozzle.y-y);
+                    draw->x+=dx;draw->y+=dy;
+                    left=std::min(left,draw->x);right=std::max(right,draw->x+int(draw->width));
+                    // Suppress the original pixels at the shifted native origin
+                    // as well as at the authored nozzle registration.
+                    const int clip_top=std::max(int(top),std::min(int(draw->top),int(draw->top)+dy));
+                    const int clip_bottom=std::min(int(bottom),std::max(int(draw->bottom),int(draw->bottom)+dy));
+                    if(clip_top>clip_bottom)continue;
+                    draw->top=unsigned(clip_top);draw->bottom=unsigned(clip_bottom);
+                }
+                enemy_slots[slot]=append_draw(*draw,left,right);
             }
-            int left=draw->x,right=draw->x+int(draw->width);
-            if(attached){
-                const auto mouth=flame_attachment(*draw);
-                if(!mouth)continue;
-                const float x=draw->x+(draw->flip_x?1-(*mouth)[0]:(*mouth)[0])*draw->width;
-                const float y=draw->y+(draw->flip_y?1-(*mouth)[1]:(*mouth)[1])*draw->height;
-                const int dx=std::lround(attached->nozzle.x-x),dy=std::lround(attached->nozzle.y-y);
-                draw->x+=dx;draw->y+=dy;
-                left=std::min(left,draw->x);right=std::max(right,draw->x+int(draw->width));
-                // Suppress the original pixels at the shifted native origin
-                // as well as at the authored nozzle registration.
-                const int clip_top=std::max(int(top),std::min(int(draw->top),int(draw->top)+dy));
-                const int clip_bottom=std::min(int(bottom),std::max(int(draw->bottom),int(draw->bottom)+dy));
-                if(clip_top>clip_bottom)continue;
-                draw->top=unsigned(clip_top);draw->bottom=unsigned(clip_bottom);
+            if(identity.owner==SpriteOwner::player_debris){
+                auto debris=enemy_assets.match(d,top,bottom,anchor,enemy_selections,
+                    identity.owner,identity.frame,shift,true);
+                if(debris)debris_slots[slot]=append_draw(*debris,debris->x,debris->x+int(debris->width));
             }
-            left=std::max(left,-int(margin));right=std::min(right,int(w-margin));
-            if(left>=right)continue;
-            draw->mask_x=left;
-            draw->mask_width=unsigned(right-left);
-            draw->mask_offset=enemy_visibility.size();
-            enemy_slots[slot]=int(enemy_draws.size());
-            enemy_draws.push_back(*draw);
-            enemy_visibility.resize(draw->mask_offset+(draw->bottom-draw->top+1)*draw->mask_width);
         }
         if(first==enemy_draws.size())return false;
 
@@ -335,17 +346,21 @@ private:
             if(enemy_slots[slot]<0)front_native[y*w+unsigned(x+int(margin))]=int(slot);
         },-int(margin),int(w-margin)-1,anchors,exhaust_shifts);
 
-        for(unsigned slot=0;slot<enemy_slots.size();++slot){
-            if(enemy_slots[slot]<0)continue;
-            const auto& draw=enemy_draws[enemy_slots[slot]];
+        const auto mask_draw=[&](const PlayerAircraftDraw& draw,unsigned slot,bool debris){
             const unsigned mark=1u<<((bank[slot*16+6]>>4)&3);
             for(unsigned y=draw.top;y<=draw.bottom;++y)for(unsigned col=0;col<draw.mask_width;++col){
                 const int x=draw.mask_x+int(col);
                 const unsigned i=y*w+unsigned(x+int(margin));
                 const unsigned text=(!original_hud && x>=0 && x<320)?text_priority[y*320+x]:0;
                 enemy_visibility[draw.mask_offset+(y-draw.top)*draw.mask_width+col]=
-                    mark>(priority[i]|text) && front_native[i]<int(slot);
+                    mark>(priority[i]|text) && front_native[i]<int(slot)+int(debris);
             }
+        };
+        for(unsigned slot=0;slot<enemy_slots.size();++slot){
+            if(debris_slots[slot]>=0)mask_draw(enemy_draws[debris_slots[slot]],slot,true);
+            if(enemy_slots[slot]<0)continue;
+            const auto& draw=enemy_draws[enemy_slots[slot]];
+            mask_draw(draw,slot,false);
             if(attached_flame(slot))for(size_t later=slot+1;later<enemy_slots.size();++later){
                 if(enemy_slots[later]<0 || attached_flame(later))continue;
                 const auto& front=enemy_draws[enemy_slots[later]];
@@ -358,7 +373,9 @@ private:
         }
         return true;
     }
-    std::span<const uint8_t> replace_player(std::span<const uint8_t> bank,unsigned top,unsigned bottom,bool boost,bool original_hud,bool flight){
+    std::span<const uint8_t> replace_player(std::span<const uint8_t> bank,const SceneClip& clip,bool boost,bool original_hud){
+        const unsigned top=clip.top,bottom=clip.bottom;
+        const bool flight=clip.mode==0x10;
         std::optional<PlayerAircraftDraw> candidate;unsigned selected=0,priority_mark=0;
         // A flame can cross a partial clip below the airframe. Resolve the
         // nozzle against the complete descriptor, then clip both draws.
@@ -367,6 +384,11 @@ private:
             const auto d=sprite_words(bank,slot);
             if(d[0]&0x8000)break;
             const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
+            const auto identity=anchors.empty()?clip.sprite_identity[slot]:clip.extended_sprites[slot].identity;
+            if(identity.owner==SpriteOwner::player_damage &&
+                std::any_of(enemy_selections.begin(),enemy_selections.end(),[&](const auto& art){
+                    return art.matches(identity.frame,d[6]&255,true);
+                }))continue;
             const auto draw=player_assets.match(d,resolve_attachment?0:top,resolve_attachment?223:bottom,anchor,player_supported_roots);
             if(!draw)continue;
             // Reused/ambiguous descriptors are kept native until their object

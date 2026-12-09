@@ -25,6 +25,7 @@ struct PlayerAircraftDraw {
     uint8_t opacity{255};
     uint8_t palette{};
     uint32_t tint{0xffffff};
+    bool player_damage{};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;

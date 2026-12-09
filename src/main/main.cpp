@@ -466,13 +466,17 @@ int main(int argc, char** argv)try
             if(value.hd_scenery_sprites)
                 for(const auto* manifest:Frontend::hd_scenery_manifests)
                     paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
-            if(paths.empty()){result.reset();return true;}
+            std::vector<std::filesystem::path> damage_paths;
+            if(value.hd_player_damage_sprites)
+                for(const auto* manifest:Frontend::hd_player_damage_manifests)
+                    damage_paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
+            if(paths.empty() && damage_paths.empty()){result.reset();return true;}
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
             // All scene packs share hardware sprite order and ownership.
-            if(!next->load_packs(paths,&enemy_catalog))throw std::runtime_error(next->load_error());
+            if(!next->load_packs(paths,&enemy_catalog,damage_paths))throw std::runtime_error(next->load_error());
             std::cout<<(value.hd_ground_sprites || value.hd_missile_sprites || value.hd_explosion_sprites || value.hd_afterburner_sprites ||
-                         value.hd_vulcan_sprites || value.hd_targeting_sprites ||
-                         value.hd_tanker_sprites || value.hd_carrier_sprites || value.hd_ground_service_sprites || value.hd_scenery_sprites?
+                         value.hd_vulcan_sprites || value.hd_targeting_sprites || value.hd_tanker_sprites || value.hd_carrier_sprites ||
+                         value.hd_ground_service_sprites || value.hd_scenery_sprites || value.hd_player_damage_sprites?
                          "Enemy HD packs: ":"Enemy-aircraft HD pack: ")
                      <<next->supported_roots().size()<<" registered poses.\n";
             result=std::move(next);
@@ -494,7 +498,8 @@ int main(int argc, char** argv)try
             &Frontend::Settings::hd_explosion_sprites,&Frontend::Settings::hd_tanker_sprites,
             &Frontend::Settings::hd_carrier_sprites,&Frontend::Settings::hd_ground_service_sprites,
             &Frontend::Settings::hd_scenery_sprites,&Frontend::Settings::hd_afterburner_sprites,
-            &Frontend::Settings::hd_vulcan_sprites,&Frontend::Settings::hd_targeting_sprites};
+            &Frontend::Settings::hd_vulcan_sprites,&Frontend::Settings::hd_targeting_sprites,
+            &Frontend::Settings::hd_player_damage_sprites};
         for(auto choice:independent)settings.*choice=false;
         if(!build_enemies(settings,enemy_renderer)){
             settings.enemy_sprite_pack=0;enemy_aircraft.clear();
@@ -742,6 +747,7 @@ int main(int argc, char** argv)try
             changed.hd_afterburner_sprites!=previous.hd_afterburner_sprites ||
             changed.hd_vulcan_sprites!=previous.hd_vulcan_sprites ||
             changed.hd_targeting_sprites!=previous.hd_targeting_sprites ||
+            changed.hd_player_damage_sprites!=previous.hd_player_damage_sprites ||
             changed.hd_tanker_sprites!=previous.hd_tanker_sprites ||
             changed.hd_carrier_sprites!=previous.hd_carrier_sprites ||
             changed.hd_ground_service_sprites!=previous.hd_ground_service_sprites ||

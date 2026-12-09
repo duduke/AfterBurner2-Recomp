@@ -15,9 +15,10 @@ struct SpriteArtSelection {
     unsigned root{};
     std::optional<unsigned> palette;
     std::optional<std::array<float,2>> attachment{};
+    bool player_damage{};
     bool operator==(const SpriteArtSelection&) const = default;
-    bool matches(unsigned frame,unsigned color) const {
-        return root==frame && (!palette || *palette==color);
+    bool matches(unsigned frame,unsigned color,bool damage=false) const {
+        return player_damage==damage && root==frame && (!palette || *palette==color);
     }
 };
 
@@ -263,6 +264,61 @@ public:
         if(read_row(roots,0x2753e,8) && read_row(roots,0x2755e,8))
             register_family(roots,0x11ea0,9,0,0xf1,false,SpriteOwner::target_lock);
 
+        // $F528 and $F5C0 choose the intact player damage cels. The
+        // latter table is also read by enemy handlers, so require ownership.
+        roots.clear();
+        valid=true;
+        constexpr unsigned damage_columns[]{11,11,11,11,6};
+        for(unsigned pitch=0;pitch<5;++pitch){
+            valid=read_row(roots,pointer(0x2b9ae + pitch*4),damage_columns[pitch]) && valid;
+            valid=read_row(roots,pointer(0x34be0+pitch*4),25) && valid;
+        }
+        const auto register_damage=[&](unsigned expected_root,size_t count,unsigned palette,
+                SpriteOwner owner=SpriteOwner::player_damage){
+            const size_t start=frames.size();
+            register_family(roots,expected_root,count,0,palette,true,owner);
+            // Each distance record has its own authored image and registration.
+            for(size_t i=start;i<frames.size();++i)frames[i].root=frames[i].address;
+        };
+        if(valid)register_damage(0x10000,50,0xf2);
+
+        // The first trajectory in each $E89E variant contains the player
+        // fuselage and impact effects. Only palette $15 marks fuselage cels.
+        roots.clear();
+        for(unsigned variant=0;variant<2;++variant){
+            const unsigned trajectory=pointer(pointer(0xe89e + variant*4));
+            for(unsigned entry=trajectory;trajectory && entry+8<=main.size();){
+                const auto marker=word(main,entry);
+                if(marker==0xffff)break;
+                if(marker==0xeeee){entry+=2;continue;}
+                if(main[entry+4]==0x15)read_row(roots,entry,1);
+                entry+=8;
+            }
+        }
+        register_damage(0x1c820,3,0x15);
+
+        // Only the sparse spark cels on the four $F766 companion tracks
+        // get an additive metal fragment. The fire sprites remain in place.
+        roots.clear();
+        for(unsigned variant=0;variant<2;++variant){
+            const unsigned table=pointer(0xe89e + variant*4);
+            if(!table)continue;
+            for(unsigned track=1;track<=4;++track){
+                unsigned entry=pointer(table+track*4);
+                for(unsigned i=0;entry && entry+16<=main.size() && i<256;++i){
+                    const auto marker=word(main,entry);
+                    if(marker==0xffff)break;
+                    if(marker==0xeeee){entry+=2;continue;}
+                    const auto frame=pointer(entry);
+                    if(main[entry+4]==0xa2 &&
+                        (frame==0x18960 || frame==0x189b0 || frame==0x19090 || frame==0x190e0))
+                        read_row(roots,entry,1);
+                    entry+=16;
+                }
+            }
+        }
+        register_damage(0x19090,4,0xa2,SpriteOwner::player_debris);
+
         unsigned projectile=0;
         for (const auto& pose:projectile_art.entries())
             register_family({&pose.root,1},pose.root,1,++projectile);
@@ -272,9 +328,11 @@ public:
         });
     }
 
-    bool contains(unsigned root, unsigned address, unsigned width = 0, unsigned height = 0) const {
+    bool contains(unsigned root, unsigned address, unsigned width = 0, unsigned height = 0,
+            bool player_damage=false, std::optional<unsigned> palette={}) const {
         return std::any_of(frames.begin(), frames.end(), [&](const Frame& frame) {
-            return frame.root == root && frame.address == address &&
+            return player_crash_art(frame.required_owner)==player_damage &&
+                (!player_damage || palette==frame.palette) && frame.root == root && frame.address == address &&
                 (!width || frame.width == width) && (!height || frame.height == height);
         });
     }
@@ -287,7 +345,8 @@ public:
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d, unsigned top,
             unsigned bottom, int anchor, std::span<const SpriteArtSelection> selections,
-            SpriteOwner owner=SpriteOwner::unknown,unsigned selected_frame=0,SpriteShift shift={}) const {
+            SpriteOwner owner=SpriteOwner::unknown,unsigned selected_frame=0,SpriteShift shift={},
+            bool debris_overlay=false) const {
         if ((d[0] & 0xd000) || (d[3] & 0xc800) || (d[4] & 0x0800)) return {};
         const int pitch = int16_t((d[2] >> 1) | ((d[4] & 0x1000) << 3)) >> 8;
         if (!pitch) return {};
@@ -300,16 +359,28 @@ public:
                 return std::pair{frame.bank, frame.pitch} < key;
             });
         const Frame* match = nullptr;
+        const Frame* player_damage = nullptr;
+        bool ambiguous = false;
         for (auto it = first; it != frames.end() && it->bank == bank && it->pitch == stride; ++it) {
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
             if (start != offset || (it->palette && it->palette != (d[6] & 255)) ||
                 (it->required_owner!=SpriteOwner::unknown && it->required_owner!=owner) ||
                 (selected_frame && (it->projectile || it->palette || it->blank) && it->address != selected_frame)) continue;
-            if (match) return {};
-            match = &*it;
+            if(player_crash_art(it->required_owner)){
+                if((it->required_owner==SpriteOwner::player_debris)!=debris_overlay)continue;
+                if(it->address==selected_frame &&
+                    std::any_of(selections.begin(),selections.end(),[&](const auto& art){
+                        return art.matches(it->root,d[6]&255,true);
+                    }))player_damage=&*it;
+            }else{
+                ambiguous |= match!=nullptr;
+                match = &*it;
+            }
         }
         const unsigned palette=d[6]&255;
-        if (!match || !projectile_art.permits(match->projectile,palette,owner) ||
+        if(player_damage)match=player_damage;
+        else if (debris_overlay || ambiguous || !match || !projectile_art.permits(match->projectile,palette,
+                player_crash_art(owner)?SpriteOwner::object:owner) ||
             std::none_of(selections.begin(),selections.end(),[&](const auto& art){
                 return art.matches(match->root,palette);
             })) return {};
@@ -330,7 +401,8 @@ public:
         return PlayerAircraftDraw{match->address, match->width, match->height,
             leftwards ? x - int(width) + 1 : x, upwards ? y - int(height) + 1 : y,
             width, height, unsigned(clip_top), unsigned(clip_bottom),
-            backwards != leftwards, reverse_rows != upwards, 0, match->root, 0, 0, 255, uint8_t(palette)};
+            backwards != leftwards, reverse_rows != upwards, 0, match->root, 0, 0, 255,
+            uint8_t(palette), 0xffffff, player_damage!=nullptr};
     }
 };
 }

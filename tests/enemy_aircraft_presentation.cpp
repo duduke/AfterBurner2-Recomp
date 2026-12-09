@@ -360,6 +360,44 @@ void check_vulcan_and_targeting(SDL_Renderer* renderer,SDL_Surface* screen,const
     std::cout<<"Vulcan and targeting: 32 frame IDs, 55 palette registrations, transparent LODs and original shadow passed.\n";
 }
 
+void check_player_damage(const Roms& rom,const Presentation::EnemyAircraftAssets& catalog,
+        std::span<const Presentation::SpriteArtSelection> art) {
+    using namespace Presentation;
+    unsigned poses=0,breakup=0,shared=0,debris=0;
+    std::set<unsigned> frames;
+    for(const auto& selection:art)if(selection.player_damage){
+        const unsigned frame=selection.root,palette=selection.palette.value();
+        require(frames.insert(frame).second,"Duplicate player damage frame");
+        const bool overlay=palette==0xa2;
+        const auto owner=overlay?SpriteOwner::player_debris:SpriteOwner::player_damage;
+        debris+=overlay;
+        poses+=!overlay;
+        breakup+=palette==0x15;
+        for(unsigned flags=0;flags<16;++flags){
+            const auto words=descriptor(rom,frame,flags&1,flags&2,flags&4,flags&8,palette);
+            const auto draw=catalog.match(words,0,223,INT32_MIN,art,owner,frame,{},overlay);
+            require(draw && draw->player_damage && draw->frame_address==frame &&
+                draw->flip_x==bool(flags&1) && draw->flip_y==bool(flags&2),
+                "Player damage frame, LOD or reflection did not resolve");
+            for(auto owner:{SpriteOwner::unknown,SpriteOwner::object}){
+                const auto other=catalog.match(words,0,223,INT32_MIN,art,owner,frame);
+                require(!other || !other->player_damage,"Player damage art leaked onto a shared sprite");
+                if(!overlay && flags==0 && owner==SpriteOwner::object && other)++shared;
+            }
+            if(overlay){
+                const auto fire=catalog.match(words,0,223,INT32_MIN,art,owner,frame);
+                require(fire && !fire->player_damage,"Metal overlay displaced the companion effect");
+                require(!catalog.match(words,0,223,INT32_MIN,art,SpriteOwner::object,frame,{},true),
+                    "Metal overlay leaked onto a shared effect");
+            }
+            const auto missing=catalog.match(words,0,223,INT32_MIN,art,owner,0,{},overlay);
+            require(!missing || !missing->player_damage,"Damage sprite was replaced without a resolved frame ID");
+        }
+    }
+    require(poses==265 && breakup==15 && shared==15 && debris==20,"F-14 damage or shared breakup coverage is incomplete");
+    std::cout<<"F-14 damage: 265 airframe and 20 companion records, including scan/reflection combinations.\n";
+}
+
 void check_scenery_cloud_opacity(const Roms& rom) {
     Presentation::WideScene scene(rom,398);
     const std::array<Presentation::SpriteArtSelection,3> clouds{{{0x16500,{}},{0x16550,{}},{0x165a0,{}}}};
@@ -433,6 +471,11 @@ int main() try {
     for(const auto* path:Frontend::hd_targeting_manifests)manifests.emplace_back(path);
     if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
     require(combined.supported_roots().size()==447 && combined.supported_art().size()==472,"combined pack lost registered roots");
+    const std::vector<std::filesystem::path> damage_paths(std::begin(Frontend::hd_player_damage_manifests),
+        std::end(Frontend::hd_player_damage_manifests));
+    if(!combined.load_packs(manifests,&catalog,damage_paths))throw std::runtime_error(combined.load_error());
+    require(combined.supported_art().size()==757,"All scene packs did not coexist");
+    check_player_damage(rom,catalog,combined.supported_art());
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

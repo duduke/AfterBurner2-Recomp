@@ -1,0 +1,62 @@
+aircraft-pack 1
+# Additive metal art for the player crash companion tracks.
+
+pose 0x018960 "art/debris-018960.png" 0 0 528 336 88 56 0 0 0 0 6 6
+palette 0x018960 0xa2
+
+pose 0x018970 "art/debris-018970.png" 0 0 288 168 48 28 0 0 0 0 6 6
+palette 0x018970 0xa2
+
+pose 0x018980 "art/debris-018980.png" 0 0 144 78 24 13 0 0 0 0 6 6
+palette 0x018980 0xa2
+
+pose 0x018990 "art/debris-018990.png" 0 0 96 36 16 6 0 0 0 0 6 6
+palette 0x018990 0xa2
+
+pose 0x0189a0 "art/debris-0189a0.png" 0 0 48 18 8 3 0 0 0 0 6 6
+palette 0x0189a0 0xa2
+
+pose 0x0189b0 "art/debris-0189b0.png" 0 0 624 384 104 64 0 0 0 0 6 6
+palette 0x0189b0 0xa2
+
+pose 0x0189c0 "art/debris-0189c0.png" 0 0 336 192 56 32 0 0 0 0 6 6
+palette 0x0189c0 0xa2
+
+pose 0x0189d0 "art/debris-0189d0.png" 0 0 144 90 24 15 0 0 0 0 6 6
+palette 0x0189d0 0xa2
+
+pose 0x0189e0 "art/debris-0189e0.png" 0 0 96 42 16 7 0 0 0 0 6 6
+palette 0x0189e0 0xa2
+
+pose 0x0189f0 "art/debris-0189f0.png" 0 0 48 18 8 3 0 0 0 0 6 6
+palette 0x0189f0 0xa2
+
+pose 0x019090 "art/debris-019090.png" 0 0 864 840 144 140 0 0 0 0 6 6
+palette 0x019090 0xa2
+
+pose 0x0190a0 "art/debris-0190a0.png" 0 0 432 420 72 70 0 0 0 0 6 6
+palette 0x0190a0 0xa2
+
+pose 0x0190b0 "art/debris-0190b0.png" 0 0 240 204 40 34 0 0 0 0 6 6
+palette 0x0190b0 0xa2
+
+pose 0x0190c0 "art/debris-0190c0.png" 0 0 144 102 24 17 0 0 0 0 6 6
+palette 0x0190c0 0xa2
+
+pose 0x0190d0 "art/debris-0190d0.png" 0 0 96 48 16 8 0 0 0 0 6 6
+palette 0x0190d0 0xa2
+
+pose 0x0190e0 "art/debris-0190e0.png" 0 0 1008 840 168 140 0 0 0 0 6 6
+palette 0x0190e0 0xa2
+
+pose 0x0190f0 "art/debris-0190f0.png" 0 0 528 420 88 70 0 0 0 0 6 6
+palette 0x0190f0 0xa2
+
+pose 0x019100 "art/debris-019100.png" 0 0 288 210 48 35 0 0 0 0 6 6
+palette 0x019100 0xa2
+
+pose 0x019110 "art/debris-019110.png" 0 0 144 102 24 17 0 0 0 0 6 6
+palette 0x019110 0xa2
+
+pose 0x019120 "art/debris-019120.png" 0 0 96 48 16 8 0 0 0 0 6 6
+palette 0x019120 0xa2

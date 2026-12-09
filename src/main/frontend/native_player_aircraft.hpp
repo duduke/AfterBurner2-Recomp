@@ -136,17 +136,17 @@ class NativePlayerAircraft {
     void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width) {
         const float origin=(viewport_width-320)*0.5f;
         for(const auto& item:scene.draws) {
-            const auto found=std::find_if(pack_poses.begin(),pack_poses.end(),[&](const auto& pose){
-                return pose.root_frame_address==item.root_frame_address &&
-                    (!pose.palette || *pose.palette==item.palette);
+            const auto found=std::find_if(art_selections.begin(),art_selections.end(),[&](const auto& art){
+                return art.matches(item.root_frame_address,item.palette,item.player_damage);
             });
-            if(found==pack_poses.end())continue;
+            if(found==art_selections.end())continue;
+            const size_t pose_index=size_t(found-art_selections.begin());
+            const auto& pose=pack_poses[pose_index];
             if(!valid_scene_item(item,scene) || !item.source_width || !item.source_height ||
                item.source_width>4096 || item.source_height>4096)
                 throw std::invalid_argument("Invalid registered aircraft rectangle or ownership mask");
-            const size_t pose_index=size_t(found-pack_poses.begin());
-            const auto [sample_x,sample_y,sample_width,sample_height]=sampling_rect(*found,item);
-            const auto& bounds=found->source;
+            const auto [sample_x,sample_y,sample_width,sample_height]=sampling_rect(pose,item);
+            const auto& bounds=pose.source;
             // Clip authored source bounds in normalized native coordinates.
             // Reflection is about the ROM frame, including its padding.
             float left=(bounds.x-sample_x)/sample_width,right=(bounds.x+bounds.w-sample_x)/sample_width;
@@ -227,7 +227,8 @@ public:
     bool load_pack(const std::filesystem::path& path,const Presentation::EnemyAircraftAssets* enemies=nullptr) {
         return load_packs({&path,1},enemies);
     }
-    bool load_packs(std::span<const std::filesystem::path> paths,const Presentation::EnemyAircraftAssets* enemies) {
+    bool load_packs(std::span<const std::filesystem::path> paths,const Presentation::EnemyAircraftAssets* enemies,
+            std::span<const std::filesystem::path> damage_paths={}) {
         error.clear();
         try {
             std::vector<AircraftPose> descriptions;
@@ -235,36 +236,43 @@ public:
             std::vector<Reflections> next_reflections;
             std::vector<unsigned> next_roots;
             std::vector<Presentation::SpriteArtSelection> next_art;
-            size_t total_pixels=0;
             // Software caches four orientations. Allow the largest bundled
-            // enemy pack plus the other bundled scene packs.
-            const size_t pixel_budget=(software_renderer?176u:44u)*1024*1024;
-            for(const auto& path:paths) {
+            // enemy pack plus the other scene packs. The player damage pack
+            // has its own allowance for individually authored distance cels.
+            std::array<size_t,2> total_pixels{};
+            const size_t orientations=software_renderer?4u:1u;
+            for(size_t i=0;i<paths.size()+damage_paths.size();++i) {
+                const bool damage=i>=paths.size();
+                const auto& path=damage?damage_paths[i-paths.size()]:paths[i];
+                const size_t pixel_budget=(damage?20u:44u)*1024*1024*orientations;
                 for(auto& pose:AircraftPack::read(path)) {
                     if(pose.palette && !enemies)
                         throw std::invalid_argument("Sprite palette restrictions require a scene pack");
                     Presentation::SpriteArtSelection selection{pose.root_frame_address,pose.palette};
+                    selection.player_damage=damage;
                     for(const auto& nozzle:pose.nozzles)if(nozzle.name=="flame")
                         selection.attachment=std::array<float,2>{nozzle.native.x/pose.base_width,nozzle.native.y/pose.base_height};
                     if(std::any_of(next_art.begin(),next_art.end(),[&](const auto& prior){
-                        return prior.root==selection.root &&
+                        return prior.player_damage==damage && prior.root==selection.root &&
                             (!prior.palette || !selection.palette || prior.palette==selection.palette);
                     }))throw std::invalid_argument("Sprite packs share a pose root and palette");
-                    if(enemies && (!enemies->contains(pose.root_frame_address,pose.root_frame_address,pose.base_width,pose.base_height) ||
+                    if((damage && (!enemies || !pose.lods.empty())) ||
+                        (enemies && (!enemies->contains(pose.root_frame_address,pose.root_frame_address,
+                            pose.base_width,pose.base_height,damage,pose.palette) ||
                             std::any_of(pose.lods.begin(),pose.lods.end(),[&](const auto& lod){
                                 return !enemies->contains(pose.root_frame_address,lod.frame_address);
-                            })))
-                        throw std::invalid_argument("Enemy sprite pose or LOD does not match a supported ROM family");
+                            }))))
+                        throw std::invalid_argument("Scene sprite pose or LOD does not match a supported ROM family");
                     const auto image_path=AircraftPack::image_file(path,pose.image_path);Surface loaded;
-    #if SDL_VERSION_ATLEAST(3,4,0)
+#if SDL_VERSION_ATLEAST(3,4,0)
                     loaded.reset(SDL_LoadPNG(image_path.string().c_str()));
-    #endif
+#endif
                     if(!loaded)loaded.reset(SDL_LoadBMP(image_path.string().c_str()));
                     if(!loaded)throw std::invalid_argument("Cannot load aircraft image "+pose.image_path.string()+": "+SDL_GetError());
                     if(loaded->w<1 || loaded->h<1 || loaded->w>4096 || loaded->h>4096)
                         throw std::invalid_argument("Aircraft pack images must be at most 4096x4096");
-                    total_pixels+=size_t(loaded->w)*loaded->h*(software_renderer?4u:1u);
-                    if(total_pixels>pixel_budget)throw std::invalid_argument("Aircraft pack exceeds renderer texture pixel budget");
+                    total_pixels[damage]+=size_t(loaded->w)*loaded->h*orientations;
+                    if(total_pixels[damage]>pixel_budget)throw std::invalid_argument("Aircraft pack exceeds renderer texture pixel budget");
                     if(pose.source.x+pose.source.w>loaded->w || pose.source.y+pose.source.h>loaded->h)
                         throw std::invalid_argument("Aircraft source rectangle is outside its image");
                     Surface rgba(SDL_ConvertSurface(loaded.get(),SDL_PIXELFORMAT_RGBA32));
@@ -281,7 +289,7 @@ public:
                             for(unsigned c=0;c<3;++c)pixel[c]=uint8_t((unsigned(pixel[c])*alpha+127u)/255u);
                         }
                     }
-                    const bool blank=enemies && enemies->blank(pose.root_frame_address);
+                    const bool blank=enemies && !damage && enemies->blank(pose.root_frame_address);
                     if(blank ? nonempty : (!nonempty || !transparent))
                         throw std::invalid_argument(blank?"Blank arcade frame requires transparent art":
                             "Aircraft source requires a nonempty silhouette and transparent background");
