@@ -203,6 +203,9 @@ Antigravity design. The game places the fuselage and wing sprites, flips the
 same wing for the opposite side, and chooses among the ten boom cels using the
 original refueling sequence. The [carrier pack](../assets/rearm/antigravity-v1/carrier.aircraft)
 uses one HD hull texture registered to all five arcade distance frames.
+The 1920×944 carrier artwork adds weathered deck plating, cable anchors,
+catwalks, bridge glazing, radar bracing, and hull vents. Its transparent
+bounds and all five native pivots retain the previous registration.
 These options apply to the arcade sprites, including stages that reuse them.
 Custom-stage packages can also supply their own deck artwork.
 
