@@ -93,6 +93,7 @@ struct Settings {
     bool hd_player_sprite{},hd_ground_sprites{},hd_missile_sprites{},hd_explosion_sprites{},hd_afterburner_sprites{};
     bool hd_vulcan_sprites{},hd_targeting_sprites{};
     bool hd_player_damage_sprites{};
+    bool detailed_horizon{},detailed_shadows{};
     unsigned enemy_sprite_pack{};
     bool clouds{},trails{},explosions{},afterburner{};
     unsigned lives{},difficulty{1};
@@ -168,6 +169,10 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         if(line=="hd-targeting-sprites=0")result.hd_targeting_sprites=false;
         if(line=="hd-player-damage-sprites=1")result.hd_player_damage_sprites=true;
         if(line=="hd-player-damage-sprites=0")result.hd_player_damage_sprites=false;
+        if(line=="detailed-horizon=1")result.detailed_horizon=true;
+        if(line=="detailed-horizon=0")result.detailed_horizon=false;
+        if(line=="detailed-shadows=1")result.detailed_shadows=true;
+        if(line=="detailed-shadows=0")result.detailed_shadows=false;
         if (line=="scaling=nearest") result.scaling=Scaling::nearest;
         else if (line=="scaling=linear") result.scaling=Scaling::linear;
         else if (line=="scaling=integer") result.scaling=Scaling::integer;
@@ -224,6 +229,8 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nhd-vulcan-sprites=" << settings.hd_vulcan_sprites
          << "\nhd-targeting-sprites=" << settings.hd_targeting_sprites
          << "\nhd-player-damage-sprites=" << settings.hd_player_damage_sprites
+         << "\ndetailed-horizon=" << settings.detailed_horizon
+         << "\ndetailed-shadows=" << settings.detailed_shadows
          << "\nenemy-sprite-pack=" << enemy_sprite_packs[settings.enemy_sprite_pack].key
          << "\nhud=" << hud_keys[static_cast<unsigned>(settings.hud)] << "\nhud-atlas=" << settings.hud_atlas
          << "\ncrt=" << crt_keys[static_cast<unsigned>(settings.crt)] << "\ncrt-scanlines=" << settings.crt_scanlines << "\ncrt-mask=" << settings.crt_mask

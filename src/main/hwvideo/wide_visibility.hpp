@@ -252,6 +252,7 @@ class WideVisibility {
         if(handler==0x7bb6)return SpriteOwner::target_lock;
         if(handler==0xe8d0 || handler==0xe94e)return SpriteOwner::player_damage;
         if(handler==0xf766)return SpriteOwner::player_debris;
+        if(handler==0x9c9e)return SpriteOwner::player_shadow;
         return SpriteOwner::object;
     }
     void latch(const Host& h){

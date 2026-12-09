@@ -1,6 +1,7 @@
 #pragma once
 #include "hwvideo/scene_snapshot.hpp"
 #include "hwvideo/ground_horizon.hpp"
+#include "hwvideo/environment_detail.hpp"
 #include "hwvideo/hud_scene.hpp"
 #include "hwvideo/player_aircraft.hpp"
 #include "hwvideo/aircraft_exhaust.hpp"
@@ -47,6 +48,13 @@ public:
         fragments.clear();hud_clips.clear();hud_raw.clear();hud_occlusion_pixels.clear();
         player_draws.clear();player_visibility.clear();clear_enemies();player_bank.clear();exhaust_aligned=false;
         last_frame=0;last_ns=0;loaded_tile_gen=loaded_palette_gen=0;ready=false;primary_frame_open=false;
+    }
+    void environment_detail(bool horizon,bool shadows){
+        if(horizon!=detailed_horizon || shadows!=detailed_shadows){
+            detailed_horizon=horizon;
+            detailed_shadows=shadows;
+            reset();
+        }
     }
     void aircraft_exhaust(std::function<std::optional<AircraftExhaust>(const PlayerAircraftDraw&)> lookup){
         exhaust_lookup=std::move(lookup);
@@ -144,6 +152,8 @@ private:
     std::optional<std::array<AttachedFlame,2>> hd_exhaust_pair;
     bool hd_exhaust_enabled{};
     bool exhaust_aligned{};
+    bool detailed_horizon{},detailed_shadows{};
+    EnvironmentDetail environment;
     std::array<bool,224> seen{};uint64_t last_frame{},last_ns{},loaded_tile_gen{},loaded_palette_gen{};bool ready{};
     bool last_original_hud{true};
     bool primary_frame_open{};unsigned primary_options{};
@@ -225,6 +235,13 @@ private:
         const bool boost=full_throttle_flame(c.mode,c.throttle);
         if(player_enabled)bank=replace_player(bank,c,boost,original_hud);
         const bool hd_enemies=!enemy_selections.empty() && prepare_enemies(bank,c,original_hud,boost);
+        const bool grounded_shadows=detailed_shadows && c.mode==0x10;
+        const bool horizon_detail=detailed_horizon && c.road_control==4;
+        if(horizon_detail || grounded_shadows)
+            environment.prepare(ground,assets,bank,sprite_rom,anchors,c.top,c.bottom,w,-int(margin),
+                uint8_t(c.roll),horizon_detail,grounded_shadows,[&](unsigned slot){
+                    return anchors.empty()?c.sprite_identity[slot].owner:c.extended_sprites[slot].identity.owner;
+                });
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             const unsigned i=y*w+unsigned(x+int(margin));
             if(hd_enemies && enemy_slots[slot]>=0){
@@ -235,8 +252,18 @@ private:
             raw[i]=word;
             if(kind==Effect::afterburner&&!boost)kind=Effect::opaque;
             const bool visible=(1<<((word>>12)&3))>priority[i];
-            const unsigned pen=!visible?indices[i]:(word&0x400f)==0x400a?indices[i]+palette.num_entries():word&0xfff;
-            append_fragment(row_fragments[y],row_heads[i],{colors[pen],UINT32_MAX,uint32_t(!visible?Effect::background:(word&0x400f)==0x400a?Effect::shadow:kind),word});
+            const bool shadow=visible && (word&0x400f)==0x400a;
+            const unsigned pen=!visible?indices[i]:shadow?indices[i]+palette.num_entries():word&0xfff;
+            uint32_t color=colors[pen];
+            if(visible && !shadow && horizon_detail)color=environment.horizon_color(color,slot,word&15,x,y);
+            if(visible && grounded_shadows){
+                const auto identity=anchors.empty()?c.sprite_identity[slot]:c.extended_sprites[slot].identity;
+                if(identity.owner==SpriteOwner::missile_shadow)color=environment.missile_color(colors[indices[i]],color,i);
+                // Sea surface patches are a sprite layer over the road fill.
+                else if(!shadow && identity.frame>=0x15f60 && identity.frame<=0x16180)
+                    color=environment.water_color(color,i);
+            }
+            append_fragment(row_fragments[y],row_heads[i],{color,UINT32_MAX,uint32_t(!visible?Effect::background:shadow?Effect::shadow:kind),word});
         },-int(margin),int(w-margin)-1,anchors,exhaust_shifts);
         if(hd_exhaust_pair) {
             // An aligned flame is painted over the already-authored aircraft
@@ -248,10 +275,16 @@ private:
         }
         for(unsigned i=c.top*w;i<(c.bottom+1)*w;++i){
             background[i]=colors[indices[i]];const auto word=raw[i];
+            if(grounded_shadows)background[i]=environment.ground_color(background[i],i,indices[i],priority[i]);
             const bool visible=word!=0xffff&&(1<<((word>>12)&3))>priority[i];
             const bool shadow=visible&&(word&0x400f)==0x400a;
-            protection[i]=(!visible&&priority[i])||shadow;sprites[i]=visible&&!shadow?colors[word&0xfff]:0;
-            if(shadow){indices[i]+=palette.num_entries();background[i]=colors[indices[i]];}
+            protection[i]=(!visible&&priority[i])||shadow;
+            sprites[i]=visible&&!shadow?
+                ((horizon_detail||grounded_shadows)?row_fragments[i/w][row_heads[i]].color:colors[word&0xfff]):0;
+            if(shadow){
+                indices[i]+=palette.num_entries();
+                background[i]=grounded_shadows?row_fragments[i/w][row_heads[i]].color:colors[indices[i]];
+            }
             else if(visible)indices[i]=word&0xfff;
         }
         profile_charge(2,phase_started);

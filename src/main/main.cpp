@@ -569,7 +569,8 @@ int main(int argc, char** argv)try
     uint64_t last_sprite_frame=UINT64_MAX;
     auto last_sprite_filter=Frontend::SpriteFilter::none;
     const auto configure_sprite_texture=[&](const Frontend::Settings& value) {
-        const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||enemy_renderer;
+        const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||
+            enemy_renderer||value.detailed_horizon||value.detailed_shadows;
         if(detached && (!wide_renderer || wide_renderer->view().width!=Frontend::viewport_width(value)))
             wide_renderer=std::make_unique<Presentation::WideScene>(game.current_rom(),Frontend::viewport_width(value));
         if(!detached)wide_renderer.reset();
@@ -594,6 +595,7 @@ int main(int argc, char** argv)try
             wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
             wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
+            wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows);
         }
 
         if(accelerated_sprites()) {last_sprite_frame=UINT64_MAX;return true;}
@@ -630,6 +632,7 @@ int main(int argc, char** argv)try
         wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
         wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
+        wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows);
     };
     Frontend::NativePractice practice;
     menu->practice_allowed=recording_path.empty();

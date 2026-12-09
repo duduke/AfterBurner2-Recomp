@@ -114,6 +114,15 @@ int main(int argc,char** argv) try {
             menu.settings.hd_explosion_sprites,"F-14 damage toggle changed player or explosion art");
         enter(menu,"F-14 DAMAGE & CRASH");
         require(!menu.settings.hd_player_damage_sprites,"F-14 damage art could not be disabled");
+        require(!menu.settings.detailed_horizon && !menu.settings.detailed_shadows,
+            "Environment details should default to Original");
+        enter(menu,"ROLLING HORIZON");
+        require(menu.settings.detailed_horizon && !menu.settings.detailed_shadows,
+            "Rolling Horizon changed the shadow detail setting");
+        enter(menu,"CAST SHADOWS");
+        enter(menu,"ROLLING HORIZON");
+        require(!menu.settings.detailed_horizon && menu.settings.detailed_shadows,
+            "Turning off Rolling Horizon changed Cast Shadows");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

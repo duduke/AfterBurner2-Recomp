@@ -152,6 +152,8 @@ public:
             else if(row.id==10)changed.hd_vulcan_sprites=!changed.hd_vulcan_sprites;
             else if(row.id==11)changed.hd_targeting_sprites=!changed.hd_targeting_sprites;
             else if(row.id==12)changed.hd_player_damage_sprites=!changed.hd_player_damage_sprites;
+            else if(row.id==13)changed.detailed_horizon=!changed.detailed_horizon;
+            else if(row.id==14)changed.detailed_shadows=!changed.detailed_shadows;
             else changed.enemy_sprite_pack=unsigned((int(settings.enemy_sprite_pack)+enemy_sprite_pack_count+direction)%enemy_sprite_pack_count);
             change(changed);
         } else if(in_video() || current==Page::diagnostics){
@@ -412,6 +414,8 @@ private:
             setting(10,"VULCAN TRACERS",settings.hd_vulcan_sprites?"HD":"ORIGINAL");
             setting(11,"TARGETING SPRITES",settings.hd_targeting_sprites?"HD":"ORIGINAL");
             setting(12,"F-14 DAMAGE & CRASH",settings.hd_player_damage_sprites?"HD":"ORIGINAL");
+            setting(13,"ROLLING HORIZON",settings.detailed_horizon?"DETAILED":"ORIGINAL");
+            setting(14,"CAST SHADOWS",settings.detailed_shadows?"DETAILED":"ORIGINAL");
             back();break;
         case Page::effects:
             setting(2,"CLOUDS",settings.clouds?"TRANSLUCENT":"OPAQUE");setting(3,"TRAILS",settings.trails?"TRANSLUCENT":"OPAQUE");

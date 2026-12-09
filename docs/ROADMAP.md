@@ -170,6 +170,9 @@ the decoder needs extending; in a data table it's expected.
 
 ## Current checkpoint (2026-10-31)
 
+- 2026-12-09: [Detailed Rolling Horizon and Cast Shadows](SPRITE_REPLACEMENT.md#detailed-rolling-horizon-and-cast-shadows)
+  add stage-colored haze and ground-projected player and missile shadow detail.
+
 - 2026-12-09: The [HD F-14 crash pack](SPRITE_REPLACEMENT.md#hd-f-14-damage-and-crash)
   adds 265 airframe frames and 20 metal debris overlays under one toggle.
   [Validation](ENGINE_NOTES.md#hd-f-14-damage-and-crash-sprites-2026-12-09)

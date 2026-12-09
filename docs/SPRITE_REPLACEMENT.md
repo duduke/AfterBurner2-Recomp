@@ -325,6 +325,22 @@ works independently of **Player Aircraft** and **Explosions**. When both crash
 and explosion replacements are enabled, the damage pack supplies the player
 fuselage while the explosion pack continues to supply fire, smoke and debris.
 
+## Detailed rolling horizon and cast shadows
+
+**Settings → Graphics → Sprite Replacements** has separate **Rolling
+Horizon** and **Cast Shadows** options. Both default to **Original**.
+
+The detailed horizon adds layered haze and fine streaks to the 32 ROM
+horizon frames. The detail follows the roll and uses the live arcade palette
+so the atmosphere takes on each stage's colors. The existing Ground setting
+still controls sky and ground correction.
+
+Detailed shadows add a soft, F-14-shaped silhouette to the road and original
+sea surface beneath the player. The silhouette is projected from the player
+marker onto the ground-facing side of the horizon. Missile shadows retain
+their hardware footprint with softer edges. The original marker, targeting
+sprites, and sprite priority all follow their existing rendering rules.
+
 ## Remaining work
 
 - Review silhouette and shading in motion.

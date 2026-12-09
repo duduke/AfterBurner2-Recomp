@@ -102,6 +102,12 @@ int main() try {
         require(Frontend::save_settings(path,damage) && Frontend::load_settings(path,true)==damage,
             "F-14 damage toggle did not round trip");
     }
+    for(bool horizon:{false,true})for(bool shadows:{false,true}){
+        auto detail=chosen;
+        detail.detailed_horizon=horizon;detail.detailed_shadows=shadows;
+        require(Frontend::save_settings(path,detail) && Frontend::load_settings(path,true)==detail,
+            "Horizon and shadow detail did not round trip independently");
+    }
     for(bool hd:{false,true}){
         auto flames=chosen;flames.hd_afterburner_sprites=hd;
         require(Frontend::save_settings(path,flames) && Frontend::load_settings(path,true)==flames,

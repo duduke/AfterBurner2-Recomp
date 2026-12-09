@@ -16852,3 +16852,22 @@ clips included all three breakup cels, all four metal cels and 12 frames
 with the fuselage, metal and effects together. The frame interval was
 16,768,000 ns throughout the capture. No regression suites were rerun for
 this final art and playback review.
+
+### Detailed rolling horizon and cast shadows (2026-12-09)
+
+The optional horizon pass shades the visible Main `$11000` sprite family
+using the current palette and the `$33E98` roll direction. Marker pens,
+coverage, and indices remain available to the original Ground correction.
+
+The passive observer distinguishes the player marker handler `$9C9E` and
+the paired missile shadow handlers `$1500C/$15026`. The player silhouette
+is projected onto the ground-facing side of the published strip. Its sky
+and ground marker pens determine the orientation through bank transitions. The missile
+penumbra is derived from the published sprite footprints. The road fill and
+the original sea-surface cels receive the painted shadow under the existing
+sprite priority rules. The two presentation settings default to Original.
+
+Directed real-ROM replays starting in Stages 1 and 7 matched 4,620 native
+RGB, PCM, and time samples against a separate board. The steep-bank Stage 1
+comparison retained 544,308 sampled sky pixels exactly while showing the
+shadow on the water side. Both replays also observed missile shadows.
