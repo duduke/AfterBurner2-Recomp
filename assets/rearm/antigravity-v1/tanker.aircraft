@@ -1,14 +1,14 @@
 aircraft-pack 1
 # Fuselage, mirrored wing, and ten independent boom animation cels.
-pose 0x01d770 "art/sub_01d770.png" 0 0 1216 768 152 96 608 384 76 48 8 8
-pose 0x01d780 "art/sub_01d780.png" 0 0 1536 432 192 54 768 216 96 27 8 8
-pose 0x01d790 "art/sub_01d790.png" 0 0 256 336 32 42 128 168 16 21 8 8
-pose 0x01d7a0 "art/sub_01d7a0.png" 0 0 256 336 32 42 128 168 16 21 8 8
-pose 0x01d7b0 "art/sub_01d7b0.png" 0 0 256 336 32 42 128 168 16 21 8 8
-pose 0x01d7c0 "art/sub_01d7c0.png" 0 0 256 336 32 42 128 168 16 21 8 8
-pose 0x01d7d0 "art/sub_01d7d0.png" 0 0 256 336 32 42 128 168 16 21 8 8
-pose 0x01d7e0 "art/sub_01d7e0.png" 0 0 256 416 32 52 128 208 16 26 8 8
-pose 0x01d7f0 "art/sub_01d7f0.png" 0 0 256 512 32 64 128 256 16 32 8 8
-pose 0x01d800 "art/sub_01d800.png" 0 0 256 640 32 80 128 320 16 40 8 8
-pose 0x01d810 "art/sub_01d810.png" 0 0 256 640 32 80 128 320 16 40 8 8
-pose 0x01d820 "art/sub_01d820.png" 0 0 256 640 32 80 128 320 16 40 8 8
+pose 0x01d770 "art/sub_01d770-detailed.png" 0 0 1216 768 152 96 608 384 76 48 8 8
+pose 0x01d780 "art/sub_01d780-detailed.png" 0 0 1536 432 192 54 768 216 96 27 8 8
+pose 0x01d790 "art/sub_01d790-detailed.png" 0 0 256 336 32 42 128 168 16 21 8 8
+pose 0x01d7a0 "art/sub_01d7a0-detailed.png" 0 0 256 336 32 42 128 168 16 21 8 8
+pose 0x01d7b0 "art/sub_01d7b0-detailed.png" 0 0 256 336 32 42 128 168 16 21 8 8
+pose 0x01d7c0 "art/sub_01d7c0-detailed.png" 0 0 256 336 32 42 128 168 16 21 8 8
+pose 0x01d7d0 "art/sub_01d7d0-detailed.png" 0 0 256 336 32 42 128 168 16 21 8 8
+pose 0x01d7e0 "art/sub_01d7e0-detailed.png" 0 0 256 416 32 52 128 208 16 26 8 8
+pose 0x01d7f0 "art/sub_01d7f0-detailed.png" 0 0 256 512 32 64 128 256 16 32 8 8
+pose 0x01d800 "art/sub_01d800-detailed.png" 0 0 256 640 32 80 128 320 16 40 8 8
+pose 0x01d810 "art/sub_01d810-detailed.png" 0 0 256 640 32 80 128 320 16 40 8 8
+pose 0x01d820 "art/sub_01d820-detailed.png" 0 0 256 640 32 80 128 320 16 40 8 8
