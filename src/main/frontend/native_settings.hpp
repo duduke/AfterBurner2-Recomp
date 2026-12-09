@@ -48,6 +48,7 @@ inline constexpr EnemySpritePack enemy_sprite_packs[]{
 };
 inline constexpr int enemy_sprite_pack_count=sizeof(enemy_sprite_packs)/sizeof(*enemy_sprite_packs);
 inline constexpr const char* hd_player_manifest="assets/player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft";
+inline constexpr const char* hd_arcade_overlays_manifest="assets/projectile-effects/arcade-overlays-v1/arcade-overlays.aircraft";
 inline constexpr const char* hd_scenery_manifests[]{
     "assets/scenery/antigravity-v1/foliage-a.aircraft",
     "assets/scenery/antigravity-v1/foliage-b.aircraft",
@@ -93,6 +94,7 @@ struct Settings {
     bool hd_player_sprite{},hd_ground_sprites{},hd_missile_sprites{},hd_explosion_sprites{},hd_afterburner_sprites{};
     bool hd_vulcan_sprites{},hd_targeting_sprites{};
     bool hd_player_damage_sprites{};
+    bool hd_arcade_overlays{};
     bool detailed_horizon{},detailed_shadows{};
     unsigned enemy_sprite_pack{};
     bool clouds{},trails{},explosions{},afterburner{};
@@ -169,6 +171,8 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         if(line=="hd-targeting-sprites=0")result.hd_targeting_sprites=false;
         if(line=="hd-player-damage-sprites=1")result.hd_player_damage_sprites=true;
         if(line=="hd-player-damage-sprites=0")result.hd_player_damage_sprites=false;
+        if(line=="hd-arcade-overlays=1")result.hd_arcade_overlays=true;
+        if(line=="hd-arcade-overlays=0")result.hd_arcade_overlays=false;
         if(line=="detailed-horizon=1")result.detailed_horizon=true;
         if(line=="detailed-horizon=0")result.detailed_horizon=false;
         if(line=="detailed-shadows=1")result.detailed_shadows=true;
@@ -229,6 +233,7 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nhd-vulcan-sprites=" << settings.hd_vulcan_sprites
          << "\nhd-targeting-sprites=" << settings.hd_targeting_sprites
          << "\nhd-player-damage-sprites=" << settings.hd_player_damage_sprites
+         << "\nhd-arcade-overlays=" << settings.hd_arcade_overlays
          << "\ndetailed-horizon=" << settings.detailed_horizon
          << "\ndetailed-shadows=" << settings.detailed_shadows
          << "\nenemy-sprite-pack=" << enemy_sprite_packs[settings.enemy_sprite_pack].key

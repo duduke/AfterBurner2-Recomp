@@ -273,14 +273,14 @@ public:
             valid=read_row(roots,pointer(0x2b9ae + pitch*4),damage_columns[pitch]) && valid;
             valid=read_row(roots,pointer(0x34be0+pitch*4),25) && valid;
         }
-        const auto register_damage=[&](unsigned expected_root,size_t count,unsigned palette,
+        const auto register_distance_cels=[&](unsigned expected_root,size_t count,unsigned palette,
                 SpriteOwner owner=SpriteOwner::player_damage){
             const size_t start=frames.size();
             register_family(roots,expected_root,count,0,palette,true,owner);
             // Each distance record has its own authored image and registration.
             for(size_t i=start;i<frames.size();++i)frames[i].root=frames[i].address;
         };
-        if(valid)register_damage(0x10000,50,0xf2);
+        if(valid)register_distance_cels(0x10000,50,0xf2);
 
         // The first trajectory in each $E89E variant contains the player
         // fuselage and impact effects. Only palette $15 marks fuselage cels.
@@ -295,7 +295,7 @@ public:
                 entry+=8;
             }
         }
-        register_damage(0x1c820,3,0x15);
+        register_distance_cels(0x1c820,3,0x15);
 
         // Only the sparse spark cels on the four $F766 companion tracks
         // get an additive metal fragment. The fire sprites remain in place.
@@ -317,7 +317,15 @@ public:
                 }
             }
         }
-        register_damage(0x19090,4,0xa2,SpriteOwner::player_debris);
+        register_distance_cels(0x19090,4,0xa2,SpriteOwner::player_debris);
+
+        // $13260 supplies Mission Complete; $13418 reads eight Game Over
+        // slots through $13666. Both E slots share the same distance cels.
+        roots={pointer(0x13262)};
+        register_distance_cels(0x1cf50,1,0xf4,SpriteOwner::unknown);
+        roots.clear();
+        if(read_row(roots,0x13666,8))
+            register_distance_cels(0x1ea10,7,0xf4,SpriteOwner::unknown);
 
         unsigned projectile=0;
         for (const auto& pose:projectile_art.entries())

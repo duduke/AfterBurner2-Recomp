@@ -102,6 +102,11 @@ int main() try {
         require(Frontend::save_settings(path,damage) && Frontend::load_settings(path,true)==damage,
             "F-14 damage toggle did not round trip");
     }
+    for(bool hd:{false,true}){
+        auto overlay=chosen;overlay.hd_arcade_overlays=hd;
+        require(Frontend::save_settings(path,overlay) && Frontend::load_settings(path,true)==overlay,
+            "Arcade Overlays toggle did not round trip");
+    }
     for(bool horizon:{false,true})for(bool shadows:{false,true}){
         auto detail=chosen;
         detail.detailed_horizon=horizon;detail.detailed_shadows=shadows;

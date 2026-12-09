@@ -123,6 +123,10 @@ int main(int argc,char** argv) try {
         enter(menu,"ROLLING HORIZON");
         require(!menu.settings.detailed_horizon && menu.settings.detailed_shadows,
             "Turning off Rolling Horizon changed Cast Shadows");
+        require(!menu.settings.hd_arcade_overlays,"Arcade overlays should default to Original");
+        enter(menu,"ARCADE OVERLAYS");
+        require(menu.settings.hd_arcade_overlays && menu.settings.detailed_shadows && menu.settings.hd_player_sprite,
+            "Arcade Overlays changed another presentation setting");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

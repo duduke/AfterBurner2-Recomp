@@ -341,6 +341,19 @@ marker onto the ground-facing side of the horizon. Missile shadows retain
 their hardware footprint with softer edges. The original marker, targeting
 sprites, and sprite priority all follow their existing rendering rules.
 
+## HD arcade overlays
+
+Enable **Arcade Overlays** under **Settings → Graphics → Sprite
+Replacements** to use the HD Mission Complete and Game Over artwork.
+The [pack](../assets/projectile-effects/arcade-overlays-v1/) includes five
+Mission Complete frames and 35 Game Over frames across seven unique letter
+glyphs at five distances. The two E slots share their artwork.
+
+The renderer uses the native sprite positions, visibility, order and distance
+selection. Each visible row samples the corresponding live arcade palette
+color, including the animated color bands in Game Over. The default is
+**Original**.
+
 ## Remaining work
 
 - Review silhouette and shading in motion.

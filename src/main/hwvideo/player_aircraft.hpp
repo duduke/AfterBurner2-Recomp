@@ -26,10 +26,12 @@ struct PlayerAircraftDraw {
     uint8_t palette{};
     uint32_t tint{0xffffff};
     bool player_damage{};
+    size_t row_tint_offset{SIZE_MAX};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;
     std::span<const uint8_t> visibility;
+    std::span<const uint32_t> row_tints{};
 };
 struct ExhaustPoint {float x{},y{};};
 struct ExhaustNozzle {ExhaustPoint native,art;};

@@ -16871,3 +16871,18 @@ Directed real-ROM replays starting in Stages 1 and 7 matched 4,620 native
 RGB, PCM, and time samples against a separate board. The steep-bank Stage 1
 comparison retained 544,308 sampled sky pixels exactly while showing the
 shadow on the water side. Both replays also observed missile shadows.
+
+### HD Arcade Overlays (2026-12-09)
+
+Mission Complete uses Main `$13260` and five distance cels rooted at
+`sub_01cf50`. Game Over uses Main `$13418` and the glyph table at
+`$13666`. Its eight positions reuse E, giving seven distinct glyphs
+with five distance cels each. The frontend registers the 40 physical cel
+addresses selected by Sub `$9E4`, follows the hardware reflection and
+zoom, and shades the HD art by sampling the visible face pens in live
+palette `$F4`. Main `$1329E` continues to drive the palette animation.
+
+A Stage 23 landing and a Stage 8 loss replay matched 4,009 native RGB,
+PCM, and timing samples between Original and HD. Each replay exercised
+four distance levels. The sprite presentation regression rendered all
+40 registered cels, covering the fifth distance level for both overlays.

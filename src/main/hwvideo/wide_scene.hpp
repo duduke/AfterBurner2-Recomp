@@ -115,7 +115,7 @@ public:
         if(frame!=last_frame)throw std::logic_error("Primary frame completion mismatch");
         ready=std::all_of(seen.begin(),seen.end(),[](bool x){return x;});flatten();primary_frame_open=false;
     }
-    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},exhaust_aligned,{enemy_draws,enemy_visibility},{exhaust_draws,enemy_visibility}};}
+    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},exhaust_aligned,{enemy_draws,enemy_visibility,enemy_row_tints},{exhaust_draws,enemy_visibility}};}
     void profile_scene(bool enabled){profile_enabled=enabled;}
     const std::array<double,4>& profile_counters()const{return profile_costs;}
 private:
@@ -141,8 +141,9 @@ private:
     std::vector<SpriteArtSelection> enemy_selections;
     std::vector<PlayerAircraftDraw> enemy_draws,exhaust_draws;
     std::vector<uint8_t> enemy_visibility;
+    std::vector<uint32_t> enemy_row_tints;
     std::vector<int> enemy_slots,debris_slots,front_native;
-    void clear_enemies(){enemy_draws.clear();exhaust_draws.clear();enemy_visibility.clear();}
+    void clear_enemies(){enemy_draws.clear();exhaust_draws.clear();enemy_visibility.clear();enemy_row_tints.clear();}
     bool player_enabled{};
     unsigned player_translucent_effects{};
     std::vector<unsigned> player_supported_roots;
@@ -303,6 +304,23 @@ private:
             return art.attachment;
         return {};
     }
+    void overlay_palette(PlayerAircraftDraw& draw,std::span<const uint8_t> descriptor,std::span<const int> anchor) {
+        // Preserve the live arcade palette sweep by reading the face pen of
+        // each displayed row of this exact distance record. Letter outlines
+        // stay authored, while the moving color bands follow the native cel.
+        std::array<std::array<unsigned,15>,224> pens{};
+        decode(descriptor,sprite_rom,draw.top,draw.bottom,assets,[&](int,unsigned y,uint16_t raw,Effect){
+            ++pens[y][raw&15];
+        },-int(margin),int(w-margin)-1,anchor);
+        draw.row_tint_offset=enemy_row_tints.size();
+        const bool mission=draw.frame_address>=0x1cf50 && draw.frame_address<=0x1cf90;
+        unsigned pen=3;
+        for(unsigned y=draw.top;y<=draw.bottom;++y){
+            const auto dominant=std::max_element(pens[y].begin()+(mission?3:1),pens[y].begin()+(mission?10:14));
+            if(*dominant)pen=unsigned(dominant-pens[y].begin());
+            enemy_row_tints.push_back(colors[0xf40+pen]&0xffffff);
+        }
+    }
     bool prepare_enemies(std::span<const uint8_t> bank,const SceneClip& clip,bool original_hud,bool boost){
         const unsigned top=clip.top,bottom=clip.bottom;
         enemy_slots.assign(bank.size()/16,-1);
@@ -331,6 +349,9 @@ private:
             auto draw=enemy_assets.match(d,attached?0:top,attached?223:bottom,
                 anchor,enemy_selections,identity.owner,identity.frame,shift);
             if(draw){
+                if(draw->palette==0xf4)
+                    overlay_palette(*draw,bank.subspan(slot*16,16),anchors.empty()?
+                        std::span<const int>{}:std::span<const int>{anchors}.subspan(slot,1));
                 // Bracket cels have one native pen. Use its live color after the
                 // arcade palette has been applied, including changes mid-frame.
                 if(identity.owner==SpriteOwner::target_lock && draw->palette==0xf1 && draw->frame_address!=0x1e590)

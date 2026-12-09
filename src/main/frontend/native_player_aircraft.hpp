@@ -157,22 +157,32 @@ class NativePlayerAircraft {
             const float art_top=item.y+top*item.height,art_bottom=item.y+bottom*item.height;
             const auto reflected=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
             auto* texture=pack_textures[pose_index].get();
-            const unsigned red=(item.tint>>16)&255,green=(item.tint>>8)&255,blue=item.tint&255;
-            auto* modulated=software_renderer && reflected!=SDL_FLIP_NONE?
-                pack_reflections[pose_index].textures[unsigned(reflected)-1].get():texture;
-            if(!SDL_SetTextureColorMod(modulated,(red*item.opacity+127)/255,
-                (green*item.opacity+127)/255,(blue*item.opacity+127)/255) ||
-               !SDL_SetTextureAlphaMod(modulated,item.opacity))throw std::runtime_error(SDL_GetError());
+            if(item.row_tint_offset!=SIZE_MAX && (item.row_tint_offset>scene.row_tints.size() ||
+                scene.row_tints.size()-item.row_tint_offset<item.bottom-item.top+1))
+                throw std::invalid_argument("Invalid sprite palette rows");
+            const auto tint_at=[&](unsigned row){
+                return item.row_tint_offset==SIZE_MAX?item.tint:scene.row_tints[item.row_tint_offset+row-item.top];
+            };
+            const auto modulate=[&](uint32_t color){
+                auto* modulated=software_renderer && reflected!=SDL_FLIP_NONE?
+                    pack_reflections[pose_index].textures[unsigned(reflected)-1].get():texture;
+                if(!SDL_SetTextureColorMod(modulated,(((color>>16)&255)*item.opacity+127)/255,
+                    (((color>>8)&255)*item.opacity+127)/255,((color&255)*item.opacity+127)/255) ||
+                   !SDL_SetTextureAlphaMod(modulated,item.opacity))throw std::runtime_error(SDL_GetError());
+            };
+            if(item.row_tint_offset==SIZE_MAX)modulate(item.tint);
             const unsigned columns=item.mask_width?item.mask_width:320;
             const int mask_x=item.mask_width?item.mask_x:0;
             for(unsigned row=item.top;row<=item.bottom;) {
+                const uint32_t color=tint_at(row);
+                if(item.row_tint_offset!=SIZE_MAX)modulate(color);
                 const size_t offset=item.mask_offset+(item.mask_width?row-item.top:row)*columns;
                 unsigned row_end=row+1;
                 if(item.mask_width) {
                     // Equal adjacent ownership rows can share one rectangle,
                     // including subpixel art on the smallest distance frames.
                     const auto first=scene.visibility.subspan(offset,columns);
-                    while(row_end<=item.bottom && std::equal(first.begin(),first.end(),
+                    while(row_end<=item.bottom && tint_at(row_end)==color && std::equal(first.begin(),first.end(),
                             scene.visibility.begin()+offset+(row_end-row)*columns))++row_end;
                 }
                 for(unsigned column=0;column<columns;) {
@@ -244,7 +254,7 @@ public:
             for(size_t i=0;i<paths.size()+damage_paths.size();++i) {
                 const bool damage=i>=paths.size();
                 const auto& path=damage?damage_paths[i-paths.size()]:paths[i];
-                const size_t pixel_budget=(damage?20u:44u)*1024*1024*orientations;
+                const size_t pixel_budget=(damage?20u:48u)*1024*1024*orientations;
                 for(auto& pose:AircraftPack::read(path)) {
                     if(pose.palette && !enemies)
                         throw std::invalid_argument("Sprite palette restrictions require a scene pack");

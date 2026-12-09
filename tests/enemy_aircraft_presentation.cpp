@@ -418,6 +418,34 @@ void check_scenery_cloud_opacity(const Roms& rom) {
             "HD cloud bank does not follow the transparency setting");
     }
 }
+
+void check_arcade_overlays(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
+        const Presentation::EnemyAircraftAssets& catalog) {
+    using namespace Presentation;
+    Frontend::NativePlayerAircraft pack(renderer);
+    if(!pack.load_pack(Frontend::hd_arcade_overlays_manifest,&catalog))throw std::runtime_error(pack.load_error());
+    require(pack.poses().size()==40,"Incomplete arcade overlay pack");
+    check_textures(renderer,screen,pack,rom,catalog);
+    WideScene scene(rom,398);
+    scene.enemy_aircraft(pack.supported_art());
+    auto clip=std::make_unique<SceneClip>();
+    clip->display=true;clip->top=0;clip->bottom=223;
+    clip->sprites[16]=0x80;
+    copy_descriptor(*clip,0,descriptor(rom,0x1ea10,false,false,false,false,0xf4));
+    clip->sprite_identity[0].frame=0x1ea10;
+    std::fill_n(clip->palette.begin()+0xf41,13,0x000f);
+    clip->ns=1;scene.render({clip.get(),1},1,false);
+    const auto a=scene.view().enemies;
+    require(a.draws.size()==1 && a.row_tints.size()==35,"Game Over did not supply a tint for each visible row");
+    const uint32_t red=a.row_tints.front();
+    require((red&0xff0000)!=0 && (red&0xffff)==0,"Game Over missed the live red palette");
+    std::fill_n(clip->palette.begin()+0xf41,13,0x0f00);
+    clip->ns=2;scene.render({clip.get(),1},2,false);
+    const auto b=scene.view().enemies;
+    require(b.row_tints.size()==35 && (b.row_tints.front()&255)!=0 && (b.row_tints.front()&0xffff00)==0,
+        "Game Over did not follow the next palette write");
+    std::cout<<"Arcade overlays: 40 ROM frames, HD texture draws and live palette changes passed.\n";
+}
 } // namespace
 
 int main() try {
@@ -461,6 +489,7 @@ int main() try {
             scenery_counts[i],scenery_examples[i]);
     check_scenery_cloud_opacity(rom);
     check_vulcan_and_targeting(renderer.get(),screen.get(),rom,catalog);
+    check_arcade_overlays(renderer.get(),screen.get(),rom,catalog);
     std::vector<std::filesystem::path> manifests{
         "assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft",Frontend::hd_ground_manifest,
         Frontend::hd_missiles_manifest,Frontend::hd_explosions_manifest,
@@ -473,8 +502,9 @@ int main() try {
     require(combined.supported_roots().size()==447 && combined.supported_art().size()==472,"combined pack lost registered roots");
     const std::vector<std::filesystem::path> damage_paths(std::begin(Frontend::hd_player_damage_manifests),
         std::end(Frontend::hd_player_damage_manifests));
+    manifests.emplace_back(Frontend::hd_arcade_overlays_manifest);
     if(!combined.load_packs(manifests,&catalog,damage_paths))throw std::runtime_error(combined.load_error());
-    require(combined.supported_art().size()==757,"All scene packs did not coexist");
+    require(combined.supported_art().size()==797,"All scene packs did not coexist");
     check_player_damage(rom,catalog,combined.supported_art());
     return 0;
 } catch(const std::exception& error) {

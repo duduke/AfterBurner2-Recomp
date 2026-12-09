@@ -463,6 +463,8 @@ int main(int argc, char** argv)try
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_carrier_manifest,settings_path));
             if(value.hd_ground_service_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_service_manifest,settings_path));
+            if(value.hd_arcade_overlays)
+                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_arcade_overlays_manifest,settings_path));
             if(value.hd_scenery_sprites)
                 for(const auto* manifest:Frontend::hd_scenery_manifests)
                     paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
@@ -476,7 +478,7 @@ int main(int argc, char** argv)try
             if(!next->load_packs(paths,&enemy_catalog,damage_paths))throw std::runtime_error(next->load_error());
             std::cout<<(value.hd_ground_sprites || value.hd_missile_sprites || value.hd_explosion_sprites || value.hd_afterburner_sprites ||
                          value.hd_vulcan_sprites || value.hd_targeting_sprites || value.hd_tanker_sprites || value.hd_carrier_sprites ||
-                         value.hd_ground_service_sprites || value.hd_scenery_sprites || value.hd_player_damage_sprites?
+                         value.hd_ground_service_sprites || value.hd_scenery_sprites || value.hd_player_damage_sprites || value.hd_arcade_overlays?
                          "Enemy HD packs: ":"Enemy-aircraft HD pack: ")
                      <<next->supported_roots().size()<<" registered poses.\n";
             result=std::move(next);
@@ -499,7 +501,7 @@ int main(int argc, char** argv)try
             &Frontend::Settings::hd_carrier_sprites,&Frontend::Settings::hd_ground_service_sprites,
             &Frontend::Settings::hd_scenery_sprites,&Frontend::Settings::hd_afterburner_sprites,
             &Frontend::Settings::hd_vulcan_sprites,&Frontend::Settings::hd_targeting_sprites,
-            &Frontend::Settings::hd_player_damage_sprites};
+            &Frontend::Settings::hd_player_damage_sprites,&Frontend::Settings::hd_arcade_overlays};
         for(auto choice:independent)settings.*choice=false;
         if(!build_enemies(settings,enemy_renderer)){
             settings.enemy_sprite_pack=0;enemy_aircraft.clear();
@@ -751,6 +753,7 @@ int main(int argc, char** argv)try
             changed.hd_vulcan_sprites!=previous.hd_vulcan_sprites ||
             changed.hd_targeting_sprites!=previous.hd_targeting_sprites ||
             changed.hd_player_damage_sprites!=previous.hd_player_damage_sprites ||
+            changed.hd_arcade_overlays!=previous.hd_arcade_overlays ||
             changed.hd_tanker_sprites!=previous.hd_tanker_sprites ||
             changed.hd_carrier_sprites!=previous.hd_carrier_sprites ||
             changed.hd_ground_service_sprites!=previous.hd_ground_service_sprites ||
