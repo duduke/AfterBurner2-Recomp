@@ -463,9 +463,13 @@ int main(int argc, char** argv)try
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_carrier_manifest,settings_path));
             if(value.hd_ground_service_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_service_manifest,settings_path));
-            if(value.hd_arcade_overlays)
+            if(value.hd_arcade_overlays){
+                if(hud_renderer->arcade_overlay_tiles().none() &&
+                    !hud_renderer->load_arcade_overlays(Frontend::bundled_aircraft(Frontend::hd_arcade_text_atlas,settings_path)))
+                    throw std::runtime_error(hud_renderer->custom_error());
                 for(const auto* manifest:Frontend::hd_arcade_overlay_manifests)
                     paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
+            }
             if(value.hd_scenery_sprites)
                 for(const auto* manifest:Frontend::hd_scenery_manifests)
                     paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
@@ -598,6 +602,7 @@ int main(int argc, char** argv)try
             wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
             wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
+            wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
             wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows);
         }
 
@@ -635,6 +640,7 @@ int main(int argc, char** argv)try
         wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
         wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
+        wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
         wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows);
     };
     Frontend::NativePractice practice;

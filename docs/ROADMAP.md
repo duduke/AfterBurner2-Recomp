@@ -174,8 +174,8 @@ the decoder needs extending; in a data table it's expected.
   add stage-colored haze and ground-projected player and missile shadow detail.
 
 - 2026-12-09: [HD Arcade Overlays](SPRITE_REPLACEMENT.md#hd-arcade-overlays) covers
-  123 frames across Mission Complete, Game Over, the attract title and demo
-  overlays, and optional ROM prompt art.
+  123 sprite frames and 218 text tiles for Continue, rankings, and the coin
+  and start prompts.
 
 - 2026-12-09: The [HD F-14 crash pack](SPRITE_REPLACEMENT.md#hd-f-14-damage-and-crash)
   adds 265 airframe frames and 20 metal debris overlays under one toggle.

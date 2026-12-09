@@ -15,3 +15,9 @@ badge are restricted to their native palettes.
 The sprite descriptors still drive animation and placement. The presentation
 samples the live overlay palette for color modulation, including the rotating
 Game Over color bands and the changing attract title colors.
+
+The same toggle loads the 218-tile text atlas in `art/`. It uses a 16×32
+grid of 96-pixel cells indexed by the native 9-bit text code. The red byte
+stores the original palette pen and alpha stores coverage. The original
+blank cell at `0x15c` remains transparent. The lettering reuses the existing
+Antigravity overlay designs, with local trim and fallback glyph outlines.

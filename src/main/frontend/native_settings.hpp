@@ -53,6 +53,7 @@ inline constexpr const char* hd_arcade_overlay_manifests[]{
     "assets/projectile-effects/arcade-overlays-v1/attract-title.aircraft",
     "assets/projectile-effects/arcade-overlays-v1/attract-demo.aircraft",
 };
+inline constexpr const char* hd_arcade_text_atlas="assets/projectile-effects/arcade-overlays-v1/art/arcade-text-overlay-atlas.png";
 inline constexpr const char* hd_scenery_manifests[]{
     "assets/scenery/antigravity-v1/foliage-a.aircraft",
     "assets/scenery/antigravity-v1/foliage-b.aircraft",

@@ -102,6 +102,30 @@ int main()try{
         scene.render(std::span(&covered,1),6,false,true,false);
         require(scene.view().hud.clips.empty()&&std::all_of(scene.view().hud.occlusion.begin(),scene.view().hud.occlusion.end(),[](auto p){return p==2;}),"disabled display exposed HUD");
         scene.reset();require(!scene.view().ready&&scene.view().hud.clips.empty()&&scene.view().hud.occlusion.empty(),"HUD data survived reset");
+
+        std::bitset<512> arcade_art;
+        arcade_art.set(0x41);
+        scene.arcade_text_overlays(arcade_art);
+        auto ranking=clip(0,223,0);
+        ranking.mode=0x1a;
+        ranking.text[2*64+24]=0x0241;
+        ranking.text[24*64+24]=0x0241;
+        scene.render(std::span(&ranking,1),7,false);
+        const auto overlay=scene.view();
+        require(overlay.hud.clips.size()==1 && overlay.hud.clips[0].arcade_overlays.count()==2 &&
+            overlay.hud.clips[0].arcade_overlays[80] && overlay.hud.clips[0].arcade_overlays[24*40],
+            "ranking did not select shared letter tiles in the table and initials picker");
+        require(overlay.background[left]==0xffffffff && overlay.background[16*width+left]==0xff000000,
+            "Arcade Overlays detached an unrelated glyph or left the ranking glyph baked in");
+        ranking.mode=0x10;
+        scene.render(std::span(&ranking,1),8,false);
+        require(scene.view().hud.clips.empty() && scene.view().background[16*width+left]==0xffffffff,
+            "Arcade Overlays replaced a shared glyph during flight");
+        scene.arcade_text_overlays({});
+        ranking.mode=0x1a;
+        scene.render(std::span(&ranking,1),8,false);
+        require(scene.view().hud.clips.empty() && scene.view().background[16*width+left]==0xffffffff,
+            "Turning off Arcade Overlays did not restore ranking text");
     }
     std::cout<<"HUD scene: exhaustive native priority/effects ownership, partial text/palette clips, text-free underlay, same-frame toggles, 320/358/398 safe areas, detached isolation and reset passed.\n";
     return 0;

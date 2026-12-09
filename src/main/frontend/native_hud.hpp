@@ -55,13 +55,24 @@ public:
         cache.clear();order.clear();cache_bytes=0;renderer=next;
     }
 
-    bool custom_available() const {return custom_edge!=0;}
+    bool custom_available() const {return custom.edge!=0;}
     const std::string& custom_error() const {return error;}
+    const std::bitset<512>& arcade_overlay_tiles()const{return arcade.present;}
 
+    bool load_custom(const std::filesystem::path& path){return load_atlas(path,custom);}
+    bool load_arcade_overlays(const std::filesystem::path& path){return load_atlas(path,arcade);}
+
+private:
     // A 16-column, 32-row RGBA atlas addresses the 512 native text codes.
     // Alpha is coverage; nontransparent R bytes are categorical pens 1..7.
     // Validation and decoding complete before replacing the accepted atlas.
-    bool load_custom(const std::filesystem::path& path) {
+    struct CustomPixel {uint8_t pen,alpha;};
+    struct Atlas {
+        unsigned edge{};
+        std::bitset<512> present;
+        std::vector<CustomPixel> pixels;
+    };
+    bool load_atlas(const std::filesystem::path& path,Atlas& atlas) {
         error.clear();
         Surface loaded;
 #if SDL_VERSION_ATLEAST(3,4,0)
@@ -75,9 +86,9 @@ public:
         }
         Surface rgba(SDL_ConvertSurface(loaded.get(),SDL_PIXELFORMAT_RGBA32));
         if(!rgba){error=SDL_GetError();return false;}
-        const unsigned edge=rgba->w/16;
-        std::vector<CustomPixel> replacement(size_t(512)*edge*edge);
-        std::array<bool,512> present{};
+        Atlas next;
+        const unsigned edge=next.edge=rgba->w/16;
+        next.pixels.resize(size_t(512)*edge*edge);
         for(unsigned code=0;code<512;++code)for(unsigned y=0;y<edge;++y) {
             const auto* row=static_cast<const uint8_t*>(rgba->pixels)+(code/16*edge+y)*rgba->pitch;
             for(unsigned x=0;x<edge;++x) {
@@ -85,21 +96,23 @@ public:
                 if(pixel[3] && (pixel[0]<1 || pixel[0]>7)) {
                     error="HUD atlas nontransparent pixels require red pen values 1..7";return false;
                 }
-                replacement[(size_t(code)*edge+y)*edge+x]={pixel[3]?pixel[0]:uint8_t(0),pixel[3]};
-                present[code]|=pixel[3]!=0;
+                next.pixels[(size_t(code)*edge+y)*edge+x]={pixel[3]?pixel[0]:uint8_t(0),pixel[3]};
+                if(pixel[3])next.present.set(code);
             }
         }
-        custom_pixels.swap(replacement);has_custom=present;custom_edge=edge;
+        atlas=std::move(next);
         cache.clear();order.clear();cache_bytes=0;
         return true;
     }
 
+public:
     // SDL's current logical viewport owns the output transform. Glyphs remain
     // in the centered 320x224 safe area, including the two wider viewports.
     // Cropped source/destination rectangles enforce native pixel boundaries
     // without changing the caller's renderer clip, blend, viewport or color.
     void draw(const Presentation::HudScene& scene,Hud mode,unsigned viewport_width) {
-        if(mode==Hud::original || scene.clips.empty())return;
+        if(scene.clips.empty() || (mode==Hud::original &&
+            std::none_of(scene.clips.begin(),scene.clips.end(),[](const auto& clip){return clip.arcade_overlays.any();})))return;
         if(static_cast<unsigned>(mode)>static_cast<unsigned>(Hud::custom) ||
            viewport_width<320 || scene.occlusion.size()!=320*224)
             throw std::invalid_argument("invalid HUD presentation scene");
@@ -108,20 +121,26 @@ public:
             if(clip.top>clip.bottom || clip.bottom>=224)
                 throw std::invalid_argument("invalid HUD partial-render clip");
             for(unsigned ty=clip.top/8;ty<=clip.bottom/8;++ty)for(unsigned tx=0;tx<40;++tx) {
-                const auto entry=clip.entries[ty*40+tx];const unsigned code=entry&0x1ff;
-                if(!(mode==Hud::custom && has_custom[code]) && !has_original[code])continue;
+                const unsigned cell=ty*40+tx;
+                const auto entry=clip.entries[cell];const unsigned code=entry&0x1ff;
+                const bool overlay=clip.arcade_overlays[cell] && arcade.present[code];
+                if(!overlay && mode==Hud::original)continue;
+                const auto art=overlay?Art::arcade:
+                    mode==Hud::custom && custom.present[code]?Art::custom:
+                    mode==Hud::sharp?Art::sharp:Art::original;
+                if(art!=Art::arcade && art!=Art::custom && !has_original[code])continue;
                 const unsigned first=std::max(clip.top,ty*8),last=std::min(clip.bottom,ty*8+7);
                 const auto status=scene.occlusion[first*320+tx*8];bool uniform=status<2;
                 for(unsigned y=first;uniform && y<=last;++y)for(unsigned x=0;x<8;++x)
                     if(scene.occlusion[y*320+tx*8+x]!=status){uniform=false;break;}
                 if(uniform) {
-                    auto& glyph=texture(code,entry,clip.colors,mode,status);
+                    auto& glyph=texture(code,entry,clip.colors,art,status);
                     render(glyph,left+tx*8,ty*8,0,first-ty*8,8,last-first+1);
                 } else for(unsigned y=first;y<=last;++y)for(unsigned x=0;x<8;) {
                     const auto effect=scene.occlusion[y*320+tx*8+x];unsigned end=x+1;
                     while(end<8 && scene.occlusion[y*320+tx*8+end]==effect)++end;
                     if(effect<2) {
-                        auto& glyph=texture(code,entry,clip.colors,mode,effect);
+                        auto& glyph=texture(code,entry,clip.colors,art,effect);
                         render(glyph,left+tx*8,ty*8,x,y-ty*8,end-x,1);
                     }
                     x=end;
@@ -135,42 +154,41 @@ private:
     struct TextureDelete {void operator()(SDL_Texture* p)const{SDL_DestroyTexture(p);}};
     using Surface=std::unique_ptr<SDL_Surface,SurfaceDelete>;
     using Texture=std::unique_ptr<SDL_Texture,TextureDelete>;
-    struct CustomPixel {uint8_t pen,alpha;};
+    enum class Art { original,sharp,custom,arcade };
     struct Key {
-        unsigned code{},mode{};std::array<uint32_t,8> colors{};
+        unsigned code{};Art art{};std::array<uint32_t,8> colors{};
         auto operator<=>(const Key&) const=default;
     };
     struct Glyph {Texture texture;unsigned edge{};};
     SDL_Renderer* renderer;
     std::array<std::array<uint8_t,64>,512> original{};
     std::array<std::array<uint8_t,24*24>,512> sharp{};
-    std::array<bool,512> has_original{},has_custom{};
-    std::vector<CustomPixel> custom_pixels;
-    unsigned custom_edge{};
+    std::array<bool,512> has_original{};
+    Atlas custom,arcade;
     std::string error;
     std::map<Key,Glyph> cache;
     std::deque<Key> order;
     size_t cache_bytes{};
     static constexpr size_t max_cache_entries=1024,max_cache_bytes=32*1024*1024;
 
-    Glyph& texture(unsigned code,uint16_t entry,const std::array<uint32_t,128>& colors,Hud mode,unsigned effect) {
-        Key key{code,static_cast<unsigned>(mode),{}};
+    Glyph& texture(unsigned code,uint16_t entry,const std::array<uint32_t,128>& colors,Art art,unsigned effect) {
+        Key key{code,art,{}};
         const auto base=((entry>>9)&7)*8+effect*64;
         std::copy_n(colors.begin()+base,8,key.colors.begin());
         if(auto found=cache.find(key);found!=cache.end())return found->second;
-        const bool replacement=mode==Hud::custom && has_custom[code];
-        const bool smoothed=mode==Hud::sharp;
-        const unsigned edge=replacement?custom_edge:smoothed?24:8;
+        const auto* atlas=art==Art::arcade?&arcade:art==Art::custom?&custom:nullptr;
+        const bool smoothed=art==Art::sharp;
+        const unsigned edge=atlas?atlas->edge:smoothed?24:8;
         Surface image(SDL_CreateSurface(edge,edge,SDL_PIXELFORMAT_ARGB8888));
         if(!image)throw std::runtime_error(SDL_GetError());
         for(unsigned y=0;y<edge;++y) {
             auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(image->pixels)+y*image->pitch);
             for(unsigned x=0;x<edge;++x) {
-                const auto custom=replacement?custom_pixels[(size_t(code)*edge+y)*edge+x]:CustomPixel{};
-                const auto pen=replacement?custom.pen:smoothed?sharp[code][y*edge+x]:original[code][y*edge+x];
+                const auto pixel=atlas?atlas->pixels[(size_t(code)*edge+y)*edge+x]:CustomPixel{};
+                const auto pen=atlas?pixel.pen:smoothed?sharp[code][y*edge+x]:original[code][y*edge+x];
                 uint32_t color=0;
                 if(pen) {
-                    const unsigned alpha=replacement?custom.alpha:255;color=alpha<<24;
+                    const unsigned alpha=atlas?pixel.alpha:255;color=alpha<<24;
                     // Linear sampling must interpolate premultiplied colors,
                     // including the zero-alpha border, to retain AA coverage.
                     for(unsigned shift:{0u,8u,16u})
@@ -181,7 +199,7 @@ private:
         }
         Texture created(SDL_CreateTextureFromSurface(renderer,image.get()));
         if(!created || !SDL_SetTextureBlendMode(created.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
-           !SDL_SetTextureScaleMode(created.get(),replacement || smoothed?SDL_SCALEMODE_LINEAR:SDL_SCALEMODE_NEAREST))
+           !SDL_SetTextureScaleMode(created.get(),atlas || smoothed?SDL_SCALEMODE_LINEAR:SDL_SCALEMODE_NEAREST))
             throw std::runtime_error(SDL_GetError());
         const size_t bytes=size_t(edge)*edge*4;
         while(!order.empty() && (cache.size()>=max_cache_entries || cache_bytes+bytes>max_cache_bytes)) {

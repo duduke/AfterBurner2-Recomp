@@ -354,8 +354,14 @@ The renderer uses the native sprite positions, visibility, order and distance
 selection. Each visible row samples the corresponding live arcade palette
 color, including the color bands in Game Over and the animated title
 palette. Attract art requires the exact published frame. The default is
-**Original**. The text-plane versions of the coin and start prompts continue
-through the HUD renderer.
+**Original**.
+
+The same setting also loads 218 indexed text tiles for Continue, the
+post-game Best Fighters screen and initials controls, and the coin,
+start, and credit prompts. The HUD renderer uses the original partial-frame
+palette and hardware priority for each selected tile. Shared tile IDs keep
+the chosen HUD style in their other roles. The scrolling attract scoreboard
+uses the background tilemap and is separate from this text-plane atlas.
 
 ## Remaining work
 

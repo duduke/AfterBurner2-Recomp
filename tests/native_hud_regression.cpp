@@ -114,6 +114,20 @@ int main(int argc,char** argv)try {
         SDL_GetRenderClipRect(renderer.get(),&retained) && SDL_RenderClipEnabled(renderer.get()) &&
         retained.x==0 && retained.y==0 && retained.w==320 && retained.h==224,"HUD changed renderer state");
     SDL_SetRenderClipRect(renderer.get(),nullptr);
+    auto overlay_atlas=atlas();
+    for(unsigned y=0;y<16;++y)for(unsigned x=0;x<16;++x)atlas_pixel(overlay_atlas,1,x,y,2);
+    const auto overlay_path=directory.path/"arcade.bmp";
+    save(overlay_atlas,overlay_path);
+    require(hud.load_arcade_overlays(overlay_path) && hud.arcade_overlay_tiles().count()==1 && hud.custom_available(),
+        "Arcade atlas did not load independently of the custom HUD");
+    clips[0].arcade_overlays.set(41);
+    clear(renderer.get());hud.draw(scene,Frontend::Hud::original,320);rendered=read(renderer.get());
+    require(pixel(rendered,8,8)==0xff18b830 && pixel(rendered,16,8)==0xff080c10,
+        "Arcade art did not replace only the selected tile with Original HUD");
+    clear(renderer.get());hud.draw(scene,Frontend::Hud::custom,320);rendered=read(renderer.get());
+    require(pixel(rendered,8,8)==0xff18b830 && pixel(rendered,16,8)==0xffe0c020 &&
+        pixel(rendered,8,12)==0xff2030e0,"Arcade and custom atlases lost separate cache entries or clipped rows");
+    clips[0].arcade_overlays.reset();
     // Rejection is transactional, even after the old atlas populated the cache.
     atlas_pixel(image,1,0,0,8);save(image,path);
     require(!hud.load_custom(path) && !hud.custom_error().empty() && hud.custom_available(),"malformed HUD pens accepted");

@@ -49,6 +49,9 @@ public:
         player_draws.clear();player_visibility.clear();clear_enemies();player_bank.clear();exhaust_aligned=false;
         last_frame=0;last_ns=0;loaded_tile_gen=loaded_palette_gen=0;ready=false;primary_frame_open=false;
     }
+    void arcade_text_overlays(const std::bitset<512>& art){
+        if(art!=arcade_text_art){arcade_text_art=art;reset();}
+    }
     void environment_detail(bool horizon,bool shadows){
         if(horizon!=detailed_horizon || shadows!=detailed_shadows){
             detailed_horizon=horizon;
@@ -82,7 +85,7 @@ public:
         if(frame<last_frame || original_hud!=last_original_hud)reset();
         if(frame==last_frame)return;
         last_frame=frame;last_original_hud=original_hud;hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();exhaust_aligned=false;
-        if(!original_hud){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
+        if(!original_hud || arcade_text_art.any()){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         const SceneClip* prev=nullptr;
         for(const auto& c:clips){
             if(c.top>c.bottom || c.bottom>=224 || c.ns<last_ns)throw std::invalid_argument("Unordered wide scene clips");
@@ -105,7 +108,7 @@ public:
             if(frame==last_frame)throw std::logic_error("Primary frame already completed");
             last_frame=frame;last_original_hud=original_hud;primary_options=options;primary_frame_open=true;
             hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();exhaust_aligned=false;ready=false;
-            if(!original_hud){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
+            if(!original_hud || arcade_text_art.any()){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         }
         if(c.ns<last_ns)throw std::invalid_argument("Unordered primary scene clips");
         last_ns=c.ns;draw(c,corrected_ground,extend_visibility,original_hud,nullptr,&primary);
@@ -154,6 +157,7 @@ private:
     bool hd_exhaust_enabled{};
     bool exhaust_aligned{};
     bool detailed_horizon{},detailed_shadows{};
+    std::bitset<512> arcade_text_art;
     EnvironmentDetail environment;
     std::array<bool,224> seen{};uint64_t last_frame{},last_ns{},loaded_tile_gen{},loaded_palette_gen{};bool ready{};
     bool last_original_hud{true};
@@ -170,7 +174,9 @@ private:
         for(unsigned y=c.top;y<=c.bottom;++y){seen[y]=true;row_fragments[y].clear();
             std::fill(row_heads.begin()+y*w,row_heads.begin()+(y+1)*w,UINT32_MAX);}
         if(!c.display){for(unsigned i=c.top*w;i<(c.bottom+1)*w;++i){background[i]=0xff000000;sprites[i]=0;protection[i]=0;}
-            if(!original_hud)std::fill(hud_occlusion_pixels.begin()+c.top*320,hud_occlusion_pixels.begin()+(c.bottom+1)*320,2);profile_charge(0,phase_started);return;}
+            if(!original_hud || arcade_text_art.any())
+                std::fill(hud_occlusion_pixels.begin()+c.top*320,hud_occlusion_pixels.begin()+(c.bottom+1)*320,2);
+            profile_charge(0,phase_started);return;}
         if(!primary && (c.tile_gen ? loaded_tile_gen!=c.tile_gen : (!prev || prev->tiles!=c.tiles))){
             for(unsigned i=0;i<c.tiles.size();++i)tiles.write_tile(i,c.tiles[i]);
             loaded_tile_gen=c.tile_gen;
@@ -184,8 +190,11 @@ private:
             }
             loaded_palette_gen=c.palette_gen;
         }
-        if(!original_hud){
+        const auto arcade_cells=arcade_text_cells(c.text,arcade_text_art,c.mode,c.death_state,c.top,c.bottom);
+        const bool detach_arcade=arcade_cells.any();
+        if(!original_hud || detach_arcade){
             auto& hud=hud_clips.emplace_back();hud.top=c.top;hud.bottom=c.bottom;
+            hud.arcade_overlays=arcade_cells;
             for(unsigned y=0;y<28;++y)std::copy_n(c.text.begin()+y*64+24,40,hud.entries.begin()+y*40);
             for(unsigned i=0;i<64;++i){hud.colors[i]=colors[0x1c00+i];hud.colors[64+i]=colors[0x1c00+i+palette.num_entries()];}
             std::span<const uint16_t> hud_words=hud_raw;
@@ -221,7 +230,9 @@ private:
             std::fill(text_priority.begin()+c.top*320,text_priority.begin()+(c.bottom+1)*320,0);
             tiles.draw_text(text_indices.data(),text_priority.data(),320,224,-1,4,c.top,c.bottom);
             for(unsigned y=c.top;y<=c.bottom;++y)for(unsigned x=0;x<320;++x){unsigned a=y*320+x,b=y*w+x+margin;
-                if(text_priority[a]){indices[b]=text_indices[a];priority[b]|=text_priority[a];}}
+                if(text_priority[a] && (!detach_arcade || !arcade_cells[(y/8)*40+x/8])){
+                    indices[b]=text_indices[a];priority[b]|=text_priority[a];
+                }}
         }
         if((player_enabled || !enemy_selections.empty()) && !original_hud){
             // Detached text is drawn later, but still retains its original
@@ -235,7 +246,7 @@ private:
         std::copy(indices.begin()+c.top*w,indices.begin()+(c.bottom+1)*w,ground_indices.begin()+c.top*w);
         const bool boost=full_throttle_flame(c.mode,c.throttle);
         if(player_enabled)bank=replace_player(bank,c,boost,original_hud);
-        const bool hd_enemies=!enemy_selections.empty() && prepare_enemies(bank,c,original_hud,boost);
+        const bool hd_enemies=!enemy_selections.empty() && prepare_enemies(bank,c,original_hud && !detach_arcade,original_hud,boost);
         const bool grounded_shadows=detailed_shadows && c.mode==0x10;
         const bool horizon_detail=detailed_horizon && c.road_control==4;
         if(horizon_detail || grounded_shadows)
@@ -322,7 +333,7 @@ private:
             enemy_row_tints.push_back(colors[palette_base+pen]&0xffffff);
         }
     }
-    bool prepare_enemies(std::span<const uint8_t> bank,const SceneClip& clip,bool original_hud,bool boost){
+    bool prepare_enemies(std::span<const uint8_t> bank,const SceneClip& clip,bool bake_hud,bool original_hud,bool boost){
         const unsigned top=clip.top,bottom=clip.bottom;
         enemy_slots.assign(bank.size()/16,-1);
         debris_slots.assign(enemy_slots.size(),-1);
@@ -406,7 +417,7 @@ private:
             for(unsigned y=draw.top;y<=draw.bottom;++y)for(unsigned col=0;col<draw.mask_width;++col){
                 const int x=draw.mask_x+int(col);
                 const unsigned i=y*w+unsigned(x+int(margin));
-                const unsigned text=(!original_hud && x>=0 && x<320)?text_priority[y*320+x]:0;
+                const unsigned text=(!bake_hud && x>=0 && x<320)?text_priority[y*320+x]:0;
                 enemy_visibility[draw.mask_offset+(y-draw.top)*draw.mask_width+col]=
                     mark>(priority[i]|text) && front_native[i]<int(slot)+int(debris);
             }

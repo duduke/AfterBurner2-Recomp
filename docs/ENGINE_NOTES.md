@@ -16901,3 +16901,22 @@ replay, including three distance levels for each title letter, four for the
 sphere, and both demo overlays. The sprite presentation regression drew all
 123 registered cels and checked that attract art requires a matching frame
 identity and uses the descriptor's live palette bank.
+
+The indexed arcade text atlas extends the same setting to 218 text-plane
+tile IDs. Continue uses the mode `$10` death states 8–10 and the two-row
+glyphs written through Main `$137E2`. The post-game ranking and initials
+picker use mode `$1A`. The compact coin and start strips use tiles
+`$060–$06A` and `$06B–$07B` respectively. The compact credit footer is
+selected from the published text cells at row 26. The scrolling attract
+scoreboard at Main `$18206` writes the background tilemap.
+
+Only selected text cells are omitted from the baked Original HUD. The
+frontend resolves their pens against each clip's live eight-color palette
+and uses the native sprite ownership mask for occlusion. The same atlas
+can override selected cells with Sharp or Custom HUD active.
+
+Two real-ROM physical-input replays matched 18,000 native RGB, PCM, and
+timing samples against a separate board. The replays showed both Continue
+layouts, the post-game ranking, and both attract prompts. The tile
+comparisons verified the live coin and Continue palette changes and found
+no changed pixels outside the selected text cells.
