@@ -1,0 +1,50 @@
+aircraft-pack 1
+# Individual arcade-overlay distance cels.
+
+pose 0x01ec40 "art/sub_01ec40.png" 0 0 480 648 40 54 0 0 0 0 12 12
+
+pose 0x01ec50 "art/sub_01ec50.png" 0 0 288 324 24 27 0 0 0 0 12 12
+
+pose 0x01ec60 "art/sub_01ec60.png" 0 0 192 156 16 13 0 0 0 0 12 12
+
+pose 0x01ec70 "art/sub_01ec70.png" 0 0 96 72 8 6 0 0 0 0 12 12
+
+pose 0x01ec80 "art/sub_01ec80.png" 0 0 96 36 8 3 0 0 0 0 12 12
+
+pose 0x01ec90 "art/sub_01ec90.png" 0 0 1632 96 136 8 0 0 0 0 12 12
+
+pose 0x01eca0 "art/sub_01eca0.png" 0 0 864 48 72 4 0 0 0 0 12 12
+
+pose 0x01ecb0 "art/sub_01ecb0.png" 0 0 480 24 40 2 0 0 0 0 12 12
+
+pose 0x01ecc0 "art/sub_01ecc0.png" 0 0 192 12 16 1 0 0 0 0 12 12
+
+pose 0x01ecd0 "art/sub_01ecd0.png" 0 0 192 12 16 1 0 0 0 0 12 12
+
+pose 0x01ece0 "art/sub_01ece0.png" 0 0 2016 192 168 16 0 0 0 0 12 12
+
+pose 0x01ecf0 "art/sub_01ecf0.png" 0 0 1056 96 88 8 0 0 0 0 12 12
+
+pose 0x01ed00 "art/sub_01ed00.png" 0 0 576 48 48 4 0 0 0 0 12 12
+
+pose 0x01ed10 "art/sub_01ed10.png" 0 0 288 24 24 2 0 0 0 0 12 12
+
+pose 0x01ed20 "art/sub_01ed20.png" 0 0 192 12 16 1 0 0 0 0 12 12
+
+pose 0x01e540 "art/sub_01e540.png" 0 0 1248 192 104 16 0 0 0 0 12 12
+
+pose 0x01e550 "art/sub_01e550.png" 0 0 672 96 56 8 0 0 0 0 12 12
+
+pose 0x01e560 "art/sub_01e560.png" 0 0 384 48 32 4 0 0 0 0 12 12
+
+pose 0x01e570 "art/sub_01e570.png" 0 0 192 24 16 2 0 0 0 0 12 12
+
+pose 0x01e580 "art/sub_01e580.png" 0 0 96 12 8 1 0 0 0 0 12 12
+
+pose 0x01e5a0 "art/sub_01e5a0.png" 0 0 864 120 72 10 0 0 0 0 12 12
+palette 0x01e5a0 0xf1
+
+pose 0x01ef10 "art/sub_01ef10.png" 0 0 1152 708 96 59 0 0 0 0 12 12
+palette 0x01ef10 0xda
+
+pose 0x01ef20 "art/sub_01ef20.png" 0 0 864 324 72 27 0 0 0 0 12 12

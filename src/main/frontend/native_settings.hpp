@@ -48,7 +48,11 @@ inline constexpr EnemySpritePack enemy_sprite_packs[]{
 };
 inline constexpr int enemy_sprite_pack_count=sizeof(enemy_sprite_packs)/sizeof(*enemy_sprite_packs);
 inline constexpr const char* hd_player_manifest="assets/player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft";
-inline constexpr const char* hd_arcade_overlays_manifest="assets/projectile-effects/arcade-overlays-v1/arcade-overlays.aircraft";
+inline constexpr const char* hd_arcade_overlay_manifests[]{
+    "assets/projectile-effects/arcade-overlays-v1/arcade-overlays.aircraft",
+    "assets/projectile-effects/arcade-overlays-v1/attract-title.aircraft",
+    "assets/projectile-effects/arcade-overlays-v1/attract-demo.aircraft",
+};
 inline constexpr const char* hd_scenery_manifests[]{
     "assets/scenery/antigravity-v1/foliage-a.aircraft",
     "assets/scenery/antigravity-v1/foliage-b.aircraft",

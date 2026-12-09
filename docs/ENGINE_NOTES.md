@@ -16886,3 +16886,18 @@ A Stage 23 landing and a Stage 8 loss replay matched 4,009 native RGB,
 PCM, and timing samples between Original and HD. Each replay exercised
 four distance levels. The sprite presentation regression rendered all
 40 registered cels, covering the fifth distance level for both overlays.
+
+The attract extension adds 83 frame registrations under the same setting.
+Main `$28810` provides the title sphere and eleven letter slots. The demo
+sight uses `sub_01e5a0` in palette `$F1` via `$009D1E`, and the demo badge
+uses `sub_01ef10` in palette `$DA` via `$00AF1E`. The frontend requires
+the descriptor's published frame address for the attract art and samples the
+live palette bank named by the descriptor. The exact-frame requirement also
+applies to the standalone ROM prompts and alternate wordmark.
+
+A 6,600-frame real-ROM attract replay matched native RGB, PCM, and time
+against a separate board. The HD pass drew all 39 cels observed in that
+replay, including three distance levels for each title letter, four for the
+sphere, and both demo overlays. The sprite presentation regression drew all
+123 registered cels and checked that attract art requires a matching frame
+identity and uses the descriptor's live palette bank.

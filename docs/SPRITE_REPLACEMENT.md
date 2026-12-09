@@ -344,15 +344,18 @@ sprites, and sprite priority all follow their existing rendering rules.
 ## HD arcade overlays
 
 Enable **Arcade Overlays** under **Settings → Graphics → Sprite
-Replacements** to use the HD Mission Complete and Game Over artwork.
-The [pack](../assets/projectile-effects/arcade-overlays-v1/) includes five
-Mission Complete frames and 35 Game Over frames across seven unique letter
-glyphs at five distances. The two E slots share their artwork.
+Replacements** to use the [123-frame pack](../assets/projectile-effects/arcade-overlays-v1/).
+It includes five Mission Complete frames, 35 Game Over frames, 60 frames for
+the attract title letters and sphere, two demo overlays, and 21 additional
+ROM cels for Roman II, coin and start prompts, the standalone Lock On warning,
+and an alternate wordmark. Both Game Over E slots share their artwork.
 
 The renderer uses the native sprite positions, visibility, order and distance
 selection. Each visible row samples the corresponding live arcade palette
-color, including the animated color bands in Game Over. The default is
-**Original**.
+color, including the color bands in Game Over and the animated title
+palette. Attract art requires the exact published frame. The default is
+**Original**. The text-plane versions of the coin and start prompts continue
+through the HUD renderer.
 
 ## Remaining work
 

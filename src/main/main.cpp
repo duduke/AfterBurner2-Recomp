@@ -464,7 +464,8 @@ int main(int argc, char** argv)try
             if(value.hd_ground_service_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_service_manifest,settings_path));
             if(value.hd_arcade_overlays)
-                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_arcade_overlays_manifest,settings_path));
+                for(const auto* manifest:Frontend::hd_arcade_overlay_manifests)
+                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
             if(value.hd_scenery_sprites)
                 for(const auto* manifest:Frontend::hd_scenery_manifests)
                     paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));

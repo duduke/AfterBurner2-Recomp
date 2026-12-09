@@ -53,7 +53,8 @@ void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativeP
     for(const auto& pose:pack.poses())for(unsigned distance=0;distance<=pose.lods.size();++distance){
         const unsigned frame=distance?pose.lods[distance-1].frame_address:pose.root_frame_address;
         const auto words=descriptor(rom,frame,true,false,false,false,pose.palette.value_or(palette_for?palette_for(frame):0xcb));
-        auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_art()).value();
+        auto draw=catalog.match(words,0,223,INT32_MIN,pack.supported_art(),
+            Presentation::SpriteOwner::unknown,frame).value();
         draw.mask_x=draw.x;draw.mask_width=draw.width;
         const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
         const Presentation::PlayerAircraftScene scene{{&draw,1},mask};
@@ -423,8 +424,10 @@ void check_arcade_overlays(SDL_Renderer* renderer,SDL_Surface* screen,const Roms
         const Presentation::EnemyAircraftAssets& catalog) {
     using namespace Presentation;
     Frontend::NativePlayerAircraft pack(renderer);
-    if(!pack.load_pack(Frontend::hd_arcade_overlays_manifest,&catalog))throw std::runtime_error(pack.load_error());
-    require(pack.poses().size()==40,"Incomplete arcade overlay pack");
+    const std::vector<std::filesystem::path> manifests(std::begin(Frontend::hd_arcade_overlay_manifests),
+        std::end(Frontend::hd_arcade_overlay_manifests));
+    if(!pack.load_packs(manifests,&catalog))throw std::runtime_error(pack.load_error());
+    require(pack.poses().size()==123,"Incomplete arcade overlay pack");
     check_textures(renderer,screen,pack,rom,catalog);
     WideScene scene(rom,398);
     scene.enemy_aircraft(pack.supported_art());
@@ -444,7 +447,19 @@ void check_arcade_overlays(SDL_Renderer* renderer,SDL_Surface* screen,const Roms
     const auto b=scene.view().enemies;
     require(b.row_tints.size()==35 && (b.row_tints.front()&255)!=0 && (b.row_tints.front()&0xffff00)==0,
         "Game Over did not follow the next palette write");
-    std::cout<<"Arcade overlays: 40 ROM frames, HD texture draws and live palette changes passed.\n";
+    constexpr unsigned title=0x1db40, palette=0x47;
+    const auto title_words=descriptor(rom,title,false,false,false,false,palette);
+    require(!catalog.match(title_words,0,223,INT32_MIN,pack.supported_art()),
+        "Attract art matched without a published frame identity");
+    copy_descriptor(*clip,0,title_words);
+    clip->sprite_identity[0].frame=title;
+    std::fill_n(clip->palette.begin()+palette*16+1,14,0x00f0);
+    clip->ns=3;scene.render({clip.get(),1},3,false);
+    const auto c=scene.view().enemies;
+    require(c.draws.size()==1 && c.draws[0].frame_address==title && c.row_tints.size()==48 &&
+        (c.row_tints.front()&0xff00)!=0 && (c.row_tints.front()&0xff00ff)==0,
+        "Title letter did not sample its live palette bank");
+    std::cout<<"Arcade overlays: 123 ROM frames, HD texture draws and live palette changes passed.\n";
 }
 } // namespace
 
@@ -502,9 +517,10 @@ int main() try {
     require(combined.supported_roots().size()==447 && combined.supported_art().size()==472,"combined pack lost registered roots");
     const std::vector<std::filesystem::path> damage_paths(std::begin(Frontend::hd_player_damage_manifests),
         std::end(Frontend::hd_player_damage_manifests));
-    manifests.emplace_back(Frontend::hd_arcade_overlays_manifest);
+    manifests.insert(manifests.end(),std::begin(Frontend::hd_arcade_overlay_manifests),
+        std::end(Frontend::hd_arcade_overlay_manifests));
     if(!combined.load_packs(manifests,&catalog,damage_paths))throw std::runtime_error(combined.load_error());
-    require(combined.supported_art().size()==797,"All scene packs did not coexist");
+    require(combined.supported_art().size()==880,"All scene packs did not coexist");
     check_player_damage(rom,catalog,combined.supported_art());
     return 0;
 } catch(const std::exception& error) {

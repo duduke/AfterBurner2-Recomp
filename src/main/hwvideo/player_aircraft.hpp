@@ -10,6 +10,8 @@
 
 namespace Presentation {
 
+enum class OverlayPalette : uint8_t { none, mission, game_over, attract };
+
 // Coordinates remain in the native 320x224 safe area. Each draw has its own
 // 320x224 mask, including transparent holes in the original aircraft. The
 // frontend samples authored art at output resolution and clips it to that mask.
@@ -27,6 +29,7 @@ struct PlayerAircraftDraw {
     uint32_t tint{0xffffff};
     bool player_damage{};
     size_t row_tint_offset{SIZE_MAX};
+    OverlayPalette overlay_palette{};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;

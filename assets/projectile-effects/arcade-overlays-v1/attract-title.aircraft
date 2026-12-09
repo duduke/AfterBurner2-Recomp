@@ -1,0 +1,122 @@
+aircraft-pack 1
+# Individual arcade-overlay distance cels.
+
+pose 0x01db40 "art/sub_01db40.png" 0 0 480 576 40 48 0 0 0 0 12 12
+
+pose 0x01db50 "art/sub_01db50.png" 0 0 288 288 24 24 0 0 0 0 12 12
+
+pose 0x01db60 "art/sub_01db60.png" 0 0 192 144 16 12 0 0 0 0 12 12
+
+pose 0x01db70 "art/sub_01db70.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01db80 "art/sub_01db80.png" 0 0 96 24 8 2 0 0 0 0 12 12
+
+pose 0x01db90 "art/sub_01db90.png" 0 0 384 576 32 48 0 0 0 0 12 12
+
+pose 0x01dba0 "art/sub_01dba0.png" 0 0 192 288 16 24 0 0 0 0 12 12
+
+pose 0x01dbb0 "art/sub_01dbb0.png" 0 0 96 132 8 11 0 0 0 0 12 12
+
+pose 0x01dbc0 "art/sub_01dbc0.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01dbd0 "art/sub_01dbd0.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01dbe0 "art/sub_01dbe0.png" 0 0 480 504 40 42 0 0 0 0 12 12
+
+pose 0x01dbf0 "art/sub_01dbf0.png" 0 0 288 252 24 21 0 0 0 0 12 12
+
+pose 0x01dc00 "art/sub_01dc00.png" 0 0 192 120 16 10 0 0 0 0 12 12
+
+pose 0x01dc10 "art/sub_01dc10.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01dc20 "art/sub_01dc20.png" 0 0 96 24 8 2 0 0 0 0 12 12
+
+pose 0x01dc30 "art/sub_01dc30.png" 0 0 384 504 32 42 0 0 0 0 12 12
+
+pose 0x01dc40 "art/sub_01dc40.png" 0 0 192 252 16 21 0 0 0 0 12 12
+
+pose 0x01dc50 "art/sub_01dc50.png" 0 0 192 120 16 10 0 0 0 0 12 12
+
+pose 0x01dc60 "art/sub_01dc60.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01dc70 "art/sub_01dc70.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01dc80 "art/sub_01dc80.png" 0 0 576 624 48 52 0 0 0 0 12 12
+
+pose 0x01dc90 "art/sub_01dc90.png" 0 0 288 312 24 26 0 0 0 0 12 12
+
+pose 0x01dca0 "art/sub_01dca0.png" 0 0 192 156 16 13 0 0 0 0 12 12
+
+pose 0x01dcb0 "art/sub_01dcb0.png" 0 0 96 72 8 6 0 0 0 0 12 12
+
+pose 0x01dcc0 "art/sub_01dcc0.png" 0 0 96 36 8 3 0 0 0 0 12 12
+
+pose 0x01dcd0 "art/sub_01dcd0.png" 0 0 576 648 48 54 0 0 0 0 12 12
+
+pose 0x01dce0 "art/sub_01dce0.png" 0 0 288 324 24 27 0 0 0 0 12 12
+
+pose 0x01dcf0 "art/sub_01dcf0.png" 0 0 192 156 16 13 0 0 0 0 12 12
+
+pose 0x01dd00 "art/sub_01dd00.png" 0 0 96 72 8 6 0 0 0 0 12 12
+
+pose 0x01dd10 "art/sub_01dd10.png" 0 0 96 36 8 3 0 0 0 0 12 12
+
+pose 0x01dd20 "art/sub_01dd20.png" 0 0 480 504 40 42 0 0 0 0 12 12
+
+pose 0x01dd30 "art/sub_01dd30.png" 0 0 288 252 24 21 0 0 0 0 12 12
+
+pose 0x01dd40 "art/sub_01dd40.png" 0 0 192 120 16 10 0 0 0 0 12 12
+
+pose 0x01dd50 "art/sub_01dd50.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01dd60 "art/sub_01dd60.png" 0 0 96 24 8 2 0 0 0 0 12 12
+
+pose 0x01dd70 "art/sub_01dd70.png" 0 0 480 528 40 44 0 0 0 0 12 12
+
+pose 0x01dd80 "art/sub_01dd80.png" 0 0 288 264 24 22 0 0 0 0 12 12
+
+pose 0x01dd90 "art/sub_01dd90.png" 0 0 192 132 16 11 0 0 0 0 12 12
+
+pose 0x01dda0 "art/sub_01dda0.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01ddb0 "art/sub_01ddb0.png" 0 0 96 24 8 2 0 0 0 0 12 12
+
+pose 0x01ddc0 "art/sub_01ddc0.png" 0 0 384 480 32 40 0 0 0 0 12 12
+
+pose 0x01ddd0 "art/sub_01ddd0.png" 0 0 288 240 24 20 0 0 0 0 12 12
+
+pose 0x01dde0 "art/sub_01dde0.png" 0 0 192 120 16 10 0 0 0 0 12 12
+
+pose 0x01ddf0 "art/sub_01ddf0.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01de00 "art/sub_01de00.png" 0 0 96 12 8 1 0 0 0 0 12 12
+
+pose 0x01de10 "art/sub_01de10.png" 0 0 384 528 32 44 0 0 0 0 12 12
+
+pose 0x01de20 "art/sub_01de20.png" 0 0 192 264 16 22 0 0 0 0 12 12
+
+pose 0x01de30 "art/sub_01de30.png" 0 0 192 132 16 11 0 0 0 0 12 12
+
+pose 0x01de40 "art/sub_01de40.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01de50 "art/sub_01de50.png" 0 0 96 60 8 5 0 0 0 0 12 12
+
+pose 0x01de60 "art/sub_01de60.png" 0 0 576 672 48 56 0 0 0 0 12 12
+
+pose 0x01de70 "art/sub_01de70.png" 0 0 288 336 24 28 0 0 0 0 12 12
+
+pose 0x01de80 "art/sub_01de80.png" 0 0 192 168 16 14 0 0 0 0 12 12
+
+pose 0x01de90 "art/sub_01de90.png" 0 0 96 84 8 7 0 0 0 0 12 12
+
+pose 0x01dea0 "art/sub_01dea0.png" 0 0 96 36 8 3 0 0 0 0 12 12
+
+pose 0x01d720 "art/sub_01d720.png" 0 0 1536 1416 128 118 0 0 0 0 12 12
+
+pose 0x01d730 "art/sub_01d730.png" 0 0 768 708 64 59 0 0 0 0 12 12
+
+pose 0x01d740 "art/sub_01d740.png" 0 0 384 348 32 29 0 0 0 0 12 12
+
+pose 0x01d750 "art/sub_01d750.png" 0 0 288 168 24 14 0 0 0 0 12 12
+
+pose 0x01d760 "art/sub_01d760.png" 0 0 192 84 16 7 0 0 0 0 12 12

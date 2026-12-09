@@ -313,12 +313,13 @@ private:
             ++pens[y][raw&15];
         },-int(margin),int(w-margin)-1,anchor);
         draw.row_tint_offset=enemy_row_tints.size();
-        const bool mission=draw.frame_address>=0x1cf50 && draw.frame_address<=0x1cf90;
+        const bool mission=draw.overlay_palette==OverlayPalette::mission;
+        const unsigned palette_base=unsigned(draw.palette)*16;
         unsigned pen=3;
         for(unsigned y=draw.top;y<=draw.bottom;++y){
             const auto dominant=std::max_element(pens[y].begin()+(mission?3:1),pens[y].begin()+(mission?10:14));
             if(*dominant)pen=unsigned(dominant-pens[y].begin());
-            enemy_row_tints.push_back(colors[0xf40+pen]&0xffffff);
+            enemy_row_tints.push_back(colors[palette_base+pen]&0xffffff);
         }
     }
     bool prepare_enemies(std::span<const uint8_t> bank,const SceneClip& clip,bool original_hud,bool boost){
@@ -349,7 +350,7 @@ private:
             auto draw=enemy_assets.match(d,attached?0:top,attached?223:bottom,
                 anchor,enemy_selections,identity.owner,identity.frame,shift);
             if(draw){
-                if(draw->palette==0xf4)
+                if(draw->overlay_palette!=OverlayPalette::none)
                     overlay_palette(*draw,bank.subspan(slot*16,16),anchors.empty()?
                         std::span<const int>{}:std::span<const int>{anchors}.subspan(slot,1));
                 // Bracket cels have one native pen. Use its live color after the

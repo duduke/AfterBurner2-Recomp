@@ -254,7 +254,7 @@ public:
             for(size_t i=0;i<paths.size()+damage_paths.size();++i) {
                 const bool damage=i>=paths.size();
                 const auto& path=damage?damage_paths[i-paths.size()]:paths[i];
-                const size_t pixel_budget=(damage?20u:48u)*1024*1024*orientations;
+                const size_t pixel_budget=(damage?20u:58u)*1024*1024*orientations;
                 for(auto& pose:AircraftPack::read(path)) {
                     if(pose.palette && !enemies)
                         throw std::invalid_argument("Sprite palette restrictions require a scene pack");

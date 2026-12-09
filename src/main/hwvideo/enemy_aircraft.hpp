@@ -29,6 +29,7 @@ class EnemyAircraftAssets {
         unsigned address, root, width, height, bank, offset, pitch, projectile, palette;
         SpriteOwner required_owner{};
         bool blank{};
+        OverlayPalette overlay_palette{};
     };
     std::vector<Frame> frames;
     ProjectileArt projectile_art;
@@ -274,11 +275,14 @@ public:
             valid=read_row(roots,pointer(0x34be0+pitch*4),25) && valid;
         }
         const auto register_distance_cels=[&](unsigned expected_root,size_t count,unsigned palette,
-                SpriteOwner owner=SpriteOwner::player_damage){
+                SpriteOwner owner=SpriteOwner::player_damage,OverlayPalette overlay=OverlayPalette::none,bool lods=true){
             const size_t start=frames.size();
-            register_family(roots,expected_root,count,0,palette,true,owner);
+            register_family(roots,expected_root,count,0,palette,lods,owner);
             // Each distance record has its own authored image and registration.
-            for(size_t i=start;i<frames.size();++i)frames[i].root=frames[i].address;
+            for(size_t i=start;i<frames.size();++i){
+                frames[i].root=frames[i].address;
+                frames[i].overlay_palette=overlay;
+            }
         };
         if(valid)register_distance_cels(0x10000,50,0xf2);
 
@@ -322,10 +326,25 @@ public:
         // $13260 supplies Mission Complete; $13418 reads eight Game Over
         // slots through $13666. Both E slots share the same distance cels.
         roots={pointer(0x13262)};
-        register_distance_cels(0x1cf50,1,0xf4,SpriteOwner::unknown);
+        register_distance_cels(0x1cf50,1,0xf4,SpriteOwner::unknown,OverlayPalette::mission);
         roots.clear();
         if(read_row(roots,0x13666,8))
-            register_distance_cels(0x1ea10,7,0xf4,SpriteOwner::unknown);
+            register_distance_cels(0x1ea10,7,0xf4,SpriteOwner::unknown,OverlayPalette::game_over);
+
+        // The title table includes the sphere twice and eleven letter slots.
+        roots.clear();
+        if(read_row(roots,0x28810,13))
+            register_distance_cels(0x1d720,12,0,SpriteOwner::unknown,OverlayPalette::attract);
+        // These ROM records have their own cels. Require the exact published
+        // frame at draw time, including for records without an observed producer.
+        roots={0x1ec40,0x1ec90,0x1ece0,0x1e540};
+        register_distance_cels(0x1ec40,4,0,SpriteOwner::unknown,OverlayPalette::attract);
+        roots={pointer(0x9d20)};
+        register_distance_cels(0x1e5a0,1,0xf1,SpriteOwner::unknown,OverlayPalette::attract,false);
+        roots={pointer(0xaf20)};
+        register_distance_cels(0x1ef10,1,0xda,SpriteOwner::unknown,OverlayPalette::attract,false);
+        roots={0x1ef20};
+        register_distance_cels(0x1ef20,1,0,SpriteOwner::unknown,OverlayPalette::attract,false);
 
         unsigned projectile=0;
         for (const auto& pose:projectile_art.entries())
@@ -368,6 +387,13 @@ public:
             });
         const Frame* match = nullptr;
         const Frame* player_damage = nullptr;
+        const Frame* attract_overlay = nullptr;
+        const unsigned palette=d[6]&255;
+        const auto has_art=[&](const Frame& frame){
+            return std::any_of(selections.begin(),selections.end(),[&](const auto& art){
+                return art.matches(frame.root,palette,player_crash_art(frame.required_owner));
+            });
+        };
         bool ambiguous = false;
         for (auto it = first; it != frames.end() && it->bank == bank && it->pitch == stride; ++it) {
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
@@ -376,17 +402,16 @@ public:
                 (selected_frame && (it->projectile || it->palette || it->blank) && it->address != selected_frame)) continue;
             if(player_crash_art(it->required_owner)){
                 if((it->required_owner==SpriteOwner::player_debris)!=debris_overlay)continue;
-                if(it->address==selected_frame &&
-                    std::any_of(selections.begin(),selections.end(),[&](const auto& art){
-                        return art.matches(it->root,d[6]&255,true);
-                    }))player_damage=&*it;
+                if(it->address==selected_frame && has_art(*it))player_damage=&*it;
+            }else if(it->overlay_palette==OverlayPalette::attract){
+                if(it->address==selected_frame && has_art(*it))attract_overlay=&*it;
             }else{
                 ambiguous |= match!=nullptr;
                 match = &*it;
             }
         }
-        const unsigned palette=d[6]&255;
         if(player_damage)match=player_damage;
+        else if(attract_overlay && !debris_overlay)match=attract_overlay;
         else if (debris_overlay || ambiguous || !match || !projectile_art.permits(match->projectile,palette,
                 player_crash_art(owner)?SpriteOwner::object:owner) ||
             std::none_of(selections.begin(),selections.end(),[&](const auto& art){
@@ -410,7 +435,7 @@ public:
             leftwards ? x - int(width) + 1 : x, upwards ? y - int(height) + 1 : y,
             width, height, unsigned(clip_top), unsigned(clip_bottom),
             backwards != leftwards, reverse_rows != upwards, 0, match->root, 0, 0, 255,
-            uint8_t(palette), 0xffffff, player_damage!=nullptr};
+            uint8_t(palette), 0xffffff, player_damage!=nullptr,SIZE_MAX,match->overlay_palette};
     }
 };
 }
