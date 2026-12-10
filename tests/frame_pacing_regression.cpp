@@ -27,5 +27,26 @@ int main()try{
     require(unpaced<=16&&unpaced>=15,"frame pacing suspension catch-up is unbounded");
     pacing.elapsed(.1);pacing.reset();
     require(pacing.delay()==tick,"frame pacing reset retained debt");
-    std::cout<<"Frame pacing: "<<comparisons<<" absolute-deadline comparisons, repeated 60/80/150 ms stalls, wait overshoot, bounded suspension and reset passed\n";
+
+    Frontend::PresentationPacing presentation(tick);
+    presentation.reset(0);
+    unsigned board_frames=0,display_frames=0;
+    while(presentation.next_deadline()<9.999999){
+        const double deadline=presentation.next_deadline();
+        board_frames+=presentation.board_due(deadline);
+        display_frames+=presentation.display_due(deadline);
+        require(presentation.next_deadline()>deadline,"prototype did not advance its deadline");
+    }
+    require(board_frames==597 && display_frames==1200,"prototype changed board or display cadence");
+    require(presentation.display_due(20) && !presentation.display_due(20),"prototype replayed stale display slots");
+    unsigned catchup=0;
+    while(presentation.board_due(20) && catchup<1000)++catchup;
+    require(catchup>=15 && catchup<=16,"prototype board catch-up was not bounded");
+    presentation.reset(25);
+    require(presentation.board_due(25) && presentation.display_due(25) && presentation.next_deadline()>25,
+            "prototype retained deadlines across a reset");
+    presentation.reset(0);
+    require(presentation.display_due(1.025) && !presentation.display_due(1.025),
+            "prototype replayed a rounded display boundary");
+    std::cout<<"Frame pacing: "<<comparisons<<" absolute-deadline comparisons, repeated 60/80/150 ms stalls, wait overshoot, bounded suspension, reset and independent 120 Hz cadence passed\n";
 }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}

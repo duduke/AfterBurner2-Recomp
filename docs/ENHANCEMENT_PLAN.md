@@ -1,13 +1,33 @@
 # Enhancement backlog
 
-Difficulty ratings assessed **2026-10-17**; feature status updated **2026-10-31**.
-The published release is
-[macOS v0.1.0-preview.5](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.5)
-with an experimental Windows x64 Preview 5 refresh and older downloads retained;
-see the roadmap for platform results and outstanding validation.
-Use the [summarized roadmap](ROADMAP.md#summarized-roadmap) for priorities and
-[architecture guide](ENHANCEMENT_ARCHITECTURE.md) for implemented contracts.
-Future items below are proposals, not release promises or arcade behavior.
+Updated **2026-12-11**. See the [roadmap](ROADMAP.md#summarized-roadmap) for
+release and source status, and the [architecture guide](ENHANCEMENT_ARCHITECTURE.md)
+for implementation contracts. The increments below are proposals.
+
+## Suggested next increments
+
+### Enhancements
+
+| Proposal | First deliverable | Acceptance |
+| --- | --- | --- |
+| Refine the full F-14 flight artwork | Use the 22-pose Antigravity pack for flight review. Refine pose registration, exhaust centers and attachment points where needed. | Review continuous pitch and bank sweeps, both mirrored directions, exhaust overlap and LOD transitions. |
+| Improve the Android touch overlay | Honor display insets and add saved size and opacity controls. Keep the layout preview interactive in Settings. | Check reach, cutouts and simultaneous steering, throttle and fire on a phone and tablet. Exercise rotation and resume. |
+| Finish the bundled custom stages | Prioritize manual clears and difficulty tuning for Leviathan and Night Raid. Record the expected win, loss and retry conditions in the catalog. | Repeat full runs with ordinary player inputs and report platform, pack version and objective outcome. |
+
+### Optimizations
+
+| Proposal | First deliverable | Acceptance |
+| --- | --- | --- |
+| Profile sustained peak-load flight | Record the same representative and dense sections in Original and 21:9, then add CRT and HRTF one at a time. Start with the slowest reproducible platform. | Compare p50/p95/p99 frame times, audio underruns and CPU/GPU time over repeated runs. Target the measured bottleneck while preserving native RGB, PCM and time. |
+| Reduce software HD-pack memory | Measure resident memory at load, during flight and across reload with 22 images at 1440×564. Evaluate a bounded cache for reflected textures. | Report peak and steady-state memory, bank-transition frame times and alpha/detail checks for all flips. Preserve transactional reload. |
+
+### Additional features
+
+| Proposal | First deliverable | Acceptance |
+| --- | --- | --- |
+| Local Time Attack | Add one fixed Practice route with a board-frame timer and saved personal bests keyed by route, settings and ruleset version. | Rerun the same input to reproduce the result. Compare competing records only within the same ruleset. |
+| Custom-stage results | Record an explicit objective result and local best score for one validated stage pack. Identify the pack and ruleset in the results. | Verify win, loss, retry and persistence; a pack edit must not combine incompatible records. |
+| Replay browser | List and play existing input recordings with their stage, ROM identity, settings and elapsed time. | Reject incompatible recordings with a clear reason. Replay compatible recordings with the original result and frame count. |
 
 ## Assessed difficulty scale
 
@@ -33,15 +53,15 @@ ratings apply to future work, not delivered foundations.
 
 | Area | Current implementation | Remaining acceptance / extension |
 | --- | --- | --- |
-| Menus | Arcade-font initial/pause menus; direct Arcade/Practice/Shuffle startup, grouped Display/Graphics/CRT/Controls/Audio/Arcade Settings; live bound-input calibration display, scroll hints, mouse/controller navigation, persisted preferences | Service/sound test, coin ratios, high-score persistence and additional modes |
+| Menus | Arcade-font initial/pause menus; Arcade, Practice, Shuffle and Custom Stage on `main`; grouped settings, live input calibration, mouse/controller navigation and persisted preferences | Service/sound test, coin ratios, high-score persistence and additional modes |
 | Input | Keyboard/gamepad/raw-joystick remapping, axes/buttons/hats, deadzone/sensitivity/polarity, full-axis throttle, hotplug and community mappings | Named HOTAS/retro-controller presets, response curves and physical calibration across platforms |
-| Feedback | SDL body/trigger rumble, motor tests, device selection, gains, four verified cues and lifecycle stops | See [haptics plan](HAPTICS_PLAN.md): Windows/Linux/fallback hardware, warning cues, stick forces and motion telemetry |
-| Presentation | Off/EPX/Scale3x/2xSaI/Super2xSaI/ScaleFX; GPU composition with CPU fallback; independent original-art opacity; Off/Subtle/Arcade CRT and optional macOS Metal / Windows Vulkan RetroArch `.slangp` presets with an external runtime | Other shader backends, HDR, sustained performance and new assets |
+| Feedback | SDL body/trigger rumble, motor tests, per-effect levels and lifecycle stops, including layered landing, takeoff and refueling cues | Physical controller validation, warning cues and advanced feedback in the [haptics plan](HAPTICS_PLAN.md) |
+| Presentation | EPX, Scale3x and ScaleFX; GPU composition with CPU fallback; configurable native effects and CRT; optional RetroArch `.slangp` on macOS Metal and Windows/Linux Vulkan | Other shader backends, HDR, sustained performance and new assets |
 | Ground/horizon | Targeted roll-wedge correction; wide-plane corner/clipped-horizon fill, both actual roll directions and terrain protection checked | Broader scene audit and optional continuous ground projection |
-| Widescreen | 16:9/16:10 previews and local-source 21:9 with wider road/tiles/sprites, detached scenery, horizon/water extension, native request/depth-drop recovery and dynamic presentation storage | Broader scene/performance/platform and physical ultrawide acceptance and optional HUD anchoring; [plan](WIDESCREEN_PLAN.md) |
+| Widescreen | 16:9, 16:10 and 21:9 previews with wider road/tiles/sprites, detached scenery, horizon/water extension and render-side visibility recovery | Broader scene, performance and physical ultrawide acceptance, plus optional HUD anchoring. [Widescreen plan](WIDESCREEN_PLAN.md) |
 | Music | Six WAV/FLAC replacements, preview/fallback, separate gains and live active-song changes; all six native song contexts/fades observed | Replacement-file natural fade and listening checks; [plan](MUSIC_REPLACEMENT_PLAN.md) |
-| Spatial output | OpenAL Soft chip-rate interpolation, headphone HRTF, 2.1/5.1 modes, direct stereo music, reviewed routing, stall recovery and original Deluxe stereo wiring audit | Revised-cue listening, physical surround/unplug, other platforms and end-to-end latency; ABII cabinet-revision evidence; [plan](SPATIAL_AUDIO_PLAN.md) |
-| Distribution | ROM-free Apple Silicon/macOS 26+ Preview 5 and experimental Windows x64 Preview 5 ZIPs, bundled libraries/sources/notices and checksums | Windows performance/audio stability, broader OS/architecture packages and signing/notarization |
+| Spatial output | OpenAL Soft chip-rate interpolation, headphone HRTF and speaker profiles, dry stereo music, and object audio for supported sources | Physical listening, latency, device switching and remaining cue ownership. [Spatial audio plan](SPATIAL_AUDIO_PLAN.md) |
+| Distribution | ROM-free Preview 8 packages for Apple Silicon / macOS 26+, Linux x86-64 and ARM64, Android ARM64 and an unsigned experimental Windows x64 base | Trusted Windows signing, broader hardware acceptance and updated packages for source changes after Preview 8 |
 
 The 2026-10-22 macOS checkpoint passed the complete `required` and supplemental
 `full` gates, including the local spatial-audio and HUD changes. The later CRT
@@ -50,9 +70,8 @@ addition has separate local validation; see the
 The integrated Preview 3 source subsequently passed a fresh complete
 `required` release gate on 2026-10-23; see
 [the release record](ENGINE_NOTES.md#preview-3-release-2026-10-23).
-Implementation and finite validation do not imply exhaustive visual, hardware
-or whole-credit fidelity acceptance. Original gameplay and native object pools
-remain unchanged.
+Current whole-credit and platform acceptance gates are tracked in the
+[roadmap](ROADMAP.md#next-acceptance-tasks).
 
 ## Menus, controls and convenience
 
@@ -70,21 +89,77 @@ remain unchanged.
 
 | Proposed increment | Assessed difficulty | Dependency / boundary |
 | --- | --- | --- |
-| CRT display and pacing improvements | 2–3/5 remaining | Local [CRT display](CRT_DISPLAY.md) includes built-in scanlines/RGB mask and optional macOS Metal / Windows Vulkan RetroArch `.slangp` presets for richer effects; broader shader backend/load acceptance, HDR, parameter UI and general pacing improvements remain |
-| Sprite extraction CLI | Implemented offline | [Indexed PNG export and JSON mapping](SPRITE_EXTRACTION.md): 2,931 structural record candidates, stable Sub ROM identities and renderer differential/mutations; semantic labels, palette assignment and general runtime catalog mapping remain open |
-| Replacement sprites, larger textures and RGB/RGBA assets | 4/5 remaining | The [Antigravity F-14 pack](SPRITE_REPLACEMENT.md) covers all 22 flight roots and registers the native exhaust to the authored nozzles. The [HD enemy pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft) covers all 35 `sub_011530` roots with five LODs apiece. Broader in-flight registration review and effect-palette support remain |
+| CRT display and pacing improvements | 2–3/5 remaining | [CRT display](CRT_DISPLAY.md) includes built-in scanlines/RGB mask and optional RetroArch `.slangp` on desktop. Broader shader load acceptance, HDR, parameter UI and pacing checks remain |
+| Sprite extraction and replacement review | Implemented | [Indexed PNG export and runtime observations](SPRITE_EXTRACTION.md): 2,931 structural candidates, review sheets, observed palette IDs and explicit per-frame drafts. Object ownership and animation-family review remain open |
+| Replacement sprites, higher-resolution textures and RGBA assets | 4/5 remaining | The [HD aircraft loader](SPRITE_REPLACEMENT.md) supports all 22 player flight roots and five LODs per root. The bundled packs also cover seven enemy aircraft families, scenery, effects, overlays and the gameplay HUD. Registration and live palette review remain |
 | Soft clouds, fading trails and additional visual particles | 3/5 | Existing ordered fragment interface plus RGBA assets and lifetime events; validate ordering and dense-scene cost; implemented original-art translucency is already separate |
-| High-resolution HUD / 4K presentation | 3–4/5 | Local text-plane preview: Original / Sharp 3x / user indexed atlas, native palette/priority/frontiers and high-DPI output; semantic sprite instruments, production art and sustained/platform acceptance remain open; [scope and usage](HUD_PRESENTATION.md) |
+| High-resolution HUD / 4K presentation | 3–4/5 | Desktop-resolution output and optional higher-resolution HUD tiles already exist. Gameplay HUD includes authored instrument tiles and moving radar art. Physical GPU and platform acceptance remain open. Details below |
 | Smoother sprite rotation | 3/5 | Stable pivots, interpolation or additional art/banks without changing native roll logic; preserve alignment and priority across rotation |
 | Additional scalers | 2–3/5 | CPU integration can reuse existing filter interfaces; GPU versions and border/readback comparisons add work; license compatibility required; xBRZ/ScaleHQ remain proposals |
-| 120/144 Hz presentation interpolation | 4/5 | Scene/state history, object correspondence across spawn/despawn and pacing independent of the original simulation; evaluate before changing gameplay cadence |
-| Additional aspect acceptance, ultrawide and optional pixel-aspect correction | 2–3/5 | 16:9/16:10 ship in Preview 5; 21:9 is available in source and needs broader acceptance; ultrawide increases controller/culling and load coverage; explicit width/aspect policy and independent scene, UI, GPU and performance acceptance |
+| High-refresh presentation | 4/5 | Optional 1440p prototype interpolates camera and aircraft position on the native board clock. Scanout timing, input-to-display latency and broader GPU acceptance remain open. Details below |
+| Additional aspect acceptance, ultrawide and optional pixel-aspect correction | 2–3/5 | Preview 8 includes 16:9, 16:10 and 21:9. Additional aspect options need a width/aspect policy and independent scene, UI, GPU and performance checks |
 | Continuous ground/horizon projection | 4/5 | ROM-derived bank/pitch/altitude and layer audit across rolls/inversion; preserve the completed targeted correction and Original terrain behavior |
 
 Dynamic presentation storage already addresses native request/depth bottlenecks.
 It does not create new gameplay objects. Denser decorative scenery/particles
 belong in the enhanced presentation; expanded combat object counts require
 separate allocation, behavior and balance work.
+
+### High-resolution presentation
+
+The high-DPI window and desktop fullscreen already support 1080p, 1440p and
+4K output. The original board raster remains 320×224, and the widescreen
+presentation adds scene width at 224 logical rows. Output scaling changes
+how those pixels are sampled. Authored [aircraft poses](SPRITE_REPLACEMENT.md)
+and [HUD tiles](HUD_PRESENTATION.md) can add detail above the original raster
+using the existing placement and priority rules.
+
+A short Stage 7 sweep on SDL's headless software renderer confirmed drawable
+sizes through 3840×2160. With the original HUD and CRT off, median frame work
+rose from 11.9 ms at 1080p to 16.4 ms at 1440p and 25.6 ms at 4K. With Sharp
+3x HUD and Arcade CRT, the corresponding medians were 15.9, 22.0 and 39.8 ms.
+These measurements cover CPU rendering and submission on one host.
+
+The M1 Pro Metal run rendered a 3840×2160 target and presented it through a
+2560×1440 swapchain. Two 1,800-frame Stage 7 runs averaged 58.2 frames/s with
+both HUD/CRT configurations, with a 25.2 ms 99th-percentile frame interval.
+Native 4K scanout and sustained operation within the 16.768 ms frame budget
+remain open.
+
+1. Validate 1080p, 1440p and 4K on physical GPUs at native cadence. Compare
+   nearest and integer scaling, HD aircraft and HUD, built-in CRT effects
+   and representative shader presets. Record actual drawable dimensions,
+   frame-time percentiles and texture memory with each setting.
+2. Use 1440p as the first target for the 120 Hz prototype, then qualify 4K
+   separately. A 4K surface has 2.25× as many pixels as 1440p. Check the
+   presentation cost against the 8.33 ms refresh interval independently of
+   native board updates, including window resize, fullscreen and monitor
+   changes. Keep output-aligned CRT masks at the physical pixel grid.
+3. Prioritize completing and checking the HD aircraft poses and adding
+   authored HUD instruments where scaling alone leaves visible detail gaps.
+
+### High-refresh presentation
+
+The board produces a frame every 16.768 ms (about 59.637 Hz). The current
+default draws once per board frame. The opt-in `--display-1440p120` prototype
+schedules up to 120 submissions per second while continuing to step the board
+at its native cadence. The M1 Pro test measured 116.6 submissions and 59.635
+board frames per second at 2560×1440, with zero CoreAudio underruns. Repeated
+submissions can reproject the world and translate the original or HD aircraft
+between completed board snapshots. [Usage](WORKFLOW.md#native-settings-menu)
+
+1. Measure native frame delivery and input latency on fixed 60, 120 and
+   144 Hz displays and with variable refresh enabled where supported. Report
+   the display mode, app submissions and observed presentation intervals
+   separately.
+2. Review aircraft pose transitions and world edges during rolls and stage
+   changes. The prototype interpolates position and camera roll. Each native
+   aircraft pose still comes from its completed board frame.
+3. Check frame-time tails with common scalers and CRT settings. Compare input
+   latency to the native path, since buffering two completed snapshots can
+   add up to a board frame of delay. Verify native capture parity and inspect
+   bank transitions, pause and resume, and display or mode changes before
+   expanding the scope to other sprites and refresh rates.
 
 ## Gameplay and content
 
@@ -99,15 +174,14 @@ backlog sections; new encounter systems also require content and balance work.
 | Missile near-miss scoring and sound cues | 3–4/5 | Verified trajectories/collision events, explicit bonus/combo policy and spatial whoosh cues |
 | Expanded gameplay object counts and further arranged rules | 4/5 remaining | Local [Shuffle](SHUFFLE_MODE.md) provides continuous seeded stage permutations; expanded allocation/ownership, spawn sequencing, modifiers, balance, daily seeds and palette/environment choices remain |
 | Optional 60 Hz gameplay updates | 4/5 | Adapt movement, acceleration, timers, firing, spawning, rounding and collision order; preserve original logic/display cadence as default |
-| Procedural environments and formations | 4/5 | Mission/art/behavior interfaces: night/searchlight/flak, sea-skimming naval assault, urban trenches, severe weather, varied entry angles/hazards and optional run mutators |
-| Special stages | 4/5 | New content and encounter systems: airborne fortress, ICBM interception, fleet flagship, megacity dash and typhoon interception; see [Custom stages prototype](CUSTOM_STAGES.md) |
-| Interactive landing/refueling | 4/5 | Verified transitions plus explicit optional pitch/bank/throttle docking or touch-and-go rules; current arcade sequences remain intact; see [Custom stages prototype](CUSTOM_STAGES.md) |
+| Extend procedural environments and formations | 4/5 | Custom stages already include weather, formations and run mutators. Tune existing missions and validate their deterministic outcomes before adding encounter families |
+| Extend special stages | 4/5 | Start with completion and balance checks for the [bundled packs](CUSTOM_STAGES.md#bundled-stages-by-completion-status). Existing scenarios include Leviathan and Carrier Recovery |
+| Validate and extend interactive landing/refueling | 4/5 | Interactive rearm is implemented on `main`. Verify the landing grades, bolter/retry and refuel outcomes with physical input across the documented sequences. [Custom stages](CUSTOM_STAGES.md#5-interactive-rearm-carrier-landings-and-bosses) |
 | Local two-player wingman mode | 4/5 | Second player, camera/dual HUD, targeting, collisions, scoring, liveries, competitive statistics and optional friendly fire |
 | Networked co-op / rollback | 5/5 | Local multiplayer plus deterministic snapshots, synchronization, prediction and recovery |
 
-Custom stages are **not required** for wider rendering of the original stages.
-They would allow formations, scenery and full-width combat designed for the new
-space, after the stage/object interfaces and enhanced rules exist.
+The custom-stage system can support formations and scenery designed for wider
+viewports. Full-width combat needs a gameplay and targeting policy.
 
 ## Delivery order and validation
 

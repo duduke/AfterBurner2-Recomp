@@ -16,6 +16,34 @@ void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
+void test_sprite_review_observations() {
+    Roms rom;
+    rom.subcpu.init(0x20000);
+    std::fill_n(rom.subcpu.rom, rom.subcpu.length, 0xff);
+    const auto write_words = [](uint8_t* destination, const std::array<uint16_t, 8>& words) {
+        for (unsigned i = 0; i < words.size(); ++i) {
+            destination[i * 2] = uint8_t(words[i] >> 8);
+            destination[i * 2 + 1] = uint8_t(words[i]);
+        }
+    };
+    write_words(rom.subcpu.rom + 0x10000, {16, 2, 0, 0xfffe, 2, 4, 0, 0});
+    write_words(rom.subcpu.rom + 0x10010, {16, 2, 0, 100, 2, 4, 0, 0});
+    write_words(rom.subcpu.rom + 0x10020, {16, 1, 0, 100, 2, 2, 0, 0});
+    std::array<uint8_t, 16> descriptor{};
+    write_words(descriptor.data(), {0, 3, uint16_t(126u << 9), 0, 0x1000, 0, 5, 0});
+    CustomStage::SpriteFrameLog exact, legacy;
+    const auto flipped = exact.observe(descriptor, rom, true);
+    require(flipped.size() == 1 && flipped[0].frame == 0x10000 && flipped[0].palette == 5,
+            "Sprite review lost the wrapped reversed start");
+    require(exact.observe(descriptor, rom, true).empty(), "Sprite review repeated a frame and palette");
+    write_words(descriptor.data(), {0, 100, uint16_t(2u << 9), 0, 0x4000, 0, 5, 0});
+    require(exact.observe(descriptor, rom, true).empty(), "Sprite review admitted an ambiguous start");
+    write_words(descriptor.data(), {0, 101, uint16_t(2u << 9), 0, 0x4000, 0, 5, 0});
+    require(exact.observe(descriptor, rom, true).empty(), "Sprite review admitted a clipped start");
+    const auto clipped = legacy.observe(descriptor, rom);
+    require(clipped.size() == 1 && clipped[0].frame == 0x10020, "Legacy stage sprite lookup changed");
+}
+
 template<class Function>
 void rejects(Function function, const char* message = "Invalid CustomStage input was accepted") {
     try {
@@ -937,6 +965,7 @@ void inspect_custom_stage(const Roms& canonical, const std::string& arg) {
 } // namespace
 
 int main(int argc, char** argv) try {
+    test_sprite_review_observations();
     Roms synthetic;
     build_synthetic_rom(synthetic);
     test_rom_view_compilation(synthetic);

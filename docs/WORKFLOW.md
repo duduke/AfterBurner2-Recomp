@@ -391,6 +391,21 @@ statistics during play. Detailed statistics show simulated and displayed FPS,
 wall time per displayed frame, CPU time per simulated frame, sprite filter/upload
 time and presentation time (including vsync wait). Values refresh once per second.
 
+Launch the optional 1440p high-refresh prototype with
+`./afterburner2 --display-1440p120 --profile`. It requests a 2560×1440 drawable
+in windowed mode, subject to the desktop's size limits. Fullscreen follows
+the desktop mode. Startup reports the actual drawable size and the display's
+reported refresh rate. The prototype targets 120 app submissions per second and
+requests renderer VSync off. It uses two completed board snapshots to interpolate
+the camera's screen offset and roll, and the position of the original or HD
+player aircraft. The HUD remains anchored and aircraft art changes pose on board
+frames. A cut resets interpolation and an occluded aircraft holds its native
+position. RetroArch presets keep the existing frame presentation and shader
+history. The interpolation can add up to one 16.768 ms board frame of visual
+delay. Input, audio and recordings follow the native clock. Profile counters
+measure app submissions and transformations. Monitor scanout follows the OS
+and display. Omit the flag for normal pacing.
+
 The Graphics → Sprite Filter row selects Off (default), EPX 2x, Scale3x or
 ScaleFX 3x. These filter the visible hardware sprite plane after native zoom,
 then compose it over nearest-scaled road/tiles. Sprite-drawn scenery is included;

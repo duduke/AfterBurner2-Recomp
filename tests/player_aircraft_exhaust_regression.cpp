@@ -71,10 +71,12 @@ int main(int argc,char** argv)try{
     auto hd=std::make_unique<WideScene>(rom,398);
     hd->enemy_aircraft(flames.supported_art());
     hd->aircraft_exhaust([&](const auto& draw){return aircraft.exhaust(draw);});
+    hd->flight_motion(true);
     hd->player_aircraft(true,1u<<unsigned(Effect::afterburner),aircraft.supported_roots());
     auto wide=std::make_unique<WideScene>(rom,398);
     wide->player_aircraft(true,0,aircraft.supported_roots());
     wide->aircraft_exhaust([&](const auto& draw){return aircraft.exhaust(draw);});
+    wide->flight_motion(true);
     SceneClip clip;clip.bottom=223;clip.display=true;clip.mode=0x10;clip.throttle=0xff;
     std::fill_n(clip.palette.begin()+0x801,14,0x7fff);
     std::set<int> lods;
@@ -143,13 +145,13 @@ int main(int argc,char** argv)try{
             wide->render(std::span(&clip,1),pairs+1,false,false);
             const auto scene=wide->view();
             if(!scene.exhaust_aligned || scene.player.draws.size()!=1 ||
-                scene.player.draws.front().frame_address!=root+lod)
+                scene.player.draws.front().frame_address!=root+lod || scene.attached_exhaust.size()!=320*224)
                 throw std::runtime_error("Scene lost aircraft or detached plume at pitch "+std::to_string(pitch)+
                     " bank "+std::to_string(bank)+" LOD offset "+std::to_string(lod)+" phase "+std::to_string(phase)+
-                    " (draws="+std::to_string(scene.player.draws.size())+")");
+                    " (draws="+std::to_string(scene.player.draws.size())+", plume size="+std::to_string(scene.attached_exhaust.size())+")");
             std::set<Pixel> actual_layer;
             for(unsigned y=0;y<224;++y)for(int x=0;x<320;++x)
-                if(scene.sprites[y*scene.width+x+scene.origin])actual_layer.emplace(x,y);
+                if(scene.attached_exhaust[y*320+x])actual_layer.emplace(x,y);
             require(actual_layer==expected_layer,"Scene retained stale or misplaced exhaust pixels after a pose/LOD transition");
             const auto opacity=phase?afterburner_opacity:255u;
             clip.throttle=phase?0xff:0x80;
@@ -157,7 +159,7 @@ int main(int argc,char** argv)try{
             clip.throttle=0xff;
             const auto scene_hd=hd->view();
             require(scene_hd.exhaust_aligned && scene_hd.player.draws.size()==1 &&
-                scene_hd.hd_exhaust.draws.size()==2 &&
+                scene_hd.hd_exhaust.draws.size()==2 && scene_hd.attached_exhaust.empty() &&
                 scene_hd.enemies.draws.empty(),"HD pair failed to replace the aligned ROM pair");
             require(std::none_of(scene_hd.fragments.begin(),scene_hd.fragments.end(),[](const auto& fragment){
                 return ((fragment.raw>>4)&255)==0x80;

@@ -14,6 +14,12 @@ python3 tools/workflow.py run native-release -j 4
 ./build/afterburner2-release --player-aircraft assets/player-aircraft/neutral-gentle-v1.aircraft
 ```
 
+The [F-14D Super Tomcat pack](../assets/player-aircraft/super-tomcat-v1/README.md)
+uses the supplied Gemini reference sheet's pixel art for the same level-flight
+and gentle-bank slots.
+Pass `assets/player-aircraft/super-tomcat-v1/super-tomcat.aircraft` to
+`--player-aircraft` to select it.
+
 Omit `--player-aircraft` to use Original. The prototype is deliberately a command
 line option while the asset format and animation coverage are being developed;
 it does not change saved preferences. An unavailable or invalid image falls
@@ -110,6 +116,9 @@ descriptors fall back to native art. Fullcolor replacement art cannot reproduce
 palette effect pens; overlapping later shadow effects, or later effects whose
 translucency option is enabled, conservatively retain the native aircraft for
 that clip. This avoids blending effects against an aircraft-free underlay.
+In high-refresh mode, the renderer can draw a paired opaque exhaust layer with
+the aircraft so camera reprojection leaves it attached. It uses the completed
+board pose when the flame order or viewport edge prevents detachment.
 With detached Sharp/Custom HUD text, priority-3 aircraft descriptors also retain
 Original because authored glyph/aircraft alpha can differ from native coverage.
 The observed active-flight aircraft uses priority 1 and remains supported.
@@ -140,21 +149,25 @@ pack overrides its corresponding aircraft row for that launch.
 ## HD enemy aircraft
 
 Use the [Antigravity enemy jet pack](../assets/enemy-aircraft/antigravity-v1/README.md)
-to replace the 35 `sub_011530` poses in arcade flight or a custom stage.
+to replace the 35 `sub_011530` poses in arcade flight or a custom stage. The
+detailed repaint retains each pose's transparency, bank and distance
+registrations.
 
 ```sh
 ./afterburner2 --stage 7 --enemy-aircraft assets/enemy-aircraft/antigravity-v1/enemy-jet.aircraft
 ```
 
 The [head-on enemy pack](../assets/enemy-aircraft/head-on-v1/README.md) replaces
-the seven nose-facing `sub_01e7e0` poses in Stage 1.
+the seven nose-facing `sub_01e7e0` poses in Stage 1 with detailed metal and
+canopy shading on the original silhouettes.
 
 ```sh
 ./afterburner2 --stage 1 --enemy-aircraft assets/enemy-aircraft/head-on-v1/head-on.aircraft
 ```
 
-The four remaining fixed-wing families also have opt-in packs. Run the
-example stage with the corresponding manifest passed to `--enemy-aircraft`.
+The four alternate fixed-wing packs add detailed metal, canopy and exhaust
+shading to 65 poses, using the original silhouettes and LOD registrations.
+Run the example stage with its manifest passed to `--enemy-aircraft`.
 
 | ROM family | Poses | Example stage | Manifest |
 | --- | ---: | ---: | --- |
@@ -164,27 +177,34 @@ example stage with the corresponding manifest passed to `--enemy-aircraft`.
 | `sub_019cc0` | 21 | 7 | [enemy.aircraft](../assets/enemy-aircraft/sub-019cc0-v1/enemy.aircraft) |
 | `sub_018000` (helicopters) | 20 | 18 | [helicopter.aircraft](../assets/enemy-aircraft/helicopter-v1/helicopter.aircraft) |
 
+The helicopter repaint adds detailed metal, glass, and rotor shading to the
+20 poses while retaining the original blade silhouettes and distance records.
+
 `--enemy-aircraft` accepts the same registered pack format as `--player-aircraft`.
-Both options can be active together. Main `$34DE8` supplies the
-`sub_011530` poses, `$37E2` supplies the Stage 1 head-on row at `$4116`, and
-Main `$2757E` supplies the alternate bank rows for the other four fixed-wing
-packs. Main `$35088` selects helicopter elevation and bank. Sub `$9E4` selects
-among the five distance frames per pose. Descriptor zoom,
+Both options can be active together. Main `$34DE8` selects the tail-view
+poses, `$37E2` supplies the head-on row at `$4116`, and Main `$2757E` supplies
+the alternate bank rows for the other four fixed-wing families. Main `$35088`
+selects the helicopter elevation and bank rows. Sub `$9E4`
+selects among the five distance frames per pose. Descriptor zoom,
 origin and reflections drive the RGBA draw, including left/right banks and
 widescreen anchors. The integrated and snapshot renderers use the same HD
 compositor. Original sprite pixels are retained for unrecognized descriptors
 and under later native sprite effects, with tile and HUD priority respected.
+The RGBA layer moves with camera interpolation in the optional 120 Hz mode.
 
 Run `python3 tools/workflow.py run test-enemy-aircraft` with the local ROM set
-to verify all seven packs, their distance records, reflected and reversed
+to verify all seven packs, their five distance records per pose, reflected and reversed
 draws, widescreen placement and native occlusion. Under `--profile`, the game
 also reports the enemy frames and orientations encountered during flight.
 
 ## HD ground targets
 
 The [ground-target pack](../assets/ground-targets/antigravity-v1/ground-targets.aircraft)
-covers the 11 scoring target families used in Stages 5, 8, 13, and 17. The
-families include vehicles, tents, buildings, towers, a gantry, and a hangar.
+covers the 11 scoring target families used in Stages 5, 8, 13, and 17. Enable
+it with **Ground Targets** in **Settings → Graphics → Sprite Replacements**.
+The detailed textures add weathered steel and concrete, stitched canvas,
+and vehicle hardware. The two shared truck families retain their distinct
+scoring and ground-service liveries.
 The matcher reads the graphics pointers through the Main ROM object table at
 `$3F000` and resolves the five distance records per family through Sub `$9E4`.
 
@@ -199,9 +219,11 @@ In **Settings → Graphics → Sprite Replacements**, enable **Refueling Tanker*
 or **Aircraft Carrier** independently. Both default to **Original**.
 
 The [tanker pack](../assets/rearm/antigravity-v1/tanker.aircraft) uses the first
-Antigravity design. The game places the fuselage and wing sprites, flips the
-same wing for the opposite side, and chooses among the ten boom cels using the
-original refueling sequence. The [carrier pack](../assets/rearm/antigravity-v1/carrier.aircraft)
+Antigravity design with weathered panel work, detailed turbine housings, and
+machined boom fittings. The new paint retains the original transparency and
+registration of all 12 textures. The game flips the same wing for the opposite
+side and chooses among the ten boom cels using the original refueling sequence.
+The [carrier pack](../assets/rearm/antigravity-v1/carrier.aircraft)
 uses one HD hull texture registered to all five arcade distance frames.
 The 1920×944 carrier artwork adds weathered deck plating, cable anchors,
 catwalks, bridge glazing, radar bracing, and hull vents. Its transparent
@@ -214,9 +236,11 @@ Custom-stage packages can also supply their own deck artwork.
 Enable **Ground Service** in **Settings → Graphics → Sprite Replacements** for
 the walking crew, fuel and missile trucks, dispatch motorcycle and chase car.
 The [ground-service pack](../assets/ground-service/antigravity-v1/ground-service.aircraft)
-has 12 base poses and four smaller distance records per pose. The motorcycle
-and car use the revised arcade-inspired artwork. The additional standing crew
-group is registered, though no live arcade selector has been identified.
+has 12 base poses and four smaller distance records per pose. The detailed
+textures add stitched flight-deck gear, weathered truck hardware and
+paintwork, and detailed wheels and vents while retaining the revised
+arcade-inspired motorcycle and chase car. The additional standing crew group
+is registered, though no live arcade selector has been identified.
 
 During landing and rearm, the service palette selects the **Ground Service**
 truck textures. The scoring-object palette selects the **Ground Targets**
@@ -228,8 +252,9 @@ textures for the same two ROM truck families. Both toggles default to
 Enable **Scenery** under **Settings → Graphics → Sprite Replacements**. It
 defaults to **Original** and works alongside **Ground Targets** and
 **Ground Service**. The bundled art covers 29 tree, foliage and architectural
-families with 131 bank textures and 655 original frame registrations. The ROM
-still chooses the bank, mirror flags and distance record.
+families with 131 bank textures and 655 original frame registrations. The
+detailed textures add layered leaf clusters, bark, masonry, roof materials and
+weathering. The ROM still chooses the bank, mirror flags and distance record.
 
 The five [scenery manifests](../assets/scenery/antigravity-v1/) normalize the
 HD art to each ROM record's visible bounds. The shipped textures use a
@@ -245,7 +270,9 @@ textures and 230 ROM frame registrations. The [rocks](../assets/scenery/antigrav
 [terrain props](../assets/scenery/antigravity-v1/terrain-props.aircraft), and
 [water and atmosphere](../assets/scenery/antigravity-v1/water-and-atmosphere.aircraft)
 manifests cover cliffs, boulders, timber and stone barriers, pools, sea
-patches, clouds, and several small ambient sprites.
+patches, clouds, and several small ambient sprites. The detailed artwork
+adds eroded rock layers, wood grain, individual masonry joints, water
+ripples, and softer cloud edges.
 
 The game selects native banks, reflections and distance records. At the
 one-dot gravel and surface-speck LODs, the registrations sample a single
@@ -259,8 +286,9 @@ In **Settings → Graphics → Sprite Replacements**, **Missiles** switches the
 player and enemy projectiles and missile smoke. **Explosions** switches the
 blast, impact, and burst or crash debris art. The two saved options default to
 Original and work with the player, enemy aircraft, and ground-target packs.
-Existing Transparency settings still apply to the missile trails and
-explosions they cover.
+The refined art adds brushed metal, recessed nozzles, and more detailed
+fire, smoke and spray. Existing Transparency settings still apply to the
+missile trails and explosions they cover.
 
 The [missile manifest](../assets/projectile-effects/antigravity-v1/missiles.aircraft)
 registers 115 frames, and the
@@ -286,7 +314,8 @@ and nozzle point, including frames shared by multiple distance records.
 
 The ROM selects the left and right flames, phase, bank, reflection and LOD.
 With a nozzle-registered player pack, the flame's registered mouth follows
-the corresponding airframe nozzle. With Original airframe art, the flame
+the corresponding airframe nozzle. In the optional high-refresh mode the
+aligned pair moves with the aircraft. With Original airframe art, the flame
 draws use the stock sprite positions. The separate **Transparency Effects →
 Afterburner** setting still applies at full throttle.
 

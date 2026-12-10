@@ -1,10 +1,9 @@
 # Linux x86-64 / ARM64 previews
 
-[Preview 7 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.7)
-include both game architectures with the Vulkan Slang runtime already bundled,
-runtime covered-source/notice archives, and SHA-256 files. Full project source companions remain local
-and in the private development release, following the existing public-download
-policy.
+[Preview 8 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
+include x86-64 and ARM64 game packages, the bundled Vulkan Slang runtime,
+matching source archives and SHA-256 files. The dated Preview 7 validation
+below describes the original Linux delivery.
 
 The x86-64 Linux packaging workflow targets Valve's Steam Linux Runtime 3 **sniper**
 SDK, not the build host's Ubuntu libraries. The pinned SDK is

@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 #include "frontend/aircraft_pack.hpp"
+#include "frontend/native_flight_motion.hpp"
 #include "hwvideo/enemy_aircraft.hpp"
 #include "hwvideo/player_aircraft.hpp"
 
@@ -133,9 +134,11 @@ class NativePlayerAircraft {
         return {pose.registration.art_pivot.x-native_pivot.x*scale.x,
             pose.registration.art_pivot.y-native_pivot.y*scale.y,base_width*scale.x,base_height*scale.y};
     }
-    void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width) {
+    void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx,float dy,
+            const CameraTransform* camera_transform) {
         const float origin=(viewport_width-320)*0.5f;
         for(const auto& item:scene.draws) {
+            const auto* camera=item.screen_space?nullptr:camera_transform;
             const auto found=std::find_if(art_selections.begin(),art_selections.end(),[&](const auto& art){
                 return art.matches(item.root_frame_address,item.palette,item.player_damage);
             });
@@ -170,12 +173,15 @@ class NativePlayerAircraft {
                     (((color>>8)&255)*item.opacity+127)/255,((color&255)*item.opacity+127)/255) ||
                    !SDL_SetTextureAlphaMod(modulated,item.opacity))throw std::runtime_error(SDL_GetError());
             };
-            if(item.row_tint_offset==SIZE_MAX)modulate(item.tint);
+            if(!camera && item.row_tint_offset==SIZE_MAX)modulate(item.tint);
+            float texture_width{},texture_height{};
+            if(camera && !SDL_GetTextureSize(texture,&texture_width,&texture_height))
+                throw std::runtime_error(SDL_GetError());
             const unsigned columns=item.mask_width?item.mask_width:320;
             const int mask_x=item.mask_width?item.mask_x:0;
             for(unsigned row=item.top;row<=item.bottom;) {
                 const uint32_t color=tint_at(row);
-                if(item.row_tint_offset!=SIZE_MAX)modulate(color);
+                if(!camera && item.row_tint_offset!=SIZE_MAX)modulate(color);
                 const size_t offset=item.mask_offset+(item.mask_width?row-item.top:row)*columns;
                 unsigned row_end=row+1;
                 if(item.mask_width) {
@@ -198,8 +204,24 @@ class NativePlayerAircraft {
                         if(item.flip_y){const float old=v0;v0=1-v1;v1=1-old;}
                         const SDL_FRect source{sample_x+u0*sample_width,sample_y+v0*sample_height,
                             (u1-u0)*sample_width,(v1-v0)*sample_height};
-                        const SDL_FRect destination{origin+x0,y0,x1-x0,y1-y0};
-                        if(!render_orientation(texture,pack_reflections[pose_index],source,destination,reflected))
+                        const SDL_FRect destination{origin+x0+dx,y0+dy,x1-x0,y1-y0};
+                        if(camera) {
+                            const float u_left=(sample_x+(item.flip_x?u1:u0)*sample_width)/texture_width;
+                            const float u_right=(sample_x+(item.flip_x?u0:u1)*sample_width)/texture_width;
+                            const float v_top=(sample_y+(item.flip_y?v1:v0)*sample_height)/texture_height;
+                            const float v_bottom=(sample_y+(item.flip_y?v0:v1)*sample_height)/texture_height;
+                            const float alpha=item.opacity/255.0f;
+                            const SDL_FColor tint{((color>>16)&255)/255.f*alpha,((color>>8)&255)/255.f*alpha,
+                                (color&255)/255.f*alpha,alpha};
+                            const SDL_Vertex vertices[]{
+                                {camera->project(origin+x0,y0),tint,{u_left,v_top}},
+                                {camera->project(origin+x1,y0),tint,{u_right,v_top}},
+                                {camera->project(origin+x0,y1),tint,{u_left,v_bottom}},
+                                {camera->project(origin+x1,y1),tint,{u_right,v_bottom}}
+                            };
+                            constexpr int triangles[]{0,1,2,1,3,2};
+                            if(!SDL_RenderGeometry(renderer,texture,vertices,4,triangles,6))throw std::runtime_error(SDL_GetError());
+                        } else if(!render_orientation(texture,pack_reflections[pose_index],source,destination,reflected))
                             throw std::runtime_error(SDL_GetError());
                     }
                     column=end;
@@ -355,12 +377,13 @@ public:
         pack_poses.clear();pack_textures.clear();pack_reflections.clear();art_selections.clear();roots=std::move(next_roots);return true;
     }
 
-    void draw(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width) {
+    void draw(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx=0,float dy=0,
+            const CameraTransform* camera=nullptr) {
         if(!available())return;
         if(viewport_width<320 || viewport_width>640 || viewport_width%2)
             throw std::invalid_argument("Invalid aircraft viewport");
         if(software_renderer)read_raster_transform();
-        if(!texture){draw_pack(scene,viewport_width);return;}
+        if(!texture){draw_pack(scene,viewport_width,dx,dy,camera);return;}
         const float origin=float(viewport_width-320)/2;
         for(const auto& item:scene.draws){
             if(!item.width || !item.height || item.width>32768 || item.height>32768 ||
@@ -380,7 +403,7 @@ public:
                 if(item.flip_x){const auto old=u0;u0=1-u1;u1=1-old;}
                 if(item.flip_y){const auto old=v0;v0=1-v1;v1=1-old;}
                 const SDL_FRect source{extent.x+u0*extent.w,extent.y+v0*extent.h,(u1-u0)*extent.w,(v1-v0)*extent.h};
-                const SDL_FRect destination{origin+x,float(y),float(end-x),1};
+                const SDL_FRect destination{origin+x+dx,float(y)+dy,float(end-x),1};
                 const auto flip=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
                 if(!render_orientation(texture.get(),texture_reflections,source,destination,flip))throw std::runtime_error(SDL_GetError());
                 x=end;

@@ -1971,6 +1971,13 @@ test-frame-pacing-mutations:
 test: test-frame-pacing-mutations
 .PHONY: test-frame-pacing-mutations
 .PHONY: test-frame-pacing
+build/native_flight_motion_regression: tests/native_flight_motion_regression.cpp src/main/frontend/native_flight_motion.hpp src/main/hwvideo/flight_motion.hpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(INCLUDES) $< -o $@ $(LIBS)
+test-flight-motion: build/native_flight_motion_regression
+	SDL_VIDEODRIVER=dummy ./build/native_flight_motion_regression
+test-main: test-flight-motion
+.PHONY: test-flight-motion
 test-sdl-recovery-mutations:
 	python3 tools/audio/check_sdl_recovery_mutations.py
 test: test-sdl-recovery-mutations

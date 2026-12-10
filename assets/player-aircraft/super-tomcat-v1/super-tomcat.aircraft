@@ -1,0 +1,8 @@
+aircraft-pack 1
+# Six artwork pixels per reference pixel with both exhausts registered.
+pose 0x100a0 "neutral.png" 0 0 720 282 120 47 363 192 60.5 32 6 6
+nozzle 0x100a0 "left" 258 192 43 32
+nozzle 0x100a0 "right" 468 192 78 32
+pose 0x10230 "gentle-bank.png" 0 0 720 282 120 47 369 201 61.5 33.5 6 6
+nozzle 0x10230 "left" 265 186 45 31
+nozzle 0x10230 "right" 473 216 78 36

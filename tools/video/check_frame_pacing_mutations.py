@@ -13,6 +13,8 @@ mutations = {
     'discard-ordinary-stalls': ('period*16.0', 'period*4.0', 'frame pacing discarded ordinary deadline debt'),
     'unbounded-suspension': ('std::min(period*16.0,accumulated+seconds)', 'accumulated+seconds', 'frame pacing suspension catch-up is unbounded'),
     'forget-wait-time': ('void waited(double seconds){accumulated+=seconds;}', 'void waited(double){ }', 'frame pacing discarded ordinary deadline debt'),
+    'prototype-native-rate-changed': ('board_period(board_period){}', 'board_period(1/rate){}', 'prototype changed board or display cadence'),
+    'prototype-replays-stale-slots': ('(std::floor((now-next_display)*rate)+1)/rate', '1/rate', 'prototype replayed stale display slots'),
 }
 for name, change in [('baseline', None), *mutations.items()]:
     folder = destination/name

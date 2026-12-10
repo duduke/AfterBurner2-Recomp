@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,9 +17,38 @@ SOURCE = ROOT / 'tools/assets/extract_sprites.py'
 spec = importlib.util.spec_from_file_location('extract_sprites', SOURCE)
 extract = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(extract)
+sys.path.insert(0, str(SOURCE.parent))
+import prepare_sprite_review as review
 
 
 class FormatTests(unittest.TestCase):
+    def test_sprite_review_observations_and_draft(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            mapping, output = root / 'mapping.json', root / 'review'
+            reference = extract.png(8, 1, bytes([1] * 8))
+            (root / 'source.png').write_bytes(reference)
+            mapping.write_text(json.dumps(dict(schema='ab2-sprite-extraction-v1', frames=[dict(
+                id='sub_010000', frame_address='0x010000', width=8, height=1,
+                image='source.png', lod_candidates={'0': 'sub_010000'})])))
+            stage = root / 'stage&7.csv'
+            stage.write_text(','.join(review.FIELDS) + '\n0x10000,42,8,1,9\n0x10000,42,8,1,3\n'
+                             '0x10000,43,8,1,7\n0x10000,44,8,2,5\n')
+            with self.assertRaisesRegex(ValueError, 'not observed'):
+                review.prepare(mapping, [stage], ['sub_010010'], output)
+            self.assertFalse(output.exists())
+            self.assertEqual(review.prepare(mapping, [stage], ['sub_010000'], output), (1, 1))
+            catalog = json.loads((output / 'catalog.json').read_text())
+            self.assertEqual(catalog['frames'][0]['observations'][0]['first_seen_frame'], 3)
+            self.assertEqual(len(catalog['frames'][0]['observations']), 2)
+            self.assertEqual((output / 'references/sub_010000.png').read_bytes(), reference)
+            self.assertIn('stage&amp;7.csv', (output / 'review.html').read_text())
+            draft = json.loads((output / 'sprites.draft.json').read_text())['sprites'][0]
+            self.assertFalse(draft['lods'] or draft['own_colors'])
+            self.assertFalse((output / draft['asset']).exists())
+            with self.assertRaises(FileExistsError):
+                review.prepare(mapping, [stage], [], output)
+
     def test_end_marker_stride_and_wrap(self):
         rom = bytearray(0x200000)
         # Seventh pen F ends the row AFTER drawing the eighth pen.

@@ -243,6 +243,19 @@ int main(int argc,char** argv)try {
     require(pixel(result,87,72)==background&&pixel(result,88,72)==solid[0]&&
         pixel(result,90,69)==background&&pixel(result,90,70)==solid[0],
         "registered aircraft art/native pivot did not set the authored silhouette origin");
+    require(SDL_SetRenderScale(renderer.get(),2,2),"aircraft motion scale setup failed");
+    clear(renderer.get());aircraft.draw(scene,320);const auto unshifted_art=read(renderer.get());
+    clear(renderer.get());aircraft.draw(scene,320,.5f,.5f);result=read(renderer.get());
+    const auto first_colored=[&](const Surface& output,bool horizontal){
+        const unsigned start=horizontal?160:128,end=horizontal?210:160;
+        for(unsigned i=start;i<end;++i)
+            if(!near(pixel(output,horizontal?i:190,horizontal?150:i),background))return i;
+        return end;
+    };
+    require(first_colored(result,true)==first_colored(unshifted_art,true)+1 &&
+        first_colored(result,false)==first_colored(unshifted_art,false)+1,
+        "registered HD artwork did not translate by half a logical pixel");
+    require(SDL_SetRenderScale(renderer.get(),1,1),"aircraft motion scale restore failed");
     place(draws[0]);draws[0].frame_address=0x100b0;draws[0].source_width=60;draws[0].source_height=24;
     clear(renderer.get());aircraft.draw(scene,320);result=read(renderer.get());
     require(pixel(result,80,64)==solid[0],"aircraft ignored explicit LOD pivot or scale");
@@ -304,6 +317,8 @@ int main(int argc,char** argv)try {
     };
     rejected_pack("","empty aircraft pack accepted");
     rejected_pack(neutral+neutral,"duplicate aircraft pose accepted");
+    require(aircraft.load_error().find("Duplicate aircraft pose root")!=std::string::npos,
+        "aircraft manifest parser did not reject the duplicate pose");
     rejected_pack(neutral+pose(0x10230,"missing.bmp","13 9 120 48 120 48 73 33 60 24 1 1"),"missing pack image accepted");
     rejected_pack(pose(0x100a0,"aircraft.bmp","5 3 160 64 120 48 17 11 12 8 1 1"),"out-of-image source bounds accepted");
     rejected_pack(pose(0x100a0,"aircraft.bmp","5 3 0 64 120 48 17 11 12 8 1 1"),"empty source bounds accepted");

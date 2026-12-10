@@ -139,8 +139,8 @@ public:
     // in the centered 320x224 safe area, including the two wider viewports.
     // Cropped source/destination rectangles enforce native pixel boundaries
     // without changing the caller's renderer clip, blend, viewport or color.
-    void draw(const Presentation::HudScene& scene,Hud mode,unsigned viewport_width) {
-        if(scene.clips.empty() || (mode==Hud::original &&
+    void draw(const Presentation::HudScene& scene,Hud mode,unsigned viewport_width,bool detached_original=false) {
+        if(scene.clips.empty() || (mode==Hud::original && !detached_original &&
             std::none_of(scene.clips.begin(),scene.clips.end(),[](const auto& clip){
                 return clip.arcade_overlays.any() || clip.gameplay_hud.any();
             })))return;
@@ -156,7 +156,7 @@ public:
                 const auto entry=clip.entries[cell];const unsigned code=entry&0x1ff;
                 const bool overlay=clip.arcade_overlays[cell] && arcade.present[code];
                 const bool instrument=clip.gameplay_hud[cell] && gameplay.present[code];
-                if(!overlay && !instrument && mode==Hud::original)continue;
+                if(!overlay && !instrument && mode==Hud::original && !detached_original)continue;
                 const auto art=instrument?Art::gameplay:overlay?Art::arcade:
                     mode==Hud::custom && custom.present[code]?Art::custom:
                     mode==Hud::sharp?Art::sharp:Art::original;

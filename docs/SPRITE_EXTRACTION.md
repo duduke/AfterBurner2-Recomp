@@ -51,10 +51,45 @@ LOD links are arithmetic address candidates: only the game's original request
 pointer establishes a true frame family. Names, animation sequences and palette
 assignments remain unverified. Replacement fields are preparation for asset
 authoring; the application does not consume this mapping as a replacement pack.
-A separate opt-in [HD player-aircraft prototype](SPRITE_REPLACEMENT.md) now
-maps the verified neutral pose and its LODs directly from the runtime ROM.
-The [HD enemy aircraft pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft) likewise
-uses runtime frame identities for all 35 poses in the `sub_011530` family.
+A separate opt-in [HD player-aircraft pack](SPRITE_REPLACEMENT.md) maps all 22
+flight roots and their LODs directly from the runtime ROM.
+
+## Prepare references for other replacements
+
+Capture the part of the game where the object draws, using original artwork.
+Give each run a distinct CSV filename, such as the stage and encounter name.
+
+```sh
+mkdir -p build/sprites-authoring
+./afterburner2 --stage 7 --frames 300 --sprite-log build/sprites-authoring/stage-7.csv
+python3 tools/assets/prepare_sprite_review.py \
+  --log build/sprites-authoring/stage-7.csv \
+  --select sub_011530 --output build/sprites-authoring/review
+```
+
+Run `extract-sprites` first if `build/sprites/mapping.json` is missing. Use
+`--mapping` to select a different extraction. Repeat `--log` to compare
+encounters and `--select` to draft multiple reviewed frame IDs. Omit selection
+to browse the whole captured set. Open `review.html` for the reference sheet.
+`catalog.json` records dimensions, candidate LODs, observed palettes and the
+first sampled board frame for each pair. It lists unmatched CSV rows separately.
+The review tool refuses to overwrite an existing output directory.
+
+`--sprite-log` records the first occurrence of each frame and palette using the
+unique descriptor start after applying the published orientation. Clipped starts,
+aliases and unpublished descriptors may be absent. A matching descriptor is
+evidence of a submitted sprite, and its owner, final visibility and place in an
+animation still need review. The existing `--stage-sprite-log` retains its
+custom-stage range-based matching and also feeds the review tool.
+
+The draft is a `sprites` fragment for a test custom stage. Supply original art
+at the proposed paths and merge the entries into that stage's JSON. The draft
+keeps the board palette and targets the selected frame only. Add other poses
+explicitly after checking aliases and distance changes. Inspect any shadow or
+translucent effect before replacing it. The custom-stage route quantizes art to
+native sprite pens. The `sub_011530` enemy jet family also has an
+[opt-in full-color HD loader](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
+See [custom-stage sprite overrides](CUSTOM_STAGES.md#what-external-assets-can-do).
 
 Validation:
 

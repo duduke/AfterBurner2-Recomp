@@ -1,8 +1,7 @@
 # True widescreen implementation plan
 
-**Status: 16:9/16:10 in Preview 5; 21:9 Preview added in local source.**
-Updated **2026-10-31**. Published packages predate 21:9.
-Scene/platform and sustained performance acceptance remain open; see
+**Status as of 2026-11-30.** Preview 8 includes Original, 16:9, 16:10 and 21:9.
+Scene coverage, physical ultrawide acceptance and sustained performance remain open. See
 [release notes](RELEASE_NOTES.md) and [Windows status](WINDOWS_PERFORMANCE.md).
 
 Render additional scene content left and
@@ -131,11 +130,9 @@ all controller/scene trajectories or other-platform acceptance.
 
 ## Delivered preview and remaining gates
 
-macOS Preview 5 provides **Original, 16:9 and 16:10**, with 224 logical rows,
-current square-pixel proportions, native combat rules and a centered HUD.
-The experimental Windows Preview 5 also includes 16:10; current source adds
-21:9 (522×224). These are experimental increments;
-exhaustive widescreen acceptance remains open. See the
+Preview 8 includes **Original, 16:9, 16:10 and 21:9** with 224 logical rows,
+square-pixel proportions and a centered HUD. The wider viewports retain
+native combat bounds. Exhaustive widescreen acceptance remains open. See the
 [Mac renderer acceptance](ENGINE_NOTES.md#integrated-primary-renderer-macos-acceptance-2026-10-24).
 
 | Milestone | Current state | Remaining acceptance |
@@ -416,7 +413,9 @@ request capacity to compensate for missing content without a separate plan.
 
 ### 5. HUD, menus and settings
 
-**Current state:** Original/16:9/16:10 ship in Preview 5; local source adds 21:9 with the same centered safe area. Physical ultrawide acceptance and optional HUD relocation remain.
+**Current state.** Preview 8 includes all four aspect choices with the same
+centered safe area. Physical ultrawide acceptance and optional HUD relocation
+remain open.
 
 Settings → Display → Aspect Ratio offers Original, 16:9, 16:10 and 21:9.
 Add further custom aspects after their separate acceptance gates. Persist independently from window scaling/fullscreen. Reallocate enhanced

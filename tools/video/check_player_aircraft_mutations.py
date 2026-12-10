@@ -52,8 +52,11 @@ MUTATIONS = [
     ("gentle-root-identity", "player_aircraft.hpp", ",0,frame.root};", ",0,0x100a0};",
      "gentle-bank ROM family identity changed"),
     ("native-boundary-fallback", "wide_scene.hpp",
-     "if(draw.x<0 || draw.x+int(draw.width)>320)return bank;", "if(false)return bank;",
+     "if(draw.x<0 || draw.x+int(draw.width)>320)return fallback();", "if(false)return fallback();",
      "aircraft crossing native horizontal boundary lost Original fallback"),
+    ("motion-crosses-later-sprite", "wide_scene.hpp",
+     "if(clear && x>=clear_left && x<clear_right && int(y)>=clear_top && int(y)<clear_bottom)clear=false;", "",
+     "aircraft motion crossed a later sprite"),
 ]
 
 

@@ -30,6 +30,7 @@ struct PlayerAircraftDraw {
     bool player_damage{};
     size_t row_tint_offset{SIZE_MAX};
     OverlayPalette overlay_palette{};
+    bool screen_space{};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;
@@ -100,15 +101,15 @@ public:
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d,
             unsigned top,unsigned bottom,int anchor=INT32_MIN,
-            std::span<const unsigned> supported_roots={})const {
+            std::span<const unsigned> supported_roots={},bool all_roots=false)const {
         if((d[0]&0xd000) || (d[6]&255)!=0xf2 || (d[3]&0xc800) || (d[4]&0x0800) ||
             top>bottom || bottom>=224)return {};
         const int pitch=int16_t((d[2]>>1)|((d[4]&0x1000)<<3))>>8;
         const bool backwards=(d[4]&0x4000)==0,negative_pitch=pitch<0;
         std::optional<PlayerAircraftDraw> candidate;
         for(const auto& frame:frames){
-            if(supported_roots.empty()?frame.root!=0x100a0:
-                std::find(supported_roots.begin(),supported_roots.end(),frame.root)==supported_roots.end())continue;
+            if(!all_roots && (supported_roots.empty()?frame.root!=0x100a0:
+                std::find(supported_roots.begin(),supported_roots.end(),frame.root)==supported_roots.end()))continue;
             if(((d[0]>>9)&7)!=frame.bank || unsigned(pitch<0?-pitch:pitch)!=frame.pitch)continue;
             const unsigned start=uint16_t(frame.offset+(backwards?frame.pitch-1:0)+(negative_pitch?frame.reverse:0));
             // Adjusted offscreen source starts are not yet mapped to authored

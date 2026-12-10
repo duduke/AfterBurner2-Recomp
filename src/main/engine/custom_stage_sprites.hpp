@@ -24,6 +24,7 @@ namespace CustomStage {
 struct SpriteFrame {
     uint32_t address{};
     unsigned width{}, height{}, bank{}, offset{}, pitch{};
+    unsigned reverse_rows{};
 };
 
 namespace SpriteDetail {
@@ -49,7 +50,7 @@ inline bool read_frame(const Roms& rom, uint32_t address, SpriteFrame& out) {
     if (!width || width > 1024u || last_row >= 4096u || (bank_word & ~0xe00u) ||
         !pitch || pitch > 127u || width > pitch * 8u || word(12) || word(14))
         return false;
-    out = {address, width, last_row + 1u, bank_word >> 9, word(6), pitch};
+    out = {address, width, last_row + 1u, bank_word >> 9, word(6), pitch, word(10)};
     return true;
 }
 
@@ -209,7 +210,7 @@ public:
     struct Seen { uint32_t frame{}; unsigned palette{}, width{}, height{}; };
 
     // Returns frame/palette pairs not reported before.
-    std::vector<Seen> observe(std::span<const uint8_t> descriptors, const Roms& rom) {
+    std::vector<Seen> observe(std::span<const uint8_t> descriptors, const Roms& rom, bool exact_start=false) {
         if (frames.empty())
             for (uint32_t address = 0x10000u; address < 0x20000u; address += 16u) {
                 SpriteFrame frame;
@@ -223,15 +224,25 @@ public:
             if (d[0] & 0x8000u) break;
             if (d[0] & 0x5000u) continue;
             const unsigned bank = (d[0] >> 9) & 7u, palette = d[6] & 255u;
-            const unsigned pitch = unsigned(std::abs(int16_t((d[2] >> 1) | ((d[4] & 0x1000u) << 3)) >> 8));
-            const uint64_t key = uint64_t(bank) << 40 | uint64_t(pitch) << 32 | uint64_t(palette) << 16 | d[1];
+            const int signed_pitch = int16_t((d[2] >> 1) | ((d[4] & 0x1000u) << 3)) >> 8;
+            const unsigned pitch = unsigned(std::abs(signed_pitch));
+            const bool reverse_words = !(d[4] & 0x4000u);
+            const unsigned orientation = exact_start ? unsigned(reverse_words) | (unsigned(signed_pitch < 0) << 1) : 0;
+            const uint64_t key = uint64_t(orientation) << 48 | uint64_t(bank) << 40 |
+                uint64_t(pitch) << 32 | uint64_t(palette) << 16 | d[1];
             if (!checked.insert(key).second) continue;
             const SpriteFrame* best = nullptr;
-            for (const auto& frame : frames)
-                if (frame.bank == bank && frame.pitch == pitch && d[1] >= frame.offset &&
-                    d[1] < frame.offset + frame.pitch * frame.height &&
-                    (!best || frame.height < best->height))
+            for (const auto& frame : frames) {
+                if (frame.bank != bank || frame.pitch != pitch) continue;
+                if (exact_start) {
+                    const auto start = uint16_t(frame.offset + (reverse_words ? frame.pitch - 1 : 0) +
+                        (signed_pitch < 0 ? frame.reverse_rows : 0));
+                    if (d[1] != start) continue;
+                    if (best) { best = nullptr; break; }
                     best = &frame;
+                } else if (d[1] >= frame.offset && d[1] < frame.offset + frame.pitch * frame.height &&
+                           (!best || frame.height < best->height)) best = &frame;
+            }
             if (best && reported.insert(uint64_t(best->address) << 8 | palette).second)
                 fresh.push_back({best->address, palette, best->width, best->height});
         }

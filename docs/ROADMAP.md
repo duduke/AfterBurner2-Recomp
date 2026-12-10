@@ -1,16 +1,15 @@
 # Roadmap
 
-Updated **2026-11-04**. [Preview v0.1.0-preview.7](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.7)
-adds Linux x86-64/ARM64 packages and native Vulkan Slang composition.
-Physical Linux hardware and sustained performance acceptance remain open. [Preview v0.1.0-preview.6](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.6)
-adds the Android ARM64 host, touch controls, cooperative CPU continuations and
-21:9, and refreshes the Apple Silicon / macOS 26+ runtime. Corrected ground is
-the shared default. It retains the integrated renderer, Practice/Shuffle,
-HUD/CRT, optional aircraft art, calibration and desktop spatial audio. The
-[Windows downloads are withdrawn pending signing/performance fixes](WINDOWS_PERFORMANCE.md).
-The compact 28 October experimental refresh is retained for diagnosis.
-Original remains the regression reference. See
-[release notes](RELEASE_NOTES.md#v010-preview7--linux-and-vulkan-slang-2026-11-03).
+Updated **2026-12-11**. After Burner II is playable through all 23 stages.
+A manual Normal / three-ship clear and a separate Easy / 99-credit recording
+cover natural progression. A recorded standard single-credit clear and
+continuous whole-credit MAME comparison remain the primary fidelity gates.
+See the [fidelity plan](FIDELITY_PLAN.md).
+
+[Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
+documents the packaged platform features. The source also includes custom-stage
+updates, the revised Android touch layout, the HD sprite packs and an optional
+1440p/120 Hz presentation prototype.
 
 ## Summarized roadmap
 
@@ -20,13 +19,13 @@ Original remains the regression reference. See
 | 2 | [Widescreen](WIDESCREEN_PLAN.md) | Extend shared-renderer performance and controller/scene audits; retain snapshot comparisons and sustained 16:9/16:10/21:9 checks and separate physical ultrawide acceptance |
 | 3 | [Controls/feedback](HAPTICS_PLAN.md) and [audio](SPATIAL_AUDIO_PLAN.md) | Windows/Linux hardware acceptance, HOTAS calibration, physical speaker/HRTF tests and remaining sound classification; [object-based HRTF](SPATIAL_AUDIO_PLAN.md#object-based-hrtf-planned), with rendering implemented for supported sources; positive natural flybys, additional families and listening remain |
 | 4 | Performance and distribution | Measure peak-load pacing/latency; establish additional GPU/platform and macOS packaging compatibility; [Android / Android TV port and real-device ADB testing](#android--android-tv-port-initial-implementation); [Linux x86-64 / ARM64 builds and remote testing](#linux-x86-64--arm64-builds-and-remote-testing) |
-| 5 | [Display and assets](ENHANCEMENT_PLAN.md#display-and-assets) | [Offline sprite extraction/mapping](SPRITE_EXTRACTION.md), [CRT scanlines/RGB mask and optional external presets](CRT_DISPLAY.md) and an opt-in [registered HD neutral/gentle-bank aircraft pack](SPRITE_REPLACEMENT.md); full replacement animation, built-in CRT glow/curvature, pacing and optional HUD improvements remain |
-| 6 | [Gameplay extensions](ENHANCEMENT_PLAN.md#gameplay-and-content) | Extend the Practice/Shuffle/[Custom stage](CUSTOM_STAGES.md) interfaces for additional arranged rules; verify object/state contracts before new stages, save states or multiplayer |
+| 5 | [Display and assets](ENHANCEMENT_PLAN.md#display-and-assets) | Review registration and transitions for the [22-pose HD flight pack](SPRITE_REPLACEMENT.md) and measure 120 Hz scanout and latency on physical displays |
+| 6 | [Gameplay extensions](ENHANCEMENT_PLAN.md#gameplay-and-content) | Finish and playtest the bundled [custom stages](CUSTOM_STAGES.md#bundled-stages-by-completion-status). Evaluate local Time Attack and custom-stage results |
 
 This is a work order, not a schedule. Enhancements can proceed alongside fidelity
 work; a feature release does not close whole-game or platform acceptance.
-See the [feature backlog](ENHANCEMENT_PLAN.md) for implemented increments and
-future proposals, and [ENGINE_NOTES](ENGINE_NOTES.md) for historical evidence.
+See [suggested next increments](ENHANCEMENT_PLAN.md#suggested-next-increments)
+for concrete projects and [Engine Notes](ENGINE_NOTES.md) for dated evidence.
 
 ## Working on the remaining tasks (read this first)
 
@@ -168,147 +167,34 @@ the decoder needs extending; in a data table it's expected.
 - The game logic runs at 30 Hz with an interpolated sprite list on the
   in-between frames. Don't port anything at 60 Hz.
 
-## Current checkpoint (2026-10-31)
+## Current checkpoint
 
-- 2026-12-09: [Detailed Rolling Horizon and Cast Shadows](SPRITE_REPLACEMENT.md#detailed-rolling-horizon-and-cast-shadows)
-  add stage-colored haze and ground-projected player and missile shadow detail.
+| Scope | Status and evidence |
+| --- | --- |
+| Published Preview 8 | Apple Silicon / macOS 26+, Android ARM64 (November 7 import refresh), Linux x86-64 / Steam Deck and ARM64, and an unsigned experimental Windows x64 base. The Preview 5 Windows withdrawal remains in effect for that download. Trusted Windows signing and broader physical device acceptance remain open. [Release notes](RELEASE_NOTES.md) · [Windows signing](WINDOWS_SIGNING.md) |
+| GitHub `main` | Arcade, Practice and Shuffle, integrated rendering, Original / 16:9 / 16:10 / 21:9, GPU sprite filters, HUD/CRT, calibration, and platform-dependent haptics and spatial audio. Custom stages, external packs, interactive rearm, tanker discovery and Android's revised weapon layout are also on `main`. The real-ROM custom-stage regression passed. [Custom-stage catalog](CUSTOM_STAGES.md#bundled-stages-by-completion-status) · [Tanker regression](ENGINE_NOTES.md#tanker-stage-discovery-2026-11-29) |
+| Source | The opt-in HD loader covers 22 unique flight roots and mirrored banks. Checks matched all 275 pose/LOD combinations and passed the main profile and a 3,000-frame native replay. The bundled Antigravity F-14 covers all 22 flight roots. The alternate Super Tomcat pack supplies level and gentle-bank art. [Aircraft pack](SPRITE_REPLACEMENT.md) · [Validation](ENGINE_NOTES.md#full-flight-pose-hd-aircraft-packs-2026-11-29) |
+| Source | The opt-in HD enemy pack covers all 35 `sub_011530` poses, mirrored banks and five distance records per pose. Real-ROM flight and focused presentation checks passed on the Mac software renderer. [Enemy pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft) · [Validation](ENGINE_NOTES.md#hd-enemy-aircraft-for-sub_011530-2026-12-03) |
+| Source | The Stage 1 head-on HD pack covers seven `sub_01e7e0` poses, mirrored banks and five distance records per pose. [Pack and verification](SPRITE_REPLACEMENT.md#hd-enemy-aircraft) |
+| Source | The four remaining fixed-wing enemy packs cover 65 poses and all 325 distance records, with mirrored banks. All four were exercised in real-ROM flight on the Mac software renderer. [Pack launch examples](SPRITE_REPLACEMENT.md#hd-enemy-aircraft) |
+| Source | The helicopter HD pack covers 20 `sub_018000` poses and five distance records per pose. Graphics settings can select the HD F-14 and one enemy pack. Stage 18 flight and focused checks passed on the Mac software renderer. [Sprite replacements](SPRITE_REPLACEMENT.md#sprite-replacements-submenu) |
+| Source | HD ground targets cover 11 families and 55 distance records, with an independent Sprite Replacements toggle. Mac real-ROM flights in Stages 5, 8, 13 and 17 exercised all 11 families. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-ground-targets) |
+| Source | The HD missile and explosion packs register 395 frames. Revised art passed Mac real-ROM flights in Stages 2, 5 and 7, with original missile shadow pixels verified. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-missiles-and-explosions) |
+| Source | Independent tanker and carrier HD toggles cover 12 tanker records and five carrier distance records. Real-ROM refueling and the Stage 23 carrier approach exercised both packs. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-tanker-and-carrier) |
+| Source | The HD ground-service pack registers 60 crew and vehicle records with an independent toggle. It includes the revised chase car and racing motorcycle. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-ground-service) |
+| Source | The Scenery toggle covers 29 tree, foliage and architecture families, including 131 banks and 655 distance records. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-trees-and-buildings) |
+| Source | The remaining scenery pack adds 14 terrain and atmospheric families with 230 frame registrations under the existing Scenery toggle. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-terrain-and-atmospheric-scenery) |
+| Source | The HD afterburner pack registers 90 distinct exhaust frame IDs under an independent toggle. The renderer check exercises both flame phases, mirrored banks, and all five LODs. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-afterburner-flames) |
+| Source | The HD Vulcan tracer and targeting packs add 32 ROM frame registrations and independent Sprite Replacements toggles, with original shadow ownership preserved. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-vulcan-tracers-and-targeting-sprites) |
+| Source | The optional HD F-14 damage and crash pack covers 265 player-only airframe frames and 20 detached metal overlays, including mirrored banks and all five distance records. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-f-14-damage-and-crash) |
+| Source | Rolling Horizon adds palette-aware haze and distant clouds. Cast Shadows uses 15 HD ground-projected masks. [Sprite replacements](SPRITE_REPLACEMENT.md#detailed-rolling-horizon-and-cast-shadows) |
+| Source | Arcade Overlays covers 123 sprite frames, 218 text tiles, and 98 attract-scoreboard tiles plus the blank spacer. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-arcade-overlays) |
+| Source | Gameplay HUD covers 51 instrument tiles and all 18 moving radar marker frames in both flash palettes. [Gameplay HUD](SPRITE_REPLACEMENT.md#hd-gameplay-hud) |
+| Source | The optional `--display-1440p120` prototype interpolates camera and aircraft presentation on the fixed arcade clock. Physical scanout and latency remain open. [Mac validation](ENGINE_NOTES.md#camera-and-aircraft-interpolation-at-1440p-2026-11-30) |
+| Platform acceptance | Sustained peak-load work remains open across platforms. The Android touch change passed host checks and ARM64 APK packaging; physical review of the new layout remains open. Linux VM checks remain bounded and Windows signed-package acceptance is pending. [Android](ANDROID.md) · [Linux](LINUX.md) · [Windows performance](WINDOWS_PERFORMANCE.md) |
 
-- 2026-12-09: [HD Arcade Overlays](SPRITE_REPLACEMENT.md#hd-arcade-overlays) covers
-  123 sprite frames and 218 text tiles for Continue, rankings, and the coin
-  and start prompts.
-
-- 2026-12-09: The [HD F-14 crash pack](SPRITE_REPLACEMENT.md#hd-f-14-damage-and-crash)
-  adds 265 airframe frames and 20 metal debris overlays under one toggle.
-  [Validation](ENGINE_NOTES.md#hd-f-14-damage-and-crash-sprites-2026-12-09)
-
-- 2026-12-08: The [HD Vulcan and targeting packs](SPRITE_REPLACEMENT.md#hd-vulcan-tracers-and-targeting-sprites)
-  register 32 frame IDs with independent Sprite Replacements toggles.
-  Real-ROM flights exercised both tracer and aiming palettes and the lock markers.
-  [Validation](ENGINE_NOTES.md#hd-vulcan-tracers-and-targeting-sprites-2026-12-08)
-
-- 2026-12-07: The [HD F-14 afterburner pack](SPRITE_REPLACEMENT.md#hd-afterburner-flames)
-  registers 90 flame frames under an independent Sprite Replacements toggle.
-  Real-ROM flights exercised both phases and mirrored banks.
-  [Validation](ENGINE_NOTES.md#hd-f-14-afterburner-flames-2026-12-07)
-
-- 2026-12-06: The [HD terrain and atmosphere pack](SPRITE_REPLACEMENT.md#hd-terrain-and-atmospheric-scenery)
-  adds 230 frame registrations across 14 families under the existing Scenery
-  toggle. Real-ROM flights exercised mirrored banks and distance transitions.
-  [Validation](ENGINE_NOTES.md#hd-terrain-and-atmospheric-scenery-2026-12-06)
-
-- 2026-12-06: The [HD Scenery toggle](SPRITE_REPLACEMENT.md#hd-trees-and-buildings)
-  covers 29 tree and architecture families with 655 frame registrations.
-  Real-ROM flights exercised mirrored banks and distance transitions.
-  [Validation](ENGINE_NOTES.md#hd-tree-and-building-scenery-2026-12-06)
-
-- 2026-12-06: The [HD ground-service pack](SPRITE_REPLACEMENT.md#hd-ground-service)
-  registers 60 crew and vehicle frames with an independent toggle. Real-ROM
-  landing and rearm in Stages 5 and 13 exercised the crew and revised vehicles.
-  [Validation](ENGINE_NOTES.md#hd-ground-crew-and-service-vehicles-2026-12-06)
-
-- 2026-12-06: [HD tanker and carrier](SPRITE_REPLACEMENT.md#hd-tanker-and-carrier)
-  register 12 tanker sprites and five carrier distance frames with separate
-  Sprite Replacements toggles. Real-ROM refueling and Stage 23 landing
-  exercised both packs.
-  [Validation](ENGINE_NOTES.md#hd-tanker-and-carrier-sprites-2026-12-06)
-
-- 2026-12-06: [HD missiles and explosions](SPRITE_REPLACEMENT.md#hd-missiles-and-explosions)
-  register 395 frames with separate Sprite Replacements toggles. Mac flight
-  tests verified the original missile shadows.
-  [Validation](ENGINE_NOTES.md#hd-missiles-and-explosions-2026-12-06)
-
-- 2026-12-03: [HD ground targets](SPRITE_REPLACEMENT.md#hd-ground-targets)
-  cover 11 families and 55 distance records, with an independent Sprite
-  Replacements toggle. [Mac flight checks](ENGINE_NOTES.md#hd-scoring-ground-targets-2026-12-03)
-  exercised all 11 families across Stages 5, 8, 13, and 17.
-
-- 2026-12-03: The [HD helicopter pack and sprite submenu](SPRITE_REPLACEMENT.md#sprite-replacements-submenu)
-  add 20 `sub_018000` poses and saved player and enemy pack selection. See the
-  [Stage 18 and menu checks](ENGINE_NOTES.md#hd-helicopter-pack-and-sprite-menu-2026-12-03).
-
-- 2026-12-03: The [Stage 1 head-on enemy pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
-  covers seven `sub_01e7e0` poses, mirrored banks and five distance records per pose.
-  See the [flight checks](ENGINE_NOTES.md#hd-stage-1-head-on-enemy-aircraft-2026-12-03).
-
-- 2026-12-03: Four [HD fixed-wing enemy packs](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
-  add 65 poses and their 325 distance records. All four families were observed
-  in real-ROM flight. See the
-  [presentation checks](ENGINE_NOTES.md#four-additional-hd-enemy-aircraft-families-2026-12-03).
-
-- 2026-12-03: The opt-in [HD enemy jet pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft)
-  covers 35 `sub_011530` poses, mirrors and five LODs per pose. See the
-  [real-ROM presentation checks](ENGINE_NOTES.md#hd-enemy-aircraft-for-sub_011530-2026-12-03).
-
-- 2026-11-05: Local haptics adds separate Landing, Takeoff and Refueling levels,
-  layered ground/departure feedback, nozzle coupling and sound-delivery-driven
-  refill bumps. Passive MAME coverage includes the carrier and in-game airbase;
-  the stage-23 finale now also has touchdown and post-flight rollout feedback.
-  Physical feel and rebuilt packages remain open. See
-  [sequence feedback](ENGINE_NOTES.md#layered-landing-takeoff-and-refueling-feedback-2026-11-05)
-  and the [finale correction](ENGINE_NOTES.md#final-carrier-landing-feedback-correction-2026-11-05).
-
-- 2026-11-04: Local haptics source adds stronger sustained player damage,
-  directional missile launch feedback and per-effect Low/Med/High/Off choices.
-  Independent MAME witnesses cover both missile sides and intact/breakup damage;
-  updated physical feel and rebuilt packages remain open. See the
-  [feedback change record](ENGINE_NOTES.md#stronger-and-directional-controller-feedback-2026-11-04).
-
-- 2026-11-04: **Windows public downloads withdrawn; development fullscreen
-  backlog/recovery fix implemented.** Preparing presentation before playback and
-  rebasing host pacing after playback outages removes lasting audio queue debt
-  in foreground-controlled startup, F11 and forced-pause checks. Final 21:9 runs
-  at native cadence; shader/HRTF GPU stalls and occasional underruns remain.
-  Signing, sustained whole-game acceptance, the Windows recording header bug
-  and two user-reported graphical issues remain open. See
-  [Windows evidence and exact scope](WINDOWS_PERFORMANCE.md#final-development-build-validation).
-  2026-11-05: source is public and original code is GPL-3.0-or-later.
-  Noncommercial SaI filters and unused legacy audio were removed from current
-  source and retained on a named historical branch. A standalone Windows base
-  statically links SDL/compiler runtimes and makes OpenAL optional, removing
-  unsigned upstream DLL startup dependencies. Main/affected checks and the
-  cross-build/import audit pass; provider approval, trusted signing and protected
-  final-package launch remain open. Windows downloads remain withdrawn. See
-  [the revised signing path](WINDOWS_SIGNING.md).
-
-- 2026-11-01: **Corrected ground is the shared default on every platform**.
-  Fresh settings and files without a ground preference select Corrected; explicit
-  saved Original choices remain supported. See the
-  [default-setting record](ENGINE_NOTES.md#corrected-ground-default-on-every-platform-2026-11-01).
-
-- Local source adds **21:9 Preview (522×224)** alongside Original, 16:9 and
-  16:10. The centered native HUD/menu and width-derived renderer are shared;
-  sustained ultrawide performance and physical display acceptance remain open.
-  See [widescreen](WIDESCREEN_PLAN.md) and the
-  [current change record](ENGINE_NOTES.md#219-and-main-functionality-workflow-2026-10-31).
-- Daily validation now uses the `main` profile (`quick` is an alias). Full
-  oracle/mutation runs are reserved for engine changes. Full test sources,
-  fixtures and mutations remain retained; see the cadence above and
-  [workflow](WORKFLOW.md#checks-and-logs).
-- macOS and Android packages are **Preview 6**; Windows public downloads are
-  **withdrawn**, with Preview 5 retained privately for diagnosis.
-  The macOS runtime uses a separate retained source companion;
-  the Windows 28 October refresh retains unresolved FPS/audio dips. Source
-  changes after those packages require a new build. See
-  [release notes](RELEASE_NOTES.md),
-  [macOS packaging evidence](ENGINE_NOTES.md#compact-macos-release-refresh-2026-10-29)
-  and [Windows status](WINDOWS_PERFORMANCE.md).
-- Main includes Practice/Shuffle, integrated primary rendering, GPU sprite
-  filters, HUD/CRT, optional aircraft art, calibration, haptics and spatial audio.
-  Native gameplay remains the regression reference. Latest complete integration
-  evidence is in the
-  [28 October gate](ENGINE_NOTES.md#completed-macoswindows-integration-gate-2026-10-28);
-  finite checks do not establish whole-game fidelity or sustained performance.
-- The board-driven custom-stage implementation and external packs are on `main`
-  after [PR #30](https://github.com/duduke/AfterBurner2-Recomp/pull/30). See the
-  [bundled stage completion status](CUSTOM_STAGES.md#bundled-stages-by-completion-status).
-  The earlier standalone prototype remains on
-  [codex/custom-stage-prototype](https://github.com/duduke/AfterBurner2-Recomp/tree/codex/custom-stage-prototype).
-  Android/TV host implementation is in progress. Linux Preview 7 x86-64/ARM64
-  packages are available; hardware/performance acceptance and remaining object-audio coverage stay open below.
-
-Dated implementation details and earlier checkpoints remain in
-[Engine Notes](ENGINE_NOTES.md), [release notes](RELEASE_NOTES.md) and the
-feature plans linked in the [documentation guide](README.md).
+Dated implementation details, including layered haptics, object audio and the
+corrected-ground default, are retained in [Engine Notes](ENGINE_NOTES.md).
 
 ## Next acceptance tasks
 
@@ -318,10 +204,10 @@ See [the manual completion settings](ENGINE_NOTES.md#user-reported-macos-complet
 This supplies manual completion evidence; an input recording and independent
 whole-credit comparison remain outstanding.
 
-1. **Standard single-credit completion:** the uninterrupted Easy / 99-credit
-   recording reaches the ending naturally and matches every named observation.
-   Obtain a successful default three-life physical recording as well. Keep
-   the declared settings; do not substitute `--stage` for progression.
+1. **Standard single-credit completion.** Record a successful default three-ship
+   run from cold boot with Interactive Rearm off for the arcade baseline.
+   Preserve the declared settings and physical inputs. The Easy / 99-credit
+   recording already covers natural progression and the named transitions.
 2. **Remaining transition paths:** the default failure, continue and scoring
    recordings pass. Extend collision-cause, high-score name entry, NVRAM
    persistence and alternate carrier/lifecycle coverage, reporting actual
@@ -381,15 +267,10 @@ with `INSTALL_FAILED_NO_MATCHING_ABIS`. Add and validate `armeabi-v7a` packaging
 before gameplay testing on that device; TV acceptance remains open. See the
 [compatibility record](ENGINE_NOTES.md#tcl-android-tv-abi-compatibility-check-2026-11-02).
 
-Updated 2026-11-01. The shared C++/SDL3 Android host now has ARM64 packaging,
-phone/tablet multi-touch controls, TV launcher integration, controller/remote
-menu navigation and private ROM ZIP import. Android Back/background handling
-and renderer reset recovery are implemented. See [Android build and device
-acceptance](ANDROID.md). A first SM-S908E / Android 16 smoke covers import,
-relaunch, touch Stage 1 entry and Home/surface-loss/resume; SDL orientation and
-fullscreen issues found there are fixed. Broader phone/TV acceptance, device-side
-comparisons and sustained performance remain open (one attract sample: 52.6 FPS). No engine behavior was added for this
-platform port.
+The shared C++/SDL3 host has ARM64 packaging, phone/tablet multi-touch controls,
+TV launcher integration, controller/remote menus and private ROM ZIP import.
+The first SM-S908E / Android 16 smoke covered import, relaunch, touch Stage 1
+entry and Home/surface-loss/resume. See [Android build and device acceptance](ANDROID.md).
 
 - [x] Set up a working JDK, Android SDK/NDK, Gradle and ADB; pin build toolchain
   and dependency versions and document reproducible macOS build/install commands
@@ -400,22 +281,22 @@ platform port.
   [1 November implementation record](ENGINE_NOTES.md#android-host-and-touch-controls-2026-11-01).
 - [x] Add handheld multi-touch steering, throttle, weapons, coin/start and menu
   controls, including a spring-centered throttle slider, round top-center buttons
-  and a gamepad-style joystick, plus a Hide/Show toggle beside Menu, with host
-  regression and ten rejected adapter mutations. Physical
-  touch feel, cutout/safe-area and multi-touch hardware checks remain open.
-- [ ] Implement Android ROM import and persistent app storage, settings/NVRAM,
-  Back navigation, pause/resume, audio interruption and surface recreation.
-- [ ] Add Android TV launcher icon/banner and manifest support without requiring
-  a touchscreen. Verify startup, ROM import and all menus with controller/remote
-  navigation, plus gameplay mapping and controller disconnect/reconnect.
-- [ ] Validate Android rendering and audio backends. Measure the worker-thread
-  CPU continuation fallback; add an Android ARM64 cooperative backend if needed
-  for performance, preserving CPU/bus timing and the existing oracle contracts.
-  Android ARM64 cooperative stacks are implemented: the SM-S908E 7,200-frame
-  comparison improves 53.33 to 59.63 FPS at the unchanged 59.637 Hz arcade
-  cadence. Device continuation/FP/unwind checks and the 121-frame cold plus 781-frame
-  expanded independent MAME whole-host replays pass; broader GPU/audio/TV and peak-load acceptance
-  remain open. See the [Android optimization record](ENGINE_NOTES.md#android-arm64-cooperative-performance-2026-11-01).
+  and a gamepad-style joystick, plus a Hide/Show toggle beside Menu. The
+  November 29 layout places GUN and MSL above the throttle and passed the
+  host adapter regression, 11 mutations and ARM64 APK packaging.
+- [x] Add private ROM import, app storage, saved settings, Back navigation,
+  pause/resume and renderer reset recovery.
+- [x] Add Android TV launcher and manifest support for controller/remote use.
+- [x] Add Android ARM64 cooperative CPU continuations. On the SM-S908E,
+  the 7,200-frame comparison improved from 53.33 to 59.63 FPS at the same
+  59.637 Hz arcade cadence. Device continuation checks and independent
+  121-frame cold and 781-frame expanded MAME replays passed.
+  See the [Android optimization record](ENGINE_NOTES.md#android-arm64-cooperative-performance-2026-11-01).
+- [ ] Validate the current touch layout on physical phones and tablets,
+  including cutouts, simultaneous controls and reach. Extend storage,
+  high-score/NVRAM, audio interruption and surface recreation checks.
+- [ ] On a compatible TV, verify startup, ROM import, all menus with only a
+  controller/remote, gameplay mapping and controller reconnect.
 - [ ] When the user provides ADB access to a real device, install and launch
   builds, collect logs/screenshots and run repeatable startup, storage, lifecycle,
   input and gameplay checks. Record device model, Android version, ABI, GPU,
@@ -435,11 +316,11 @@ support remain unverified until measured on the corresponding hardware.
 
 ## Linux x86-64 / ARM64 builds and remote testing
 
-Added 2026-10-26; initial previews built 2026-11-03. Separate ROM-free x86-64
-and ARM64 packages use the shared C++/SDL3 engine, exact source companions and
-checksums. The Ubuntu 26.04.1 VMware x86-64 build targets Valve's sniper SDK /
-glibc 2.31; the Debian forky QEMU ARM64 build targets a pinned Debian 12 SDK /
-glibc 2.36. Both pass the complete main profile, continuation and ROM startup
+Preview 8 includes separate ROM-free x86-64 and ARM64 packages with the shared
+C++/SDL3 engine, matching source companions and checksums. In the initial
+Preview 7 validation, the Ubuntu 26.04.1 VMware x86-64 build targeted Valve's
+sniper SDK / glibc 2.31. The Debian forky QEMU ARM64 build targeted a pinned
+Debian 12 SDK / glibc 2.36. Both passed the complete main profile, continuation and ROM startup
 checks, extracted SDK/host/X11/Wayland launches, and an independent MAME cold
 replay: **121 of 121 frames identical, 0 skipped per architecture**.
 These are finite architecture-native VM checks, not bare hardware acceptance.

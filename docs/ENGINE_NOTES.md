@@ -11,7 +11,7 @@ until it's actually been exercised by a running port.
 
 This is a chronological reverse-engineering journal. A checkpoint's pending
 work and supplied boundaries describe that checkpoint, and may be superseded
-later. Use [ROADMAP.md](ROADMAP.md#current-checkpoint-2026-10-31) for current
+later. Use [ROADMAP.md](ROADMAP.md#current-checkpoint) for current
 status and [WORKFLOW.md](WORKFLOW.md) for commands. The native SDL3 game is now
 on main; the historical reconstruction no longer drives the application.
 
@@ -16518,6 +16518,69 @@ including 960 live-session frames each for Twilight Trench Run and Canyon
 Combat. Restoring the command 14 predicate failed the exact-stage assertion in
 `build/workflow/20261129T102555.944742Z/`.
 
+### Full flight-pose HD aircraft packs (2026-11-29)
+
+The presentation catalog reads all five pitch tables at `$28C94`, using
+16-byte signed-bank records. Opposite bank entries share one root, and the
+hardware descriptor supplies the reflection. Repeated roots from adjacent
+bank selections share one family of Sub `$9E4` LOD records. Pack manifests
+admit roots individually, so a partial pack falls back to original artwork
+for unlisted poses.
+
+The software texture budget is 72 Mi pixels across the four cached
+orientations. The GPU budget is 32 Mi pixels. The software renderer loaded
+22 fixtures at 1440×564 and drew the final pose in both bank directions.
+Real-ROM validation matched 275 descriptors across all 55 signed selections
+and five LODs. The full catalog replay matched native RGB, PCM and time over
+3,000 input frames plus four restart frames, with zero skips. Logs are in
+`build/workflow/20261129T121743.113435Z/`.
+
+### Mac Metal 4K and 1440p presentation prototype (2026-11-30)
+
+The M1 Pro rendered 1,800 Stage 7 frames per configuration into a 3840×2160
+Metal target, then copied that target to a 2560×1440 swapchain. The temporary
+benchmark harness kept the display mode unchanged. After 120 warm-up frames
+and excluding the final image readback, the original HUD and Sharp 3x HUD with
+Arcade CRT both averaged 58.2 frames/s with a 25.2 ms 99th-percentile frame
+interval. These runs establish GPU rendering performance at 4K. A 4K
+swapchain and physical 4K scanout remain unverified.
+
+The optional `--display-1440p120` launch mode uses separate absolute host
+deadlines for board work and redraws. The board still advances one 16.768 ms
+step per due update and owns the single input latch and audio production for
+that step. The presenter skips expired display slots and can reuse the last
+completed board frame. On the Mac's reported 120 Hz display mode, the
+2560×1440 Stage 7 run measured 116.6 submissions/s and 59.635 board frames/s
+with CoreAudio and zero reported underruns. This measures app submissions.
+Motion interpolation and scanout measurement remain open.
+
+In a paired smoke run with a forced pause and resume, each mode held the
+board on a single frame while paused, then produced identical 840-frame input
+recordings and identical final presentation captures. Local logs and captures
+are under `build/high-resolution-exploration/`.
+
+### Camera and aircraft interpolation at 1440p (2026-11-30)
+
+The optional high-refresh mode now samples two completed scenes. The camera
+uses the projected screen offsets from `$29C08E/$29C08C` and the published
+roll, and applies the intermediate transform to the world plane. The player
+uses the center of its published sprite rectangle. Native aircraft pixels
+and registered art have separate draws with the same fractional position
+offset. The HUD stays at native screen coordinates. A stage or mode change,
+incomplete scene, timing reset or large camera jump clears continuity.
+Aircraft motion requires a clear ownership region around its rectangle.
+
+The 1,800-frame M1 Pro Metal Stage 7 run at 2560×1440 averaged 112.8 app
+submissions/s and 59.637 board frames/s after warm-up with no CoreAudio
+underruns. The profile counted camera and original-aircraft transformations.
+Metal pixel readbacks verified fractional native and registered HD placement.
+The live runs with the two-pose Super Tomcat pack did not record any
+interpolated authored poses, so live motion for that pack remains unverified.
+A paired pause/resume smoke held the board on one frame while paused and
+produced identical 840-frame input recordings. Logs and local captures are in
+`build/flight-motion/`. Physical scanout and input-to-display latency remain
+unmeasured.
+
 ### Imported Antigravity F-14 flight pack (2026-11-30)
 
 The opt-in `antigravity-f14-v1` pack contains the 22 user-supplied 1440×564
@@ -16526,7 +16589,9 @@ and fits the visible silhouette using uniform scale. PNG contents match the
 archive. The software draw check loaded the pack and produced visible art
 for all 275 signed pitch, bank and LOD combinations, including 125 mirrored
 draws. Stage 7 also started with the pack and produced a gameplay preview.
-Local evidence is in `build/f14-antigravity-import/`.
+The Mac's 2560×1440 Metal run with the optional 120 Hz mode counted 120
+profiled submissions with interpolated authored aircraft. Local evidence is
+in `build/f14-antigravity-import/`.
 
 ### Antigravity F-14 exhaust registration (2026-11-30)
 
@@ -16534,15 +16599,34 @@ All 22 authored poses now have left and right nozzle registrations. The
 presentation renderer matches the two native `$80` exhaust sprites, finds
 their visible bases near the original nozzles at the active LOD, and
 translates them to the authored openings. The sprite order, ROM flame
-animation and arcade board output are retained.
+animation and arcade board output are retained. High-refresh rendering can
+draw the paired opaque exhaust with the aircraft separately from the camera.
 
 `verify-player-aircraft-exhaust` checked 550 descriptor cases across both
 flame phases, 55 signed selections and five LODs, including 250 mirrored
-cases. It rendered successive cases through the presentation scene and compared
+cases. It rendered successive cases through the detached scene and compared
 the complete plume raster after each change. The live Stage 7 replay held
 native RGB, PCM and board time identical for 1,560 input frames and observed
 420 aligned frames across 16 roots, including 141 mirrored frames. The live
-trace exercised one LOD. Logs and previews are in `build/f14-exhaust/`.
+trace exercised one LOD. A separate Metal run at 2560×1440 in the 120 Hz mode
+recorded 244 profiled submissions with aligned exhaust. Logs and previews
+are in `build/f14-exhaust/`.
+
+### Replacement sprite review workflow (2026-12-01)
+
+`--sprite-log` observes published descriptors in ordinary flight. It logs only
+uniquely matched starts for the descriptor's bank, signed pitch and orientation.
+The existing custom-stage logger retains its range lookup. The review tool joins
+those observations to the extractor's frame IDs and emits a local thumbnail
+sheet, catalog and optional single-frame custom-stage draft. It preserves the
+observed palette and does not infer a root from neighboring record addresses.
+
+Directed 300-frame runs of Stages 1, 7 and 12 joined to 53 distinct extraction
+IDs with zero unmatched rows. `sub_011530` is the first enemy-aircraft candidate
+in the draft. With logging enabled and disabled, an identical headless run
+produced matching 720-frame input recordings. The observation contract covers
+published descriptor identities. Semantic aircraft and scenery families still
+need encounter-specific review. Art and captures remain under ignored `build/`.
 
 ### HD enemy aircraft for sub_011530 (2026-12-03)
 
@@ -16555,17 +16639,54 @@ the ROM catalog and descriptor bank without changing the board's video state.
 
 The shared snapshot and integrated presentation scene keeps the original
 fragment stack at pixels affected by later native sprites. Elsewhere it
-substitutes registered full-color art in hardware slot order. Widescreen placement follows the projected descriptor anchor.
+substitutes registered full-color art in hardware slot order. The enemy
+layer follows the same camera transform as the world when interpolation is
+active. Widescreen placement follows the projected descriptor anchor.
 
 The focused regression loaded all 35 PNGs, matched 2,800 orientation and
 scan combinations across 175 real-ROM records, and drew mirrored artwork
-at each distance. It also checked widescreen
+at each distance with a transformed camera. It also checked widescreen
 anchoring and native occlusion. The Stage 7 flight showed mirrored banks and
 three LODs. Integrated and snapshot Stage 7 flight captures matched. The
-600-frame cold-boot input recordings matched with the pack on and off. Flight
-checks used SDL's software renderer on the Mac. Physical
+600-frame cold-boot input recordings matched with the pack on and off. The
+1440p flight preview used SDL's software renderer on the Mac. Physical
 display and Metal validation remain open. See the
 [enemy pack and launch instructions](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
+
+The December 10 detail pass repaints all 35 textures while retaining each
+canvas and its alpha mask pixel for pixel. All 175 registrations are
+unchanged. The focused renderer check passed 2,800 orientation and scan
+combinations. Stage 7 software-rendered flights matched the previous pack's
+native sprite timelines and HD draw selections and exercised 23 frame IDs
+across 15 poses, both reflection axes, and three LODs. The integrated and
+snapshot renderers produced identical final captures.
+
+
+### HD Stage 1 head-on enemy aircraft (2026-12-03)
+
+The head-on `sub_01e7e0` family uses the Stage 1 selector at Main
+`$4116`, reached through `$37E2`. Its 38 bank entries reference seven unique
+base poses. The HD loader uses the same descriptor reflection and distance-frame
+matching as the tail-view pack. The neighboring `sub_01e5b0` family has its own
+selector entry. See the [pack and launch command](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
+
+The 1,550-frame real-ROM Stage 1 run rendered eight distinct frame records
+across four distance levels, including mirrored banks. With the pack enabled
+and disabled, the Stage 1 sprite logs matched all 154 observed frame/palette
+pairs, dimensions and first-seen times. The focused presentation regression matched 560
+orientation and scan combinations across all 35 records and checked mirrored
+texture drawing, wide placement and native occlusion. The existing
+`sub_011530` regression still covered its 175 records. The 1440p preview used
+the Mac software renderer.
+
+The December 10 detail pass repaints all seven textures while preserving
+their canvases and alpha masks pixel for pixel. The 35 registrations are
+unchanged. Stage 1 software-rendered flights exercised three poses and four
+LODs, including horizontal reflections, and matched the previous pack's
+native sprite timelines and draw selections. The integrated and snapshot
+renderers produced identical final captures. The focused renderer check
+passed all 35 records and 560 orientation/scan combinations.
+
 
 ### Four additional HD enemy aircraft families (2026-12-03)
 
@@ -16589,22 +16710,13 @@ sprite logs. The daily main profile passed. These Mac flight captures used
 SDL software rendering at 2560×1440. See the
 [pack launch examples](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
 
-### HD Stage 1 head-on enemy aircraft (2026-12-03)
+The December 10 detail pass repaints all 65 textures with byte-identical
+alpha masks and all 325 original registrations. The focused renderer check
+passed all 5,200 orientation/scan combinations. Paired flights in Stages 2,
+7 and 12 drew 32 frame IDs across the four families, including mirrored
+draws and four LODs in each run. The native sprite timelines and HD draw
+selections matched the previous packs.
 
-The head-on `sub_01e7e0` family uses the Stage 1 selector at Main
-`$4116`, reached through `$37E2`. Its 38 bank entries reference seven unique
-base poses. The HD loader uses the same descriptor reflection and distance-frame
-matching as the tail-view pack. The neighboring `sub_01e5b0` family has its own
-selector entry. See the [pack and launch command](SPRITE_REPLACEMENT.md#hd-enemy-aircraft).
-
-The 1,550-frame real-ROM Stage 1 run rendered eight distinct frame records
-across four distance levels, including mirrored banks. With the pack enabled
-and disabled, the Stage 1 sprite logs matched all 154 observed frame/palette
-pairs, dimensions and first-seen times. The focused presentation regression matched 560
-orientation and scan combinations across all 35 records and checked mirrored
-texture drawing, wide placement and native occlusion. The existing
-`sub_011530` regression still covered its 175 records. The 1440p preview used
-the Mac software renderer.
 
 ### HD helicopter pack and sprite menu (2026-12-03)
 
@@ -16625,6 +16737,15 @@ corresponding row. Failed pack loads retain the selected art. Desktop releases
 include the authored files beside the executable, and Android uses an
 allowlisted APK asset directory. The flight validation was desktop software;
 Android package and device validation remain open.
+
+The December 10 detail pass repaints all 20 textures while preserving each
+canvas and alpha mask pixel for pixel. The 100 frame registrations are
+unchanged. Stage 18 software-rendered flights matched the previous pack's
+native sprite timelines and draw selections. The runs exercised 12 poses,
+32 frame IDs, four LODs and both bank directions. The integrated and snapshot
+renderers produced identical final captures. The focused renderer check
+passed all 100 records and 1,600 orientation/scan combinations.
+
 
 ### HD scoring ground targets (2026-12-03)
 
@@ -16647,6 +16768,14 @@ combinations, widescreen anchoring, native occlusion, and combined ground
 and aircraft pack loading. The main profile, native settings and native
 menu checks passed. Logs and paired image captures are retained locally
 under `build/antigravity-ground-enemies/flight/`.
+
+The December 9 detail pass updates the 11 texture paths. The 55 ROM
+registrations, pivots, scale and service/scoring palette split are retained.
+The focused renderer check covered all 55 frames and 880 scan/reflection
+combinations. Stage 5, 8, 13 and 17 real-ROM runs drew all 11 families
+across 33 frame IDs. Each stage's native sprite log and ground-target HD
+draw set matched its run with the previous textures.
+
 
 ### HD missiles and explosions (2026-12-06)
 
@@ -16681,6 +16810,15 @@ short fins and recessed exhausts. Late launch cels keep the body close to
 the expanding flash. The existing explosion, smoke and debris textures
 are reused. Flight comparisons include the arcade frame, previous HD
 art and revised HD art for Stages 5 and 7.
+
+The December 10 detail pass repaints all 79 textures while preserving
+every texture canvas and alpha mask. All 395 frame registrations are
+unchanged. The focused renderer check passed 6,320 orientation and scan
+combinations, including both kinds of shadow exclusion. Paired real-ROM
+flights in Stages 2, 5 and 7 drew 80 distinct HD frame IDs and matched the
+previous pack's draw coverage. Across those runs, 39,429 topmost missile
+shadow pixels matched the native composition. All four toggle combinations
+kept the same native Stage 7 sprite timeline.
 
 
 ### HD tanker and carrier sprites (2026-12-06)
@@ -16720,6 +16858,12 @@ ground-service pose roots across 23 frame IDs. The HD-on and HD-off native
 sprite timelines matched in both runs. The focused renderer check covered all
 60 records, 960 scan/reflection combinations, and both truck art variants.
 
+The December 9 detail pass replaces the 12 texture paths while retaining the
+texture canvases, pivots, palette overrides and all 48 distance registrations.
+Stage 5 and Stage 13 automatic landing and rearm replays drew all 11 live pose
+roots. The native sprite timelines and HD draw records matched the previous
+pack, and the focused renderer check passed again.
+
 
 ### HD tree and building scenery (2026-12-06)
 
@@ -16737,6 +16881,14 @@ Real-ROM flights in Stages 4, 10, 12, 18, 19 and 21, including directed
 steering in Stages 4, 12 and 18, drew 66 frame IDs across 13 families. The
 flights exercised four bank angles, horizontal reflection and three LODs.
 Stage 12's native sprite timeline matched with Scenery enabled and disabled.
+
+The December 9 detail pass repaints all 29 families across their 131 bank
+textures. It retains the 320-pixel cap, registration fields and 655 ROM
+frame IDs. The focused renderer check passed all 10,480 scan/reflection
+combinations. Paired flights in Stages 4, 10, 12, 18, 19 and 21 recorded
+identical native sprite timelines and HD draw selections. Along with
+steered flights in Stages 4, 12 and 18, they exercised 86 frame IDs,
+37 bank roots and 14 families in play.
 
 
 ### HD terrain and atmospheric scenery (2026-12-06)
@@ -16757,6 +16909,16 @@ orientations. Stage 8 produced byte-identical native sprite logs with
 Scenery enabled and disabled.
 The rock-rimmed pool is in the object directory without a known standard-stage
 placement. Its 25 records were exercised by the renderer check.
+
+The December 9 detail pass updates all 46 bank textures with the same
+canvases and 230 registrations. Gravel and surface specks retain the
+original alpha masks so the one-pixel records still sample their flecks.
+The focused renderer check passed all 3,680 scan/reflection combinations
+and the three HD cloud-opacity checks. Paired flights in the same eight
+stages recorded identical native sprite timelines and HD draw selections.
+Steering in Stages 6, 8, 10 and 17 exercised reflected draws and distance
+records. Combined flight coverage reached 57 frame IDs across 13 families.
+
 
 ### HD F-14 afterburner flames (2026-12-07)
 
@@ -16780,6 +16942,17 @@ pairs and compared 45 sampled native RGB hashes and frame/time values
 across HD on, HD off, and HD flames with the stock airframe. All samples
 matched. Stage 7 also exercised the separate full-throttle transparency
 setting. No oracle tests were run.
+
+The December 10 repaint updates all 90 textures with pixel-identical alpha
+and unchanged nozzle coordinates. The focused renderer check passed all
+550 phase, bank and LOD pairs, including 250 mirrored pairs. Paired
+software flights in Stages 1 and 7 retained the previous frame selections,
+both phases, both horizontal orientations and 638 aligned HD pairs.
+Stage 7 exercised the full-throttle transparency setting. Stage 1 matched
+45 sampled native RGB hashes, frame numbers and board times across HD
+flames on, off, and with the stock airframe. The menu toggle retained
+identical native sprite logs while loading the 90 textures only when enabled.
+
 
 ### HD Vulcan tracers and targeting sprites (2026-12-08)
 

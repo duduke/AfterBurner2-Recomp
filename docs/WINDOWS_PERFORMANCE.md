@@ -1,9 +1,11 @@
 # Windows performance status
 
-**Public Windows downloads were withdrawn on 4 November 2026.** The runtime ZIP
-and checksum have been removed from the public release repository, and its
-download index and Preview 5/6/7 notes mark the withdrawal. The original artifact
-is retained privately and locally for diagnosis; no replacement has been released.
+**Preview 8 publishes an unsigned experimental Windows x64 standalone base.**
+Trusted signing, protected launch and sustained gameplay acceptance remain open.
+The November 4 withdrawal covered the earlier Windows Preview 5 package, which
+is retained privately for diagnosis. Results below refer to the build and
+machine recorded in each section. See [Preview 8](RELEASE_NOTES.md#v010-preview8--haptics-and-object-audio-2026-11-05)
+and [Windows signing](WINDOWS_SIGNING.md) for current distribution details.
 
 ## Windows 11 hardware investigation — 4 November 2026
 

@@ -230,9 +230,10 @@ in your stage, with its palette and size:
 ./afterburner2 --custom-stage my-stage --stage-sprite-log frames.csv
 ```
 
-Then see what they look like with [the sprite extractor](SPRITE_EXTRACTION.md), whose
-preview names match. An aircraft or object usually has many frames, one for each
-angle, and each one you want changed needs its own entry.
+Join the log to the sprite extractor's previews with the
+[sprite review tool](SPRITE_EXTRACTION.md#prepare-references-for-other-replacements).
+An aircraft or object usually has many frames, one for each angle. Review the
+frame family and palette use before adding entries.
 
 **Stage music** (`music_file`). A WAV or FLAC plays instead of the stage's track. It
 uses the Music Volume setting and returns to the normal music once the stage ends.

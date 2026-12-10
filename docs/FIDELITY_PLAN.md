@@ -1,13 +1,15 @@
 # Full-game fidelity and transition acceptance
 
-**Status: recording/transition foundation implemented; whole-credit fidelity open.**
-Updated 2026-10-23 for
-[macOS Preview 3](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.3).
+**Status as of 2026-11-30.** The recording and transition comparison workflow
+is implemented. The next acceptance gate is a recorded standard single-credit
+clear with continuous whole-credit MAME comparison. In current source, set
+**Settings → Arcade Settings → Interactive Rearm** to Off for the arcade
+baseline, and record that setting alongside the DIP switches.
 
 | Acceptance area | Current evidence | Remaining gate |
 | --- | --- | --- |
 | Physical input and passive observations | Versioned cold-boot recordings and ten-column MAME transition comparisons implemented | Preserve settings, ROM identifiers, initial persistent state and observed input latency for new runs |
-| Natural progression | Easy / 99-credit recording reaches all 23 stages, refuels, ending, ranking and attract over 74,452 frames | Record a successful standard single-credit run; the user's Normal/three-ship completion is manual evidence |
+| Natural progression | Easy / 99-credit recording reaches all 23 stages, refuels, ending, ranking and attract over 74,452 frames. The user manually cleared Normal with three ships on macOS | Record a successful standard single-credit run from cold boot |
 | Failure and lifecycle | Ending, neutral, continue and weapons replays pass 104,452 frames; altered-reference control rejects | Extend collision causes, name entry, NVRAM and alternate carrier/reset paths |
 | Instruction recovery | 12,466 PCs, 78,670 fixtures and 207 retained recovery mutations; reported `$15C10` stop and later shuffled-run paths fixed | Recover newly exposed paths from ROM with independent fixtures and controls |
 | Continuous fidelity | Finite whole-host CPU/bus/device/RGB/audio corpora pass, including expanded 781-frame coverage | Compare the entire successful credit across all streams without supplied execution/state |

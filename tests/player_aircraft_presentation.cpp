@@ -171,6 +171,25 @@ void synthetic_scene_fixtures(Roms& rom){
         for(unsigned y=20;y<28;++y)for(unsigned x=40;x<56;++x)if(x!=54)
             restored[y*viewport+(viewport-320)/2+x]=0xffffffff;
         require(restored==base,"generated source reconstruction did not restore suppressed player exactly");
+        {
+            auto flight=c;flight.mode=0x10;flight.camera_x=13;flight.camera_y=-4;flight.roll=7;
+            auto detached=std::make_unique<Presentation::WideScene>(rom,viewport);
+            detached->flight_motion(true);
+            detached->render(std::span(&flight,1),1,false,false,true);
+            const auto scene=detached->view();
+            require(scene.flight.camera.x==13 && scene.flight.camera.y==4 && scene.flight.camera.roll==7 &&
+                scene.flight.aircraft.present && scene.flight.aircraft.clear && !scene.flight.aircraft.authored,
+                "flight motion did not publish the original aircraft and projected camera");
+            require(scene.original_aircraft.size()==320*224 && scene.player.draws.empty(),
+                "flight motion did not isolate native aircraft pixels");
+            auto endpoint=compose(scene);
+            for(unsigned y=0;y<224;++y)for(unsigned x=0;x<320;++x)
+                if(const auto color=scene.original_aircraft[y*320+x])endpoint[y*viewport+x+scene.origin]=color;
+            require(endpoint==base,"detached flight aircraft changed the completed scene at its endpoint");
+            auto overlap=d;overlap[6]=0xe8;put_sprite(flight,1,overlap);flight.ns=2;
+            detached->render(std::span(&flight,1),2,false,false,true);
+            require(!detached->view().flight.aircraft.clear,"aircraft motion crossed a later sprite");
+        }
         // Authored root registration admits only that ROM family; matching an
         // available neutral image must never suppress a missing bank pose.
         constexpr std::array<unsigned,2> registered{0x100a0,0x10230};

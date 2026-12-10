@@ -59,7 +59,10 @@ void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativeP
         const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
         const Presentation::PlayerAircraftScene scene{{&draw,1},mask};
         require(SDL_RenderClear(renderer),SDL_GetError());
-        pack.draw(scene,398);
+        // Exercise the transformed world path with a mirrored HD texture.
+        const Presentation::FlightMotion motion{7,4,0.5f};
+        const Frontend::CameraTransform camera(398,{},motion);
+        pack.draw(scene,398,0,0,&camera);
         require(SDL_FlushRenderer(renderer),SDL_GetError());
         bool changed=false;
         for(int y=0;y<screen->h && !changed;++y) {
@@ -311,9 +314,9 @@ void check_vulcan_and_targeting(SDL_Renderer* renderer,SDL_Surface* screen,const
                 draw->flip_x==bool(flags&1) && draw->flip_y==bool(flags&2),
                 "Vulcan or targeting frame, palette or reflection did not resolve");
             if(owner==SpriteOwner::radar_marker){
-                require(!catalog.match(words,0,223,INT32_MIN,pack->supported_art(),
+                require(draw->screen_space && !catalog.match(words,0,223,INT32_MIN,pack->supported_art(),
                     SpriteOwner::object,frame) && !catalog.match(words,0,223,INT32_MIN,pack->supported_art(),owner,0),
-                    "Radar artwork escaped its published descriptor");
+                    "Radar artwork escaped its published screen-space descriptor");
             }
             if(palette==0xf1){
                 for(auto other:{SpriteOwner::unknown,SpriteOwner::object})

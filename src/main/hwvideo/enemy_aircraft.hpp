@@ -436,7 +436,8 @@ public:
             leftwards ? x - int(width) + 1 : x, upwards ? y - int(height) + 1 : y,
             width, height, unsigned(clip_top), unsigned(clip_bottom),
             backwards != leftwards, reverse_rows != upwards, 0, match->root, 0, 0, 255,
-            uint8_t(palette), 0xffffff, player_damage!=nullptr,SIZE_MAX,match->overlay_palette};
+            uint8_t(palette), 0xffffff, player_damage!=nullptr,SIZE_MAX,match->overlay_palette,
+            match->required_owner==SpriteOwner::radar_marker};
     }
 };
 }

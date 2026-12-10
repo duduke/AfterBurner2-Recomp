@@ -96,6 +96,8 @@ int main(int argc,char** argv)try {
     Presentation::HudScene scene{clips,occlusion};
     clear(renderer.get());hud.draw(scene,Frontend::Hud::original,320);
     require(pixel(read(renderer.get()),8,8)==0xff080c10,"Original HUD mode drew replacement text");
+    clear(renderer.get());hud.draw(scene,Frontend::Hud::original,320,true);
+    require(pixel(read(renderer.get()),8,8)==0xffc01428,"detached Original HUD lost its anchored ROM glyph");
     require(SDL_SetRenderDrawColor(renderer.get(),11,22,33,44) &&
         SDL_SetRenderDrawBlendMode(renderer.get(),SDL_BLENDMODE_ADD),"HUD state setup failed");
     const SDL_Rect clip_state{0,0,320,224};require(SDL_SetRenderClipRect(renderer.get(),&clip_state),"HUD clip setup failed");
