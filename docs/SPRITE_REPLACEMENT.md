@@ -344,9 +344,13 @@ sky and ground correction. Keyed custom skies keep their own artwork.
 Detailed shadows project a soft F-14 silhouette with swept wings, separate
 engine nacelles, and tailplanes onto the road or sea beneath the player.
 The shadow darkens the existing surface and clips against the strip's
-observed ground edge during steep banks. Missile shadows retain their
-hardware footprint with softer edges. The original marker, targeting
-sprites, and sprite priority all follow their existing rendering rules.
+observed ground edge during steep banks. Cast Shadows also loads
+[15 HD attenuation masks](../assets/scenery/cast-shadows-v1/) for the
+native player and missile shadows. The descriptor selects the footprint,
+reflection and LOD. When the marker projects above ground, the renderer
+moves the intact footprint along the measured horizon normal and clips it
+to visible ground. Shared missile and explosion frame IDs are resolved by
+object owner and palette before applying shadow art.
 
 ## HD arcade overlays
 

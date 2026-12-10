@@ -54,9 +54,16 @@ int main()try {
         expected.clear();actual.clear();
         SpriteDecodeReference::decode(descriptors,rom,top,bottom,assets,
             [&](int x,unsigned y,uint16_t raw,Presentation::Effect kind){expected.emplace_back(x,y,raw,kind);},left,right,anchors);
+        bool source_ok=true;
         Presentation::decode(descriptors,rom,top,bottom,assets,
-            [&](int x,unsigned y,uint16_t raw,Presentation::Effect kind){actual.emplace_back(x,y,raw,kind);},left,right,anchors);
-        if(actual!=expected||descriptors!=before)throw std::runtime_error("sprite decoder output/order/source changed at case "+std::to_string(n));
+            [&](int x,unsigned y,uint16_t raw,Presentation::Effect kind,unsigned slot,Presentation::SpriteTexel source){
+                actual.emplace_back(x,y,raw,kind);
+                const unsigned bank=(descriptors[slot*16]>>1)&7;
+                const unsigned address=bank*0x40000+source.address*4+3-source.column/2;
+                const unsigned pen=(rom[address]>>((source.column&1)?0:4))&15;
+                source_ok&=pen==(raw&15) && source.x_phase<=8 && source.y_phase<=8;
+            },left,right,anchors);
+        if(actual!=expected||descriptors!=before||!source_ok)throw std::runtime_error("sprite decoder output/order/source changed at case "+std::to_string(n));
         pixels+=actual.size();if(zooms[n%10]==512)unit_pixels+=actual.size();++cases;
     }
     if(unit_pixels<10000)throw std::runtime_error("unit zoom coverage missing");

@@ -3,6 +3,7 @@
 #include "hwvideo/ground_horizon.hpp"
 #include "hwvideo/environment_art.hpp"
 #include "hwvideo/projectile_art.hpp"
+#include "hwvideo/shadow_art.hpp"
 #include <cmath>
 #include <optional>
 
@@ -97,6 +98,35 @@ class EnvironmentDetail {
         }
     }
 
+    void paint_mask(const ShadowMask& mask,std::span<const uint8_t> descriptor,std::span<const uint8_t> rom,
+            const EffectAssets& assets,std::span<const int> anchor,unsigned top,unsigned bottom,
+            std::optional<std::array<int,2>> aircraft_shift) {
+        struct ShadowPixel {int x,y;uint8_t alpha;};
+        std::vector<ShadowPixel> pixels;
+        int nearest=INT32_MAX;
+        decode(descriptor,rom,0,223,assets,[&](int x,unsigned y,uint16_t,Effect,unsigned,SpriteTexel texel){
+            const auto alpha=mask.sample(texel);
+            if(!alpha)return;
+            pixels.push_back({x,int(y),uint8_t(alpha)});
+            nearest=std::min(nearest,nx*x+ny*int(y));
+        },left,left+int(width)-1,anchor);
+        if(pixels.empty())return;
+        const int offset=std::max(0,*ground_edge+256-nearest);
+        const int norm=nx*nx+ny*ny;
+        if(!norm)return;
+        // Shift the whole decoded footprint along the measured normal. A
+        // queued marker can be on the sky side during a steep bank. Aircraft
+        // use the same ground displacement as the existing cast silhouette.
+        const int dx=aircraft_shift?(*aircraft_shift)[0]:int(std::lround(double(nx)*offset/norm));
+        const int dy=aircraft_shift?(*aircraft_shift)[1]:int(std::lround(double(ny)*offset/norm));
+        for(const auto& p:pixels){
+            const int x=p.x+dx,y=p.y+dy;
+            if(x<left || x>=left+int(width) || y<int(top) || y>int(bottom))continue;
+            const unsigned i=y*width+unsigned(x-left);
+            if(below_horizon(i))shadow_strength[i]=std::max(shadow_strength[i],p.alpha);
+        }
+    }
+
 public:
     void artwork(const EnvironmentArt* value){art=value;}
     bool horizon_slot(unsigned slot) const {
@@ -106,7 +136,8 @@ public:
     template<class Owner>
     void prepare(const GroundHorizon& ground,const EffectAssets& assets,std::span<const uint8_t> bank,
             std::span<const uint8_t> rom,std::span<const int> anchors,unsigned top,unsigned bottom,
-            unsigned view_width,int native_left,uint8_t roll,bool horizon,bool shadows,Owner owner) {
+            unsigned view_width,int native_left,uint8_t roll,bool horizon,bool shadows,Owner owner,
+            std::span<const ShadowMask* const> shadow_masks={}) {
         width=view_width;left=native_left;
         const auto normal=ground.normal(roll);nx=normal[0];ny=normal[1];
         haze_edge=nx*160+ny*112;
@@ -160,6 +191,7 @@ public:
                 aircraft=AircraftShadow{x+(d[4]&0x2000?1:-1)*span/2,y,span};
             }
             if(role!=SpriteOwner::missile_shadow)continue;
+            if(slot<shadow_masks.size() && shadow_masks[slot])continue;
             missiles=true;
             const unsigned from=top>2?top-2:0,to=std::min(223u,bottom+2);
             decode(words,rom,from,to,assets,[&](int x,unsigned y,uint16_t,Effect) {
@@ -190,14 +222,22 @@ public:
                 }
             }
         }
+        std::optional<std::array<int,2>> aircraft_shift;
         if(aircraft && ground_edge){
             // Cast the silhouette onto the ground-facing plane. The
             // original sprite still marks the aircraft's projected aim.
             const int marker=nx*aircraft->x+ny*aircraft->y;
             const int offset=std::max(0,*ground_edge+aircraft->span*190-marker);
-            aircraft->x+=nx*offset/(128*128);
-            aircraft->y+=ny*offset/(128*128);
+            aircraft_shift=std::array{nx*offset/(128*128),ny*offset/(128*128)};
+            aircraft->x+=(*aircraft_shift)[0];
+            aircraft->y+=(*aircraft_shift)[1];
             paint_aircraft(*aircraft,top,bottom);
+        }
+        if(shadows && ground_edge)for(unsigned slot=0;slot<shadow_masks.size();++slot){
+            if(!shadow_masks[slot])continue;
+            const auto anchor=anchors.empty()?anchors:anchors.subspan(slot,1);
+            paint_mask(*shadow_masks[slot],bank.subspan(slot*16,16),rom,assets,anchor,top,bottom,
+                owner(slot)==SpriteOwner::player_shadow?aircraft_shift:std::nullopt);
         }
         if(!missiles)return;
         // Accumulate the small penumbra only around decoded shadow pixels.

@@ -1,10 +1,61 @@
 #pragma once
 
 #include <SDL3/SDL.h>
+#include <cstdio>
+#include <filesystem>
 #include <memory>
 #include "hwvideo/environment_art.hpp"
+#include "hwvideo/shadow_art.hpp"
+#include "roms.hpp"
 
 namespace Frontend {
+
+inline std::unique_ptr<Presentation::ShadowArt> load_shadow_art(const Roms& rom) {
+#if SDL_VERSION_ATLEAST(3,4,0)
+    auto art=std::make_unique<Presentation::ShadowArt>();
+    using Surface=std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)>;
+    const auto word=[&](unsigned at){return uint16_t(rom.subcpu.rom[at]<<8|rom.subcpu.rom[at+1]);};
+    for(unsigned i=0;i<art->masks.size();++i){
+        const unsigned frame=art->families[i/art->lods].root+16*(i%art->lods);
+        if(!rom.subcpu.rom || frame+16>rom.subcpu.length)return {};
+        auto& mask=art->masks[i];
+        mask.width=word(frame);mask.height=unsigned(word(frame+2))+1;
+        mask.bank=word(frame+4)>>9;mask.offset=word(frame+6);mask.pitch=word(frame+8);
+        if(!mask.width || mask.width>1024 || mask.height>1024 || !mask.pitch || mask.width>mask.pitch*8)return {};
+        char path[100];
+        std::snprintf(path,sizeof(path),"assets/scenery/cast-shadows-v1/art/sub_%06x.png",frame);
+        Surface image(SDL_LoadPNG(path),SDL_DestroySurface);
+        if(!image)if(const auto* base=SDL_GetBasePath())
+            image.reset(SDL_LoadPNG((std::filesystem::path(base)/path).string().c_str()));
+        constexpr unsigned scale=Presentation::ShadowMask::scale;
+        const unsigned width=mask.width*scale,height=mask.height*scale;
+        if(!image || unsigned(image->w)!=width || unsigned(image->h)!=height)return {};
+        Surface rgba(SDL_ConvertSurface(image.get(),SDL_PIXELFORMAT_RGBA32),SDL_DestroySurface);
+        if(!rgba)return {};
+        mask.alpha.resize(width*height);
+        for(unsigned y=0;y<height;++y){
+            const auto* row=static_cast<const uint8_t*>(rgba->pixels)+y*rgba->pitch;
+            for(unsigned x=0;x<width;++x){
+                const auto* pixel=row+x*4;
+                if(pixel[0] || pixel[1] || pixel[2])return {};
+                mask.alpha[y*width+x]=pixel[3];
+            }
+        }
+        if(std::none_of(mask.alpha.begin(),mask.alpha.end(),[](uint8_t value){return value!=0;}))return {};
+        mask.average.resize(mask.width*mask.height);
+        for(unsigned y=0;y<mask.height;++y)for(unsigned x=0;x<mask.width;++x){
+            unsigned total=0;
+            for(unsigned sy=0;sy<scale;++sy)for(unsigned sx=0;sx<scale;++sx)
+                total+=mask.alpha[(y*scale+sy)*width+x*scale+sx];
+            mask.average[y*mask.width+x]=(total+scale*scale/2)/(scale*scale);
+        }
+    }
+    return art;
+#else
+    (void)rom;
+    return {};
+#endif
+}
 
 inline std::unique_ptr<Presentation::EnvironmentArt> load_environment_art() {
 #if SDL_VERSION_ATLEAST(3,4,0)

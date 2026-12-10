@@ -598,6 +598,8 @@ int main(int argc, char** argv)try
     create_sprite_scaler();
     std::unique_ptr<Presentation::EnvironmentArt> environment_art;
     bool environment_art_checked=false;
+    std::unique_ptr<Presentation::ShadowArt> shadow_art;
+    bool shadow_art_checked=false;
     std::unique_ptr<Presentation::WideScene> wide_renderer;
     double primary_scene_ms=0;
     SDL_Texture* sprite_texture=nullptr;
@@ -609,6 +611,11 @@ int main(int argc, char** argv)try
             environment_art=Frontend::load_environment_art();
             environment_art_checked=true;
             if(!environment_art)std::cerr<<"HD environment art unavailable; using detailed horizon shading.\n";
+        }
+        if(value.detailed_shadows && !shadow_art_checked){
+            shadow_art=Frontend::load_shadow_art(game.current_rom());
+            shadow_art_checked=true;
+            if(!shadow_art)std::cerr<<"HD shadow masks unavailable; using built-in cast shadows.\n";
         }
         const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||
             enemy_renderer||value.detailed_horizon||value.detailed_shadows||value.hd_gameplay_hud;
@@ -641,6 +648,7 @@ int main(int argc, char** argv)try
             wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
             wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
             wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
+            wide_renderer->cast_shadow_art(shadow_art.get());
         }
 
         if(accelerated_sprites()) {last_sprite_frame=UINT64_MAX;return true;}
@@ -681,6 +689,7 @@ int main(int argc, char** argv)try
         wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
         wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
         wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
+        wide_renderer->cast_shadow_art(shadow_art.get());
     };
     Frontend::NativePractice practice;
     menu->practice_allowed=recording_path.empty();

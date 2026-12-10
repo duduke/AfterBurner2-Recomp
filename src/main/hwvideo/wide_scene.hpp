@@ -69,6 +69,9 @@ public:
             reset();
         }
     }
+    void cast_shadow_art(const ShadowArt* art){
+        if(art!=shadow_art){shadow_art=art;reset();}
+    }
     void aircraft_exhaust(std::function<std::optional<AircraftExhaust>(const PlayerAircraftDraw&)> lookup){
         exhaust_lookup=std::move(lookup);
     }
@@ -170,6 +173,8 @@ private:
     bool exhaust_aligned{};
     bool detailed_horizon{},detailed_shadows{};
     const EnvironmentArt* environment_art{};
+    const ShadowArt* shadow_art{};
+    std::vector<const ShadowMask*> shadow_masks;
     std::bitset<512> arcade_text_art,gameplay_hud_art;
     AttractScoreboard scoreboard;
     EnvironmentDetail environment;
@@ -271,14 +276,29 @@ private:
         const bool grounded_shadows=detailed_shadows && c.mode==0x10;
         const bool horizon_detail=detailed_horizon && c.road_control==4 && (!keyed_sky || !environment_art);
         const bool surface_art=horizon_detail && c.mode==0x10 && environment_art;
+        const auto identity=[&](unsigned slot){
+            return anchors.empty()?c.sprite_identity[slot]:c.extended_sprites[slot].identity;
+        };
+        shadow_masks.clear();
+        if(grounded_shadows && shadow_art){
+            shadow_masks.resize(bank.size()/16,nullptr);
+            for(unsigned slot=0;slot<shadow_masks.size();++slot){
+                const auto words=sprite_words(bank,slot);
+                if(words[0]&0x8000)break;
+                const auto id=identity(slot);
+                if(id.owner==SpriteOwner::player_shadow || id.owner==SpriteOwner::missile_shadow)
+                    shadow_masks[slot]=shadow_art->find(id.owner,id.frame,words);
+            }
+        }
         environment.artwork(horizon_detail?environment_art:nullptr);
         if(horizon_detail || grounded_shadows)
             environment.prepare(ground,assets,bank,sprite_rom,anchors,c.top,c.bottom,w,-int(margin),
                 uint8_t(c.roll),horizon_detail,grounded_shadows,[&](unsigned slot){
-                    return anchors.empty()?c.sprite_identity[slot].owner:c.extended_sprites[slot].identity.owner;
-                });
+                    return identity(slot).owner;
+                },shadow_masks);
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             const unsigned i=y*w+unsigned(x+int(margin));
+            if(slot<shadow_masks.size() && shadow_masks[slot])return;
             if(hd_enemies && enemy_slots[slot]>=0){
                 const auto& draw=enemy_draws[enemy_slots[slot]];
                 if(y>=draw.top && y<=draw.bottom && x>=draw.mask_x && x<draw.mask_x+int(draw.mask_width) &&
@@ -302,13 +322,13 @@ private:
             }
             if(shadow && surface_art)color=environment.surface_color(color,i,indices[i],priority[i],last_frame,c.camera_x);
             if(visible && grounded_shadows){
-                const auto identity=anchors.empty()?c.sprite_identity[slot]:c.extended_sprites[slot].identity;
-                if(identity.owner==SpriteOwner::missile_shadow){
+                const auto id=identity(slot);
+                if(id.owner==SpriteOwner::missile_shadow){
                     const auto base=surface_art?environment.surface_color(colors[indices[i]],i,indices[i],priority[i],last_frame,c.camera_x):colors[indices[i]];
                     color=environment.missile_color(base,color,i);
                 }
                 // Sea surface patches are a sprite layer over the road fill.
-                else if(!shadow && identity.frame>=0x15f60 && identity.frame<=0x16180)
+                else if(!shadow && id.frame>=0x15f60 && id.frame<=0x16180)
                     color=environment.water_color(color,i);
             }
             append_fragment(row_fragments[y],row_heads[i],{color,UINT32_MAX,uint32_t(!visible?Effect::background:shadow?Effect::shadow:kind),word});

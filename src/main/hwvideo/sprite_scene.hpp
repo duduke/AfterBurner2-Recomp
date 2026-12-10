@@ -97,14 +97,20 @@ public:
 // Passive decoder of published descriptors; never writes the scaler's word-7
 // feedback. Ordering, address wrapping, clipping and zoom follow HWSprites.
 struct SpriteShift {int x{},y{};};
+struct SpriteTexel {
+    uint16_t address{};
+    uint8_t column{},x_phase{},y_phase{}; // Phase 8 samples the whole native cell.
+};
 template<class Pixel>
 void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned top,unsigned bottom,
             const EffectAssets& assets,Pixel emit,int clip_left=0,int clip_right=319,std::span<const int> anchors={},
             std::span<const SpriteShift> shifts={}){
     if(bank.empty() || bank.size()%16 || (!anchors.empty()&&anchors.size()<bank.size()/16) ||
        (!shifts.empty()&&shifts.size()<bank.size()/16) || rom.empty() || rom.size()%0x40000 || top>bottom || bottom>=224 || clip_left>clip_right || clip_left < -512 || clip_right>831)throw std::invalid_argument("Invalid sprite scene source");
-    const auto pixel=[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
-        if constexpr(std::is_invocable_v<Pixel&,int,unsigned,uint16_t,Effect,unsigned>)emit(x,y,word,kind,slot);
+    const auto pixel=[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot,SpriteTexel source){
+        if constexpr(std::is_invocable_v<Pixel&,int,unsigned,uint16_t,Effect,unsigned,SpriteTexel>)
+            emit(x,y,word,kind,slot,source);
+        else if constexpr(std::is_invocable_v<Pixel&,int,unsigned,uint16_t,Effect,unsigned>)emit(x,y,word,kind,slot);
         else emit(x,y,word,kind);
     };
     for(unsigned slot=0;slot<bank.size()/16;++slot){
@@ -128,7 +134,10 @@ void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned 
         const unsigned row_end=yd>0?std::min(rows-1,unsigned(int(bottom)-ystart)):std::min(rows-1,unsigned(ystart-int(top)));
         for(unsigned row=row_begin;row<=row_end;++row){int y=ystart+yd*int(row);
             uint16_t address=uint16_t(d[1]+pitch*int((row*vz)>>9));int x=xs;unsigned acc=0;
+            const unsigned phase_y=std::min(7u,(((row*vz)&511)+vz/2)/64);
+            const uint8_t sample_y=vz>=512?8:uint8_t(pitch<0?7-phase_y:phase_y);
             while(xd>0?x<=clip_right:x>=clip_left){
+                const uint16_t source=address;
                 const size_t offset=unsigned(address)*4;
                 uint32_t word=uint32_t(bank_rom[offset])|uint32_t(bank_rom[offset+1])<<8|uint32_t(bank_rom[offset+2])<<16|uint32_t(bank_rom[offset+3])<<24;
                 address=uint16_t(address+(flip?-1:1));
@@ -138,7 +147,8 @@ void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned 
                     if(!word){x+=xd*8;continue;}
                     bool last=false;
                     for(unsigned k=0;k<8;++k){const unsigned pen=(word>>(flip?k*4:(7-k)*4))&15;if(k==6)last=pen==15;
-                        if(pen!=0&&pen!=15&&x>=clip_left&&x<=clip_right)pixel(x,unsigned(y),uint16_t(flags|pen),kind,slot);
+                        if(pen!=0&&pen!=15&&x>=clip_left&&x<=clip_right)
+                            pixel(x,unsigned(y),uint16_t(flags|pen),kind,slot,{source,uint8_t(flip?7-k:k),8,sample_y});
                         x+=xd;
                     }
                     if(last)break;
@@ -148,7 +158,13 @@ void decode(std::span<const uint8_t> bank,std::span<const uint8_t> rom,unsigned 
                 bool last=false;
                 for(unsigned k=0;k<8;++k){const unsigned pen=(word>>(flip?k*4:(7-k)*4))&15;if(k==6)last=pen==15;
                     if(pen!=0&&pen!=15){const uint16_t raw_pixel=uint16_t(flags|pen);
-                        while(acc<512){if(x>=clip_left&&x<=clip_right)pixel(x,unsigned(y),raw_pixel,kind,slot);x+=xd;acc+=hz;}
+                        while(acc<512){
+                            const unsigned phase=std::min(7u,(acc+hz/2)/64);
+                            const uint8_t sample_x=hz>=512?8:uint8_t(flip?7-phase:phase);
+                            if(x>=clip_left&&x<=clip_right)
+                                pixel(x,unsigned(y),raw_pixel,kind,slot,{source,uint8_t(flip?7-k:k),sample_x,sample_y});
+                            x+=xd;acc+=hz;
+                        }
                     }else{
                         while(acc<512){x+=xd;acc+=hz;}
                     }
