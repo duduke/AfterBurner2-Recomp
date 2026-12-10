@@ -6,6 +6,10 @@ Each transparent PNG uses twelve texels per native pixel and keeps its native
 frame bounds. Gemini Antigravity designed the original glyph contours and
 base color treatments to match the HD F-14's metal shading.
 
+The two overlays now have brighter metal faces, recessed bevels, and finer
+gold and copper accent lines. All 40 textures keep their original canvas
+dimensions and alpha masks, including the smallest distance cels.
+
 The attract-mode extension adds 55 title-letter frames, five title-sphere
 frames, 20 Roman II, start, coin and standalone Lock On frames, the two demo
 overlays, and one alternate wordmark. The renderer requires the exact

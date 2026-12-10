@@ -16906,6 +16906,13 @@ PCM, and timing samples between Original and HD. Each replay exercised
 four distance levels. The sprite presentation regression rendered all
 40 registered cels, covering the fifth distance level for both overlays.
 
+The refined Mission Complete and Game Over artwork brightens the metal faces
+and sharpens the bevels without changing the 40 texture canvases or alpha
+masks. The Stage 23 landing and both Stage 8 loss replays matched 6,833 native
+RGB, PCM, and timing samples. Visible distance selections and palette
+observations matched the prior HD pack, including the 24 Game Over palette
+states. The sprite regression drew every registered overlay frame.
+
 The attract extension adds 83 frame registrations under the same setting.
 Main `$28810` provides the title sphere and eleven letter slots. The demo
 sight uses `sub_01e5a0` in palette `$F1` via `$009D1E`, and the demo badge
