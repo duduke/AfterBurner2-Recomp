@@ -26,7 +26,8 @@ samples the live overlay palette for color modulation, including the rotating
 Game Over color bands and the changing attract title colors.
 
 The same toggle loads the 218-tile text atlas in `art/`. It uses a 16×32
-grid of 96-pixel cells indexed by the native 9-bit text code. The red byte
-stores the original palette pen and alpha stores coverage. The original
-blank cell at `0x15c` remains transparent. The lettering reuses the existing
-Antigravity overlay designs, with local trim and fallback glyph outlines.
+grid of 96-pixel cells indexed by the native 9-bit text code. Red stores
+the original palette pen and alpha stores coverage. Texels tagged with
+blue `0xa5` use green as a light multiplier on that live pen. The bevels
+use the same metal finish as the sprite overlays and continue across the
+two halves of tall characters. The blank cell at `0x15c` stays transparent.

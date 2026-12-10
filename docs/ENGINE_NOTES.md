@@ -16955,3 +16955,16 @@ timing samples against a separate board. The replays showed both Continue
 layouts, the post-game ranking, and both attract prompts. The tile
 comparisons verified the live coin and Continue palette changes and found
 no changed pixels outside the selected text cells.
+
+The refined atlas retains the pen index and coverage of every texel in the
+218 registered tiles. Marked texels in the Arcade Overlays atlas add a light
+multiplier to the selected live pen so the bevels follow palette changes at
+partial-frame boundaries. The lighting is continuous across the halves of
+the tall glyphs. Untagged texels and custom HUD atlases still use their
+existing color path.
+The three physical-input replays matched 28,000 native RGB, PCM, and timing
+samples. They covered both Continue layouts, the high-score ranking, and the
+coin and start prompts. Tile selection and live palette observations matched
+the previous atlas, and the displayed changes stayed within the selected
+cells. The focused HUD regression also verified marked and untagged atlas
+texels, custom HUD compatibility, and live palette changes within a frame.

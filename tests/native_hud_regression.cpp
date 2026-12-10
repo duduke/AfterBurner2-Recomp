@@ -44,10 +44,10 @@ Surface atlas(unsigned edge=16) {
     require(bool(image),"HUD atlas allocation failed");
     std::memset(image->pixels,0,image->pitch*image->h);return image;
 }
-void atlas_pixel(const Surface& image,unsigned code,unsigned x,unsigned y,uint8_t pen,uint8_t alpha=255) {
+void atlas_pixel(const Surface& image,unsigned code,unsigned x,unsigned y,uint8_t pen,uint8_t alpha=255,bool shaded=false) {
     const unsigned edge=image->w/16;
     auto* p=static_cast<uint8_t*>(image->pixels)+(code/16*edge+y)*image->pitch+(code%16*edge+x)*4;
-    p[0]=pen;p[1]=127;p[2]=213;p[3]=alpha;
+    p[0]=pen;p[1]=shaded?128:127;p[2]=shaded?0xa5:213;p[3]=alpha;
 }
 void save(const Surface& image,const std::filesystem::path& path) {
     require(SDL_SaveBMP(image.get(),path.string().c_str()),"HUD synthetic atlas save failed");
@@ -87,7 +87,7 @@ int main(int argc,char** argv)try {
     Temporary directory{temporary_directory()};const auto path=directory.path/"atlas.bmp";
     auto image=atlas();
     for(unsigned y=0;y<16;++y)for(unsigned x=0;x<16;++x) {
-        atlas_pixel(image,1,x,y,1);atlas_pixel(image,3,x,y,3,128);
+        atlas_pixel(image,1,x,y,1,255,true);atlas_pixel(image,3,x,y,3,128);
     }
     save(image,path);require(hud.load_custom(path) && hud.custom_available(),"valid indexed HUD atlas rejected");
     std::array<Presentation::HudClip,2> clips{clip(),clip()};clips[0].bottom=11;clips[1].top=12;
@@ -115,19 +115,26 @@ int main(int argc,char** argv)try {
         retained.x==0 && retained.y==0 && retained.w==320 && retained.h==224,"HUD changed renderer state");
     SDL_SetRenderClipRect(renderer.get(),nullptr);
     auto overlay_atlas=atlas();
-    for(unsigned y=0;y<16;++y)for(unsigned x=0;x<16;++x)atlas_pixel(overlay_atlas,1,x,y,2);
+    for(unsigned y=0;y<16;++y)for(unsigned x=0;x<16;++x)atlas_pixel(overlay_atlas,1,x,y,2,255,x>=8);
     const auto overlay_path=directory.path/"arcade.bmp";
     save(overlay_atlas,overlay_path);
     require(hud.load_arcade_overlays(overlay_path) && hud.arcade_overlay_tiles().count()==1 && hud.custom_available(),
         "Arcade atlas did not load independently of the custom HUD");
     clips[0].arcade_overlays.set(41);
     clear(renderer.get());hud.draw(scene,Frontend::Hud::original,320);rendered=read(renderer.get());
-    require(pixel(rendered,8,8)==0xff18b830 && pixel(rendered,16,8)==0xff080c10,
+    require(pixel(rendered,8,8)==0xff18b830 && pixel(rendered,15,8)==0xff0c5c18 &&
+        pixel(rendered,16,8)==0xff080c10,
         "Arcade art did not replace only the selected tile with Original HUD");
     clear(renderer.get());hud.draw(scene,Frontend::Hud::custom,320);rendered=read(renderer.get());
     require(pixel(rendered,8,8)==0xff18b830 && pixel(rendered,16,8)==0xffe0c020 &&
         pixel(rendered,8,12)==0xff2030e0,"Arcade and custom atlases lost separate cache entries or clipped rows");
+    clips[1].arcade_overlays.set(41);
+    clips[1].colors[2]=0xffc05080;
+    clear(renderer.get());hud.draw(scene,Frontend::Hud::original,320);rendered=read(renderer.get());
+    require(pixel(rendered,15,11)==0xff0c5c18 && pixel(rendered,15,12)==0xff602840,
+        "Arcade lighting did not follow the next clip's live palette");
     clips[0].arcade_overlays.reset();
+    clips[1].arcade_overlays.reset();
     // Rejection is transactional, even after the old atlas populated the cache.
     atlas_pixel(image,1,0,0,8);save(image,path);
     require(!hud.load_custom(path) && !hud.custom_error().empty() && hud.custom_available(),"malformed HUD pens accepted");

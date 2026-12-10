@@ -60,19 +60,21 @@ public:
     const std::bitset<512>& arcade_overlay_tiles()const{return arcade.present;}
 
     bool load_custom(const std::filesystem::path& path){return load_atlas(path,custom);}
-    bool load_arcade_overlays(const std::filesystem::path& path){return load_atlas(path,arcade);}
+    bool load_arcade_overlays(const std::filesystem::path& path){return load_atlas(path,arcade,true);}
 
 private:
     // A 16-column, 32-row RGBA atlas addresses the 512 native text codes.
     // Alpha is coverage; nontransparent R bytes are categorical pens 1..7.
+    // Arcade texels tagged with B=0xA5 use G as a light multiplier.
     // Validation and decoding complete before replacing the accepted atlas.
     struct CustomPixel {uint8_t pen,alpha;};
     struct Atlas {
         unsigned edge{};
         std::bitset<512> present;
         std::vector<CustomPixel> pixels;
+        std::vector<uint8_t> light;
     };
-    bool load_atlas(const std::filesystem::path& path,Atlas& atlas) {
+    bool load_atlas(const std::filesystem::path& path,Atlas& atlas,bool indexed_lighting=false) {
         error.clear();
         Surface loaded;
 #if SDL_VERSION_ATLEAST(3,4,0)
@@ -96,7 +98,12 @@ private:
                 if(pixel[3] && (pixel[0]<1 || pixel[0]>7)) {
                     error="HUD atlas nontransparent pixels require red pen values 1..7";return false;
                 }
-                next.pixels[(size_t(code)*edge+y)*edge+x]={pixel[3]?pixel[0]:uint8_t(0),pixel[3]};
+                const size_t i=(size_t(code)*edge+y)*edge+x;
+                next.pixels[i]={pixel[3]?pixel[0]:uint8_t(0),pixel[3]};
+                if(indexed_lighting && pixel[3] && pixel[2]==0xa5) {
+                    if(next.light.empty())next.light.assign(next.pixels.size(),255);
+                    next.light[i]=pixel[1];
+                }
                 if(pixel[3])next.present.set(code);
             }
         }
@@ -179,20 +186,23 @@ private:
         const auto* atlas=art==Art::arcade?&arcade:art==Art::custom?&custom:nullptr;
         const bool smoothed=art==Art::sharp;
         const unsigned edge=atlas?atlas->edge:smoothed?24:8;
+        const size_t tile_start=size_t(code)*edge*edge;
+        const auto* light=atlas && !atlas->light.empty()?atlas->light.data()+tile_start:nullptr;
         Surface image(SDL_CreateSurface(edge,edge,SDL_PIXELFORMAT_ARGB8888));
         if(!image)throw std::runtime_error(SDL_GetError());
         for(unsigned y=0;y<edge;++y) {
             auto* row=reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(image->pixels)+y*image->pitch);
             for(unsigned x=0;x<edge;++x) {
-                const auto pixel=atlas?atlas->pixels[(size_t(code)*edge+y)*edge+x]:CustomPixel{};
+                const auto pixel=atlas?atlas->pixels[tile_start+y*edge+x]:CustomPixel{};
                 const auto pen=atlas?pixel.pen:smoothed?sharp[code][y*edge+x]:original[code][y*edge+x];
                 uint32_t color=0;
                 if(pen) {
                     const unsigned alpha=atlas?pixel.alpha:255;color=alpha<<24;
-                    // Linear sampling must interpolate premultiplied colors,
-                    // including the zero-alpha border, to retain AA coverage.
+                    // Shade the live pen before premultiplying its coverage.
+                    // Linear sampling then retains the antialiased border.
+                    const unsigned weight=alpha*(light?light[y*edge+x]:255);
                     for(unsigned shift:{0u,8u,16u})
-                        color|=((((key.colors[pen]>>shift)&255)*alpha+127)/255)<<shift;
+                        color|=((((key.colors[pen]>>shift)&255)*weight+32512)/65025)<<shift;
                 }
                 row[x]=color;
             }

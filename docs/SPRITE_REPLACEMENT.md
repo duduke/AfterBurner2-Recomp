@@ -362,7 +362,8 @@ palette. Attract art requires the exact published frame. The default is
 
 The same setting also loads 218 indexed text tiles for Continue, the
 post-game Best Fighters screen and initials controls, and the coin,
-start, and credit prompts. The HUD renderer uses the original partial-frame
+start, and credit prompts. The HUD renderer shades each live palette pen
+with the atlas's bevel lighting and follows the original partial-frame
 palette and hardware priority for each selected tile. Shared tile IDs keep
 the chosen HUD style in their other roles. The scrolling attract scoreboard
 uses the background tilemap and is separate from this text-plane atlas.
