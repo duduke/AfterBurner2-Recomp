@@ -1,182 +1,182 @@
 aircraft-pack 1
 # Antigravity exhaust cels with frame-local nozzle points.
 
-pose 0x01d3b0 "art/sub_01d3b0.png" 0 0 144 126 24 21 0 0 0 0 6 6
+pose 0x01d3b0 "art/sub_01d3b0-detailed.png" 0 0 144 126 24 21 0 0 0 0 6 6
 palette 0x01d3b0 0x80
 nozzle 0x01d3b0 "flame" 110.66487 103.53715 18.444144 17.256192
 
-pose 0x01d3c0 "art/sub_01d3c0.png" 0 0 144 90 24 15 0 0 0 0 6 6
+pose 0x01d3c0 "art/sub_01d3c0-detailed.png" 0 0 144 90 24 15 0 0 0 0 6 6
 palette 0x01d3c0 0x80
 nozzle 0x01d3c0 "flame" 112.98455 66.35879 18.830758 11.059799
 
-pose 0x01d3d0 "art/sub_01d3d0.png" 0 0 144 132 24 22 0 0 0 0 6 6
+pose 0x01d3d0 "art/sub_01d3d0-detailed.png" 0 0 144 132 24 22 0 0 0 0 6 6
 palette 0x01d3d0 0x80
 nozzle 0x01d3d0 "flame" 103.78658 21.16861 17.297763 3.528102
 
-pose 0x01d3e0 "art/sub_01d3e0.png" 0 0 96 138 16 23 0 0 0 0 6 6
+pose 0x01d3e0 "art/sub_01d3e0-detailed.png" 0 0 96 138 16 23 0 0 0 0 6 6
 palette 0x01d3e0 0x80
 nozzle 0x01d3e0 "flame" 70.95788 21.30969 11.826313 3.551615
 
-pose 0x01d3f0 "art/sub_01d3f0.png" 0 0 144 150 24 25 0 0 0 0 6 6
+pose 0x01d3f0 "art/sub_01d3f0-detailed.png" 0 0 144 150 24 25 0 0 0 0 6 6
 palette 0x01d3f0 0x80
 nozzle 0x01d3f0 "flame" 104.21192 23.03949 17.368654 3.839914
 
-pose 0x01d400 "art/sub_01d400.png" 0 0 96 132 16 22 0 0 0 0 6 6
+pose 0x01d400 "art/sub_01d400-detailed.png" 0 0 96 132 16 22 0 0 0 0 6 6
 palette 0x01d400 0x80
 nozzle 0x01d400 "flame" 52.83248 111.78712 8.805414 18.631187
 
-pose 0x01d410 "art/sub_01d410.png" 0 0 144 102 24 17 0 0 0 0 6 6
+pose 0x01d410 "art/sub_01d410-detailed.png" 0 0 144 102 24 17 0 0 0 0 6 6
 palette 0x01d410 0x80
 nozzle 0x01d410 "flame" 27.47087 82.07297 4.578479 13.678828
 
-pose 0x01d420 "art/sub_01d420.png" 0 0 144 114 24 19 0 0 0 0 6 6
+pose 0x01d420 "art/sub_01d420-detailed.png" 0 0 144 114 24 19 0 0 0 0 6 6
 palette 0x01d420 0x80
 nozzle 0x01d420 "flame" 97.73678 94.93077 16.289464 15.821795
 
-pose 0x01d430 "art/sub_01d430.png" 0 0 144 102 24 17 0 0 0 0 6 6
+pose 0x01d430 "art/sub_01d430-detailed.png" 0 0 144 102 24 17 0 0 0 0 6 6
 palette 0x01d430 0x80
 nozzle 0x01d430 "flame" 32.45497 82.72165 5.409162 13.786941
 
-pose 0x01d440 "art/sub_01d440.png" 0 0 144 126 24 21 0 0 0 0 6 6
+pose 0x01d440 "art/sub_01d440-detailed.png" 0 0 144 126 24 21 0 0 0 0 6 6
 palette 0x01d440 0x80
 nozzle 0x01d440 "flame" 90.27423 19.74541 15.045704 3.290902
 
-pose 0x01d450 "art/sub_01d450.png" 0 0 144 114 24 19 0 0 0 0 6 6
+pose 0x01d450 "art/sub_01d450-detailed.png" 0 0 144 114 24 19 0 0 0 0 6 6
 palette 0x01d450 0x80
 nozzle 0x01d450 "flame" 37.82104 20.60315 6.303507 3.433858
 
-pose 0x01d460 "art/sub_01d460.png" 0 0 96 138 16 23 0 0 0 0 6 6
+pose 0x01d460 "art/sub_01d460-detailed.png" 0 0 96 138 16 23 0 0 0 0 6 6
 palette 0x01d460 0x80
 nozzle 0x01d460 "flame" 54.49596 20.76540 9.082660 3.460901
 
-pose 0x01d470 "art/sub_01d470.png" 0 0 144 120 24 20 0 0 0 0 6 6
+pose 0x01d470 "art/sub_01d470-detailed.png" 0 0 144 120 24 20 0 0 0 0 6 6
 palette 0x01d470 0x80
 nozzle 0x01d470 "flame" 37.85899 21.43233 6.309832 3.572054
 
-pose 0x01d480 "art/sub_01d480.png" 0 0 96 156 16 26 0 0 0 0 6 6
+pose 0x01d480 "art/sub_01d480-detailed.png" 0 0 96 156 16 26 0 0 0 0 6 6
 palette 0x01d480 0x80
 nozzle 0x01d480 "flame" 47.09717 22.94194 7.849529 3.823656
 
-pose 0x01d490 "art/sub_01d490.png" 0 0 144 132 24 22 0 0 0 0 6 6
+pose 0x01d490 "art/sub_01d490-detailed.png" 0 0 144 132 24 22 0 0 0 0 6 6
 palette 0x01d490 0x80
 nozzle 0x01d490 "flame" 34.08408 22.97267 5.680680 3.828778
 
-pose 0x01d4a0 "art/sub_01d4a0.png" 0 0 96 132 16 22 0 0 0 0 6 6
+pose 0x01d4a0 "art/sub_01d4a0-detailed.png" 0 0 96 132 16 22 0 0 0 0 6 6
 palette 0x01d4a0 0x80
 nozzle 0x01d4a0 "flame" 42.32461 111.98884 7.054102 18.664807
 
-pose 0x01d4b0 "art/sub_01d4b0.png" 0 0 144 108 24 18 0 0 0 0 6 6
+pose 0x01d4b0 "art/sub_01d4b0-detailed.png" 0 0 144 108 24 18 0 0 0 0 6 6
 palette 0x01d4b0 0x80
 nozzle 0x01d4b0 "flame" 33.46404 88.19046 5.577339 14.698409
 
-pose 0x01d4c0 "art/sub_01d4c0.png" 0 0 96 114 16 19 0 0 0 0 6 6
+pose 0x01d4c0 "art/sub_01d4c0-detailed.png" 0 0 96 114 16 19 0 0 0 0 6 6
 palette 0x01d4c0 0x80
 nozzle 0x01d4c0 "flame" 31.41221 95.79616 5.235369 15.966027
 
-pose 0x01d4d0 "art/sub_01d4d0.png" 0 0 144 90 24 15 0 0 0 0 6 6
+pose 0x01d4d0 "art/sub_01d4d0-detailed.png" 0 0 144 90 24 15 0 0 0 0 6 6
 palette 0x01d4d0 0x80
 nozzle 0x01d4d0 "flame" 27.14194 70.65153 4.523657 11.775255
 
-pose 0x01d4e0 "art/sub_01d4e0.png" 0 0 96 120 16 20 0 0 0 0 6 6
+pose 0x01d4e0 "art/sub_01d4e0-detailed.png" 0 0 96 120 16 20 0 0 0 0 6 6
 palette 0x01d4e0 0x80
 nozzle 0x01d4e0 "flame" 65.95981 100.58895 10.993302 16.764825
 
-pose 0x01d4f0 "art/sub_01d4f0.png" 0 0 144 120 24 20 0 0 0 0 6 6
+pose 0x01d4f0 "art/sub_01d4f0-detailed.png" 0 0 144 120 24 20 0 0 0 0 6 6
 palette 0x01d4f0 0x80
 nozzle 0x01d4f0 "flame" 38.05017 21.14887 6.341696 3.524812
 
-pose 0x01d500 "art/sub_01d500.png" 0 0 96 126 16 21 0 0 0 0 6 6
+pose 0x01d500 "art/sub_01d500-detailed.png" 0 0 96 126 16 21 0 0 0 0 6 6
 palette 0x01d500 0x80
 nozzle 0x01d500 "flame" 35.20452 19.62827 5.867419 3.271378
 
-pose 0x01d510 "art/sub_01d510.png" 0 0 144 120 24 20 0 0 0 0 6 6
+pose 0x01d510 "art/sub_01d510-detailed.png" 0 0 144 120 24 20 0 0 0 0 6 6
 palette 0x01d510 0x80
 nozzle 0x01d510 "flame" 37.85899 21.43233 6.309832 3.572054
 
-pose 0x01d520 "art/sub_01d520.png" 0 0 96 138 16 23 0 0 0 0 6 6
+pose 0x01d520 "art/sub_01d520-detailed.png" 0 0 96 138 16 23 0 0 0 0 6 6
 palette 0x01d520 0x80
 nozzle 0x01d520 "flame" 38.76536 20.93135 6.460893 3.488558
 
-pose 0x01d530 "art/sub_01d530.png" 0 0 144 144 24 24 0 0 0 0 6 6
+pose 0x01d530 "art/sub_01d530-detailed.png" 0 0 144 144 24 24 0 0 0 0 6 6
 palette 0x01d530 0x80
 nozzle 0x01d530 "flame" 38.89180 23.67862 6.481967 3.946437
 
-pose 0x01d540 "art/sub_01d540.png" 0 0 144 114 24 19 0 0 0 0 6 6
+pose 0x01d540 "art/sub_01d540-detailed.png" 0 0 144 114 24 19 0 0 0 0 6 6
 palette 0x01d540 0x80
 nozzle 0x01d540 "flame" 33.59523 93.38934 5.599205 15.564890
 
-pose 0x01d550 "art/sub_01d550.png" 0 0 144 108 24 18 0 0 0 0 6 6
+pose 0x01d550 "art/sub_01d550-detailed.png" 0 0 144 108 24 18 0 0 0 0 6 6
 palette 0x01d550 0x80
 nozzle 0x01d550 "flame" 27.76271 87.41846 4.627119 14.569743
 
-pose 0x01d560 "art/sub_01d560.png" 0 0 144 114 24 19 0 0 0 0 6 6
+pose 0x01d560 "art/sub_01d560-detailed.png" 0 0 144 114 24 19 0 0 0 0 6 6
 palette 0x01d560 0x80
 nozzle 0x01d560 "flame" 38.48820 93.87007 6.414699 15.645011
 
-pose 0x01d570 "art/sub_01d570.png" 0 0 192 90 32 15 0 0 0 0 6 6
+pose 0x01d570 "art/sub_01d570-detailed.png" 0 0 192 90 32 15 0 0 0 0 6 6
 palette 0x01d570 0x80
 nozzle 0x01d570 "flame" 35.78236 57.21128 5.963726 9.535214
 
-pose 0x01d580 "art/sub_01d580.png" 0 0 144 108 24 18 0 0 0 0 6 6
+pose 0x01d580 "art/sub_01d580-detailed.png" 0 0 144 108 24 18 0 0 0 0 6 6
 palette 0x01d580 0x80
 nozzle 0x01d580 "flame" 37.95509 20.48636 6.325848 3.414394
 
-pose 0x01d590 "art/sub_01d590.png" 0 0 144 120 24 20 0 0 0 0 6 6
+pose 0x01d590 "art/sub_01d590-detailed.png" 0 0 144 120 24 20 0 0 0 0 6 6
 palette 0x01d590 0x80
 nozzle 0x01d590 "flame" 27.38018 21.70709 4.563363 3.617848
 
-pose 0x01d5a0 "art/sub_01d5a0.png" 0 0 144 138 24 23 0 0 0 0 6 6
+pose 0x01d5a0 "art/sub_01d5a0-detailed.png" 0 0 144 138 24 23 0 0 0 0 6 6
 palette 0x01d5a0 0x80
 nozzle 0x01d5a0 "flame" 39.57361 22.45148 6.595602 3.741914
 
-pose 0x01d5b0 "art/sub_01d5b0.png" 0 0 144 138 24 23 0 0 0 0 6 6
+pose 0x01d5b0 "art/sub_01d5b0-detailed.png" 0 0 144 138 24 23 0 0 0 0 6 6
 palette 0x01d5b0 0x80
 nozzle 0x01d5b0 "flame" 33.23254 23.31735 5.538757 3.886225
 
-pose 0x01d5c0 "art/sub_01d5c0.png" 0 0 96 156 16 26 0 0 0 0 6 6
+pose 0x01d5c0 "art/sub_01d5c0-detailed.png" 0 0 96 156 16 26 0 0 0 0 6 6
 palette 0x01d5c0 0x80
 nozzle 0x01d5c0 "flame" 26.65736 23.58833 4.442893 3.931389
 
-pose 0x01d5d0 "art/sub_01d5d0.png" 0 0 144 150 24 25 0 0 0 0 6 6
+pose 0x01d5d0 "art/sub_01d5d0-detailed.png" 0 0 144 150 24 25 0 0 0 0 6 6
 palette 0x01d5d0 0x80
 nozzle 0x01d5d0 "flame" 39.57525 24.49162 6.595875 4.081936
 
-pose 0x01d5e0 "art/sub_01d5e0.png" 0 0 144 120 24 20 0 0 0 0 6 6
+pose 0x01d5e0 "art/sub_01d5e0-detailed.png" 0 0 144 120 24 20 0 0 0 0 6 6
 palette 0x01d5e0 0x80
 nozzle 0x01d5e0 "flame" 34.51790 98.63578 5.752984 16.439297
 
-pose 0x01d5f0 "art/sub_01d5f0.png" 0 0 192 96 32 16 0 0 0 0 6 6
+pose 0x01d5f0 "art/sub_01d5f0-detailed.png" 0 0 192 96 32 16 0 0 0 0 6 6
 palette 0x01d5f0 0x80
 nozzle 0x01d5f0 "flame" 46.47338 75.50792 7.745563 12.584653
 
-pose 0x01d600 "art/sub_01d600.png" 0 0 144 114 24 19 0 0 0 0 6 6
+pose 0x01d600 "art/sub_01d600-detailed.png" 0 0 144 114 24 19 0 0 0 0 6 6
 palette 0x01d600 0x80
 nozzle 0x01d600 "flame" 33.34358 93.76823 5.557263 15.628039
 
-pose 0x01d610 "art/sub_01d610.png" 0 0 192 84 32 14 0 0 0 0 6 6
+pose 0x01d610 "art/sub_01d610-detailed.png" 0 0 192 84 32 14 0 0 0 0 6 6
 palette 0x01d610 0x80
 nozzle 0x01d610 "flame" 40.37227 48.68810 6.728712 8.114684
 
-pose 0x01d620 "art/sub_01d620.png" 0 0 144 108 24 18 0 0 0 0 6 6
+pose 0x01d620 "art/sub_01d620-detailed.png" 0 0 144 108 24 18 0 0 0 0 6 6
 palette 0x01d620 0x80
 nozzle 0x01d620 "flame" 32.20524 20.26534 5.367540 3.377556
 
-pose 0x01d630 "art/sub_01d630.png" 0 0 144 108 24 18 0 0 0 0 6 6
+pose 0x01d630 "art/sub_01d630-detailed.png" 0 0 144 108 24 18 0 0 0 0 6 6
 palette 0x01d630 0x80
 nozzle 0x01d630 "flame" 32.66733 20.84068 5.444555 3.473447
 
-pose 0x01d640 "art/sub_01d640.png" 0 0 144 132 24 22 0 0 0 0 6 6
+pose 0x01d640 "art/sub_01d640-detailed.png" 0 0 144 132 24 22 0 0 0 0 6 6
 palette 0x01d640 0x80
 nozzle 0x01d640 "flame" 38.73795 22.18069 6.456325 3.696782
 
-pose 0x01d650 "art/sub_01d650.png" 0 0 144 114 24 19 0 0 0 0 6 6
+pose 0x01d650 "art/sub_01d650-detailed.png" 0 0 144 114 24 19 0 0 0 0 6 6
 palette 0x01d650 0x80
 nozzle 0x01d650 "flame" 32.51141 20.91737 5.418568 3.486228
 
-pose 0x01d660 "art/sub_01d660.png" 0 0 144 150 24 25 0 0 0 0 6 6
+pose 0x01d660 "art/sub_01d660-detailed.png" 0 0 144 150 24 25 0 0 0 0 6 6
 palette 0x01d660 0x80
 nozzle 0x01d660 "flame" 45.08245 23.46822 7.513742 3.911371
 
-pose 0x01d670 "art/sub_01d670.png" 0 0 144 150 24 25 0 0 0 0 6 6
+pose 0x01d670 "art/sub_01d670-detailed.png" 0 0 144 150 24 25 0 0 0 0 6 6
 palette 0x01d670 0x80
 nozzle 0x01d670 "flame" 34.29939 24.97177 5.716564 4.161961
