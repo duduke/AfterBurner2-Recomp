@@ -133,6 +133,23 @@ int main(int argc,char** argv)try {
     clear(renderer.get());hud.draw(scene,Frontend::Hud::original,320);rendered=read(renderer.get());
     require(pixel(rendered,15,11)==0xff0c5c18 && pixel(rendered,15,12)==0xff602840,
         "Arcade lighting did not follow the next clip's live palette");
+    auto gameplay_atlas=atlas();
+    for(unsigned y=0;y<16;++y)for(unsigned x=0;x<16;++x)atlas_pixel(gameplay_atlas,1,x,y,1,255,x>=8);
+    const auto gameplay_path=directory.path/"gameplay.bmp";
+    save(gameplay_atlas,gameplay_path);
+    require(hud.load_gameplay_hud(gameplay_path) && hud.gameplay_hud_tiles().count()==1 &&
+        hud.arcade_overlay_tiles().count()==1,"Gameplay HUD atlas did not load independently");
+    for(auto& frontier:clips){
+        frontier.arcade_overlays.reset(41);
+        frontier.arcade_overlays.set(42);
+        frontier.gameplay_hud.set(41);
+        frontier.colors[10]=0xffc05080;
+    }
+    clear(renderer.get());hud.draw(scene,Frontend::Hud::original,320);rendered=read(renderer.get());
+    require(pixel(rendered,15,11)==0xff600a14 && pixel(rendered,15,12)==0xff101870 &&
+        pixel(rendered,16,12)==0xffc05080,"Gameplay and Arcade art mixed atlases or lost live palette changes");
+    clips[0].gameplay_hud.reset();
+    clips[1].gameplay_hud.reset();
     clips[0].arcade_overlays.reset();
     clips[1].arcade_overlays.reset();
     // Rejection is transactional, even after the old atlas populated the cache.

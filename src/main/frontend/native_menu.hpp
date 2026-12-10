@@ -155,6 +155,7 @@ public:
             else if(row.id==13)changed.detailed_horizon=!changed.detailed_horizon;
             else if(row.id==14)changed.detailed_shadows=!changed.detailed_shadows;
             else if(row.id==15)changed.hd_arcade_overlays=!changed.hd_arcade_overlays;
+            else if(row.id==16)changed.hd_gameplay_hud=!changed.hd_gameplay_hud;
             else changed.enemy_sprite_pack=unsigned((int(settings.enemy_sprite_pack)+enemy_sprite_pack_count+direction)%enemy_sprite_pack_count);
             change(changed);
         } else if(in_video() || current==Page::diagnostics){
@@ -418,6 +419,7 @@ private:
             setting(13,"ROLLING HORIZON",settings.detailed_horizon?"DETAILED":"ORIGINAL");
             setting(14,"CAST SHADOWS",settings.detailed_shadows?"DETAILED":"ORIGINAL");
             setting(15,"ARCADE OVERLAYS",settings.hd_arcade_overlays?"HD":"ORIGINAL");
+            setting(16,"GAMEPLAY HUD",settings.hd_gameplay_hud?"HD":"ORIGINAL");
             back();break;
         case Page::effects:
             setting(2,"CLOUDS",settings.clouds?"TRANSLUCENT":"OPAQUE");setting(3,"TRAILS",settings.trails?"TRANSLUCENT":"OPAQUE");

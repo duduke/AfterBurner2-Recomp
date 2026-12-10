@@ -494,6 +494,22 @@ int main(int argc, char** argv)try
             return false;
         }
     };
+    const auto load_gameplay_hud=[&](const Frontend::Settings& value) {
+        if(!value.hd_gameplay_hud || hud_renderer->gameplay_hud_tiles().any())return true;
+        try {
+#ifdef SDL_PLATFORM_ANDROID
+            const std::filesystem::path path=Frontend::hd_gameplay_hud_atlas;
+#else
+            const auto path=Frontend::bundled_aircraft(Frontend::hd_gameplay_hud_atlas,settings_path);
+#endif
+            if(!hud_renderer->load_gameplay_hud(path))throw std::runtime_error(hud_renderer->custom_error());
+            return true;
+        } catch(const std::exception& error) {
+            std::cerr<<"Gameplay HUD atlas unavailable: "<<error.what()<<'\n';
+            return false;
+        }
+    };
+    if(!load_gameplay_hud(settings))settings.hd_gameplay_hud=false;
     if(!build_player(settings,aircraft_renderer)){
         aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
         settings.hd_player_sprite=false;
@@ -585,7 +601,7 @@ int main(int argc, char** argv)try
             if(!environment_art)std::cerr<<"HD environment art unavailable; using detailed horizon shading.\n";
         }
         const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||
-            enemy_renderer||value.detailed_horizon||value.detailed_shadows;
+            enemy_renderer||value.detailed_horizon||value.detailed_shadows||value.hd_gameplay_hud;
         if(detached && (!wide_renderer || wide_renderer->view().width!=Frontend::viewport_width(value)))
             wide_renderer=std::make_unique<Presentation::WideScene>(game.current_rom(),Frontend::viewport_width(value));
         if(!detached)wide_renderer.reset();
@@ -612,6 +628,7 @@ int main(int argc, char** argv)try
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
             wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
             wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
+            wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
             wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
         }
 
@@ -650,6 +667,7 @@ int main(int argc, char** argv)try
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
         wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
         wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
+        wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
         wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
     };
     Frontend::NativePractice practice;
@@ -777,7 +795,7 @@ int main(int argc, char** argv)try
             (changed.enemy_sprite_pack!=previous.enemy_sprite_pack && enemy_aircraft.empty());
         AircraftRenderer next_player,next_enemy;
         if((new_player && !build_player(changed,next_player)) ||
-           (new_enemy && !build_enemies(changed,next_enemy))){
+           (new_enemy && !build_enemies(changed,next_enemy)) || !load_gameplay_hud(changed)){
             menu->setting_error="SPRITE PACK UNAVAILABLE";
             return false;
         }

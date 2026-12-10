@@ -127,6 +127,13 @@ int main(int argc,char** argv) try {
         enter(menu,"ARCADE OVERLAYS");
         require(menu.settings.hd_arcade_overlays && menu.settings.detailed_shadows && menu.settings.hd_player_sprite,
             "Arcade Overlays changed another presentation setting");
+        require(!menu.settings.hd_gameplay_hud,"Gameplay HUD should default to Original");
+        enter(menu,"GAMEPLAY HUD");
+        require(menu.settings.hd_gameplay_hud && menu.settings.hd_arcade_overlays,
+            "Gameplay HUD changed Arcade Overlays");
+        enter(menu,"ARCADE OVERLAYS");
+        require(menu.settings.hd_gameplay_hud && !menu.settings.hd_arcade_overlays,
+            "Arcade Overlays changed Gameplay HUD");
         thumb("build/oracle/sprite-replacements-menu.bmp");
         select(menu,"ENEMY AIRCRAFT");
         menu.apply=[](const auto&){return false;};

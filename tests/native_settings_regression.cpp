@@ -102,10 +102,10 @@ int main() try {
         require(Frontend::save_settings(path,damage) && Frontend::load_settings(path,true)==damage,
             "F-14 damage toggle did not round trip");
     }
-    for(bool hd:{false,true}){
-        auto overlay=chosen;overlay.hd_arcade_overlays=hd;
+    for(bool hd:{false,true})for(bool gameplay:{false,true}){
+        auto overlay=chosen;overlay.hd_arcade_overlays=hd;overlay.hd_gameplay_hud=gameplay;
         require(Frontend::save_settings(path,overlay) && Frontend::load_settings(path,true)==overlay,
-            "Arcade Overlays toggle did not round trip");
+            "Arcade Overlays and Gameplay HUD toggles did not round trip independently");
     }
     for(bool horizon:{false,true})for(bool shadows:{false,true}){
         auto detail=chosen;

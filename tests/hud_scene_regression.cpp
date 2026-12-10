@@ -47,6 +47,25 @@ static void sprite_pen(Roms& rom,bool shadow){
 }
 
 int main()try{
+    auto instruments=clip(0,223,0);
+    const auto set=[&](unsigned row,unsigned x,uint16_t id){instruments.text[row*64+24+x]=id|0x8600;};
+    set(2,3,0x083);set(2,21,0x0d2);
+    set(2,9,0x031);set(2,24,0x031);set(2,28,0x031);set(9,9,0x031);
+    set(3,31,0x05b);set(5,34,0x05e);set(4,32,0x05b);
+    set(25,1,0x107);set(26,2,0x1fa);set(26,3,0x1f9);set(25,25,0x1fd);set(26,25,0x1fe);
+    std::bitset<512> gameplay_art;gameplay_art.set();
+    const auto mask=[&](unsigned mode,unsigned top,unsigned bottom){
+        return Presentation::gameplay_hud_cells(instruments.text,gameplay_art,mode,top,bottom);
+    };
+    const auto active=mask(0x10,0,223);
+    require(active.count()==11 && active[2*40+9] && active[2*40+24] && active[3*40+31] &&
+        active[5*40+34] && active[26*40+2] && active[26*40+25] && !active[4*40+32],
+        "Gameplay HUD selected cells outside the native instruments");
+    require(mask(0x10,19,22).count()==4 && mask(0x1a,0,223).none() && mask(0x05,0,223).none(),
+        "Gameplay HUD escaped the partial scanline clip or flight modes");
+    set(2,3,0);set(2,21,0);
+    require(mask(0x10,16,23).none(),"Gameplay HUD replaced shared digits without instrument labels");
+
     // Compare ownership to the native hardware predicate over every raw top
     // sprite word and tile-priority union, including category-1 text.
     for(unsigned category=0;category<2;++category)for(unsigned raw=0;raw<=0xffff;++raw){

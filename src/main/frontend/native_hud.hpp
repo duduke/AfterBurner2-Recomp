@@ -58,9 +58,11 @@ public:
     bool custom_available() const {return custom.edge!=0;}
     const std::string& custom_error() const {return error;}
     const std::bitset<512>& arcade_overlay_tiles()const{return arcade.present;}
+    const std::bitset<512>& gameplay_hud_tiles()const{return gameplay.present;}
 
     bool load_custom(const std::filesystem::path& path){return load_atlas(path,custom);}
     bool load_arcade_overlays(const std::filesystem::path& path){return load_atlas(path,arcade,true);}
+    bool load_gameplay_hud(const std::filesystem::path& path){return load_atlas(path,gameplay,true);}
 
 private:
     // A 16-column, 32-row RGBA atlas addresses the 512 native text codes.
@@ -119,7 +121,9 @@ public:
     // without changing the caller's renderer clip, blend, viewport or color.
     void draw(const Presentation::HudScene& scene,Hud mode,unsigned viewport_width) {
         if(scene.clips.empty() || (mode==Hud::original &&
-            std::none_of(scene.clips.begin(),scene.clips.end(),[](const auto& clip){return clip.arcade_overlays.any();})))return;
+            std::none_of(scene.clips.begin(),scene.clips.end(),[](const auto& clip){
+                return clip.arcade_overlays.any() || clip.gameplay_hud.any();
+            })))return;
         if(static_cast<unsigned>(mode)>static_cast<unsigned>(Hud::custom) ||
            viewport_width<320 || scene.occlusion.size()!=320*224)
             throw std::invalid_argument("invalid HUD presentation scene");
@@ -131,11 +135,12 @@ public:
                 const unsigned cell=ty*40+tx;
                 const auto entry=clip.entries[cell];const unsigned code=entry&0x1ff;
                 const bool overlay=clip.arcade_overlays[cell] && arcade.present[code];
-                if(!overlay && mode==Hud::original)continue;
-                const auto art=overlay?Art::arcade:
+                const bool instrument=clip.gameplay_hud[cell] && gameplay.present[code];
+                if(!overlay && !instrument && mode==Hud::original)continue;
+                const auto art=instrument?Art::gameplay:overlay?Art::arcade:
                     mode==Hud::custom && custom.present[code]?Art::custom:
                     mode==Hud::sharp?Art::sharp:Art::original;
-                if(art!=Art::arcade && art!=Art::custom && !has_original[code])continue;
+                if((art==Art::original || art==Art::sharp) && !has_original[code])continue;
                 const unsigned first=std::max(clip.top,ty*8),last=std::min(clip.bottom,ty*8+7);
                 const auto status=scene.occlusion[first*320+tx*8];bool uniform=status<2;
                 for(unsigned y=first;uniform && y<=last;++y)for(unsigned x=0;x<8;++x)
@@ -161,7 +166,7 @@ private:
     struct TextureDelete {void operator()(SDL_Texture* p)const{SDL_DestroyTexture(p);}};
     using Surface=std::unique_ptr<SDL_Surface,SurfaceDelete>;
     using Texture=std::unique_ptr<SDL_Texture,TextureDelete>;
-    enum class Art { original,sharp,custom,arcade };
+    enum class Art { original,sharp,custom,arcade,gameplay };
     struct Key {
         unsigned code{};Art art{};std::array<uint32_t,8> colors{};
         auto operator<=>(const Key&) const=default;
@@ -171,7 +176,7 @@ private:
     std::array<std::array<uint8_t,64>,512> original{};
     std::array<std::array<uint8_t,24*24>,512> sharp{};
     std::array<bool,512> has_original{};
-    Atlas custom,arcade;
+    Atlas custom,arcade,gameplay;
     std::string error;
     std::map<Key,Glyph> cache;
     std::deque<Key> order;
@@ -183,7 +188,7 @@ private:
         const auto base=((entry>>9)&7)*8+effect*64;
         std::copy_n(colors.begin()+base,8,key.colors.begin());
         if(auto found=cache.find(key);found!=cache.end())return found->second;
-        const auto* atlas=art==Art::arcade?&arcade:art==Art::custom?&custom:nullptr;
+        const auto* atlas=art==Art::gameplay?&gameplay:art==Art::arcade?&arcade:art==Art::custom?&custom:nullptr;
         const bool smoothed=art==Art::sharp;
         const unsigned edge=atlas?atlas->edge:smoothed?24:8;
         const size_t tile_start=size_t(code)*edge*edge;

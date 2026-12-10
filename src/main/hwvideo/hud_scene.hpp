@@ -18,6 +18,7 @@ struct HudClip {
     // 64..127 are the corresponding hardware shadow-or-hilight effects pens.
     std::array<uint32_t,128> colors{};
     std::bitset<40*28> arcade_overlays;
+    std::bitset<40*28> gameplay_hud;
 };
 
 // Shared digit and letter IDs also appear in the flight HUD. Match the
@@ -49,6 +50,41 @@ inline std::bitset<40*28> arcade_text_cells(std::span<const uint16_t> text,
                 cells.set(row*40+x);
         }
     }
+    return cells;
+}
+
+// Text-plane coordinates from the native gameplay layout. Counter digits
+// require the corresponding header so shared text elsewhere stays untouched.
+inline std::bitset<40*28> gameplay_hud_cells(std::span<const uint16_t> text,
+        const std::bitset<512>& art,unsigned mode,unsigned top,unsigned bottom) {
+    std::bitset<40*28> cells;
+    if(art.none() || mode<0x0f || mode>0x12)return cells;
+    const auto code=[&](unsigned row,unsigned x){return text[row*64+24+x]&0x1ff;};
+    const bool score=code(2,3)==0x083;
+    const bool hits=code(2,21)==0x0d2;
+    const auto admit=[&](unsigned row,unsigned x,unsigned low,unsigned high){
+        if(row<top/8 || row>bottom/8)return;
+        const unsigned id=code(row,x);
+        if(id>=low && id<=high && art[id])cells.set(row*40+x);
+    };
+    for(unsigned x=2;x<=8;++x){
+        admit(1,x,0x081,0x081);
+        admit(2,x,0x082+x-2,0x082+x-2);
+        const unsigned rail=x==2?0x091:x==8?0x093:0x092;
+        admit(3,x,rail,rail);
+    }
+    for(unsigned x=20;x<=23;++x)admit(2,x,0x0d1+x-20,0x0d1+x-20);
+    if(score)for(unsigned x=9;x<=17;++x)admit(2,x,0x030,0x039);
+    if(hits)for(unsigned x=24;x<=26;++x)admit(2,x,0x030,0x039);
+    for(unsigned x=1;x<=15;++x)admit(25,x,0x107+x-1,0x107+x-1);
+    for(unsigned x=2;x<=14;++x)admit(26,x,0x1f8,0x1fa);
+    for(unsigned x=25;x<=38;++x){
+        admit(25,x,0x1fd,0x1fd);
+        admit(26,x,0x1fb,0x1fc);
+        admit(26,x,0x1fe,0x1fe);
+    }
+    admit(3,31,0x05b,0x05b);admit(3,34,0x05c,0x05c);
+    admit(5,31,0x05d,0x05d);admit(5,34,0x05e,0x05e);
     return cells;
 }
 
