@@ -14,6 +14,11 @@ right engine. Each breakup cel is banked and fitted to its ROM frame at each
 distance with the artwork's proportions preserved. The ROM references are
 kept in the ignored local build directory.
 
+The 50 intact poses carry localized wing-root scorch and chipped-metal detail
+derived from an ImageGen weathering decal. The detail is registered at every
+LOD and preserves each cel's alpha mask. The same damage carries through the
+shared flight-angle and steep tumble poses when the damage controller is active.
+
 The debris manifest adds 20 metal overlays across four independently animated
 spark cels and their five distance records. ImageGen used the torn wing on
 the revised fuselage as the material reference for the wingtip and rib

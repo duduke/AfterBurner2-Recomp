@@ -16853,6 +16853,15 @@ with the fuselage, metal and effects together. The frame interval was
 16,768,000 ns throughout the capture. No regression suites were rerun for
 this final art and playback review.
 
+The intact damage art now adds wing-root scorch and chipped metal to all 250
+distance textures at their existing frame IDs and canvas sizes. The masks are
+pixel-identical to the previous textures. The 15 fuselage-breakup textures and
+20 companion overlays retain the detailed art from the earlier refinement.
+The Stage 1 widescreen and Stage 6 native-width and widescreen replays
+matched 12,600 native RGB, PCM and timing samples. Before-and-after captures
+showed the revised tumble and identical breakup pixels. The extra Stage 6
+motion capture also drew all four fragment cels alongside the effects.
+
 ### Detailed rolling horizon and cast shadows (2026-12-09)
 
 The optional horizon pass shades the visible Main `$11000` sprite family
