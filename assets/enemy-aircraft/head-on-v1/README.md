@@ -1,11 +1,11 @@
 # Stage 1 head-on enemy pack
 
-The seven illustrations came from
-`headon_enemy_sub_01e7e0_7_sprites_960x960.zip`. The PNGs retain their authored
-pixels inside a trimmed canvas with transparent padding. The manifest matches
-each base pose and four smaller distance frames to the original sprite’s visible
-bounds. The renderer follows the arcade descriptor’s reflection for opposite
-banks.
+The seven detailed textures build on the illustrations from
+`headon_enemy_sub_01e7e0_7_sprites_960x960.zip`. The repaint adds brushed metal,
+panel seams, and layered canopy reflections while preserving the original
+canvases and transparency masks. The manifest matches each base pose and four
+smaller distance frames to the original sprite’s visible bounds. The renderer
+follows the arcade descriptor’s reflection for opposite banks.
 
 Run from the repository root.
 
