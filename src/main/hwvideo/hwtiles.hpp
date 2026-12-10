@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <vector>
 #include <array>
+#include <functional>
 
 class HWTiles
 {
@@ -75,9 +76,14 @@ public:
     // per-layer priority_mark values to use). Category -1 draws both in one
     // pass: priority_mark is category 0's mark, shifted once for category 1.
     // The categories are disjoint opaque pixels, so their passes commute.
+    // Presentation can take ownership of a tile's color while retaining its
+    // native priority. The native raster never installs a collector.
+    using TileCollector=std::function<bool(int x,int y,unsigned address,uint16_t entry,
+        unsigned source_x,unsigned source_y,uint8_t pen,uint8_t mark)>;
     void draw_layer(uint16_t* pixels, uint8_t* priority, int width, int height,
                      int which, int category, uint8_t priority_mark,
-                     int clip_top = 0, int clip_bottom = -1, int native_left = 0) const;
+                     int clip_top = 0, int clip_bottom = -1, int native_left = 0,
+                     const TileCollector& collect = {}) const;
 
     // Draw the (non-paged, non-scrolling-surface) text layer.
     void draw_text(uint16_t* pixels, uint8_t* priority, int width, int height,

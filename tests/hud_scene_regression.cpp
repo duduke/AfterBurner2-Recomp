@@ -47,6 +47,43 @@ static void sprite_pen(Roms& rom,bool shadow){
 }
 
 int main()try{
+    {
+        Presentation::AttractScoreboard scoreboard;
+        std::bitset<512> art;art.set(0x20);art.set(0x30);art.set(0x89);
+        scoreboard.configure(art);
+        require(scoreboard.active(3) && !scoreboard.active(0x1a),"Scoreboard escaped attract mode");
+        auto bg=scoreboard.collect(1,320,0,1);
+        auto fg=scoreboard.collect(0,320,0,1);
+        std::array<uint8_t,640> native_priority{},text{};
+        std::array<uint16_t,640> sprites;sprites.fill(0xffff);
+        std::array<uint32_t,16384> colors{};
+        colors[0x1c00+2*8+1]=0xff123456;
+        colors[0x1c00+2*8+1+8192]=0xff654321;
+        require(!bg(0,0,0,0x8089,0,0,1,2) &&
+            !fg(0,0,8*64+29,0x8020,0,0,0,4),"Scoreboard selected another page or detached the blank");
+        for(unsigned y=0;y<2;++y)for(unsigned x=1;x<8;++x)
+            require(bg(x,y,2048+6*64+32,0x8089,x,y,1,2),"Scoreboard heading remained baked");
+        require(!fg(2,0,0,0x0123,2,0,1,4),"Scoreboard detached an unregistered foreground tile");
+        require(fg(7,0,8*64+29,0x8030,7,0,1,4),"Scoreboard missed a scrolling placement tile");
+        text[3]=4;
+        native_priority[4]=2;
+        sprites[4]=0x1001; // equal priority stays behind the category-1 BG
+        sprites[5]=0x2001; // higher sprite covers the HD tile
+        sprites[6]=0x600a; // higher shadow uses the live effects palette
+        sprites[320+4]=0x1001; // the same sprite owns an originally clear pixel
+        scoreboard.finish(320,0,1,native_priority,text,sprites,colors,8192);
+        const auto draws=scoreboard.view();
+        const auto at=[&](unsigned x,unsigned y,unsigned code)->const Presentation::ScoreboardDraw*{
+            for(const auto& draw:draws)if(draw.code==code && x>=draw.x && x<draw.x+draw.width &&
+                y>=draw.y && y<draw.y+draw.height)return &draw;
+            return nullptr;
+        };
+        require(at(1,0,0x89) && at(1,0,0x89)->colors[1]==0xff123456 && !at(2,0,0x89) &&
+            !at(3,0,0x89) && at(4,0,0x89) && !at(5,0,0x89) &&
+            at(6,0,0x89) && at(6,0,0x89)->colors[1]==0xff654321 &&
+            at(7,0,0x30) && !at(4,1,0x89) && at(5,1,0x89),
+            "Scoreboard lost row palette, source layer, text or sprite priority");
+    }
     auto instruments=clip(0,223,0);
     const auto set=[&](unsigned row,unsigned x,uint16_t id){instruments.text[row*64+24+x]=id|0x8600;};
     set(2,3,0x083);set(2,21,0x0d2);

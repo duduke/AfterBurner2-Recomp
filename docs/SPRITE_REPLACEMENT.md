@@ -368,8 +368,13 @@ post-game Best Fighters screen and initials controls, and the coin,
 start, and credit prompts. The HUD renderer shades each live palette pen
 with the atlas's bevel lighting and follows the original partial-frame
 palette and hardware priority for each selected tile. Shared tile IDs keep
-the chosen HUD style in their other roles. The scrolling attract scoreboard
-uses the background tilemap and is separate from this text-plane atlas.
+the chosen HUD style in their other roles.
+
+Arcade Overlays also loads the scrolling attract scoreboard's separate atlas
+with 98 visible tiles and one transparent spacer. The scoreboard uses native
+page selection, per-row scroll and live palette banks for the banner, column
+headings, digits, initials and rank insignia. The background and foreground
+tile layers keep their hardware priority relative to text and sprites.
 
 ## Remaining work
 

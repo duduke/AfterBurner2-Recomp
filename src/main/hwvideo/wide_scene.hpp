@@ -3,6 +3,7 @@
 #include "hwvideo/ground_horizon.hpp"
 #include "hwvideo/environment_detail.hpp"
 #include "hwvideo/hud_scene.hpp"
+#include "hwvideo/attract_scoreboard.hpp"
 #include "hwvideo/player_aircraft.hpp"
 #include "hwvideo/aircraft_exhaust.hpp"
 #include "hwvideo/enemy_aircraft.hpp"
@@ -30,6 +31,7 @@ public:
         PlayerAircraftScene player;
         bool exhaust_aligned{};
         PlayerAircraftScene enemies,hd_exhaust;
+        std::span<const ScoreboardDraw> scoreboard;
     };
     explicit WideScene(const Roms& rom,unsigned width=398):w(width),margin((width-320)/2),
         road(0x1700,0x1720,0x1780,-166),palette(8192),
@@ -47,10 +49,14 @@ public:
         for(auto& r:row_fragments)r.clear();row_heads.assign(w*224,UINT32_MAX);heads.assign(w*224,UINT32_MAX);seen.fill(false);
         fragments.clear();hud_clips.clear();hud_raw.clear();hud_occlusion_pixels.clear();
         player_draws.clear();player_visibility.clear();clear_enemies();player_bank.clear();exhaust_aligned=false;
+        scoreboard.clear();
         last_frame=0;last_ns=0;loaded_tile_gen=loaded_palette_gen=0;ready=false;primary_frame_open=false;
     }
     void arcade_text_overlays(const std::bitset<512>& art){
         if(art!=arcade_text_art){arcade_text_art=art;reset();}
+    }
+    void arcade_scoreboard(const std::bitset<512>& art){
+        if(scoreboard.configure(art))reset();
     }
     void gameplay_hud(const std::bitset<512>& art){
         if(art!=gameplay_hud_art){gameplay_hud_art=art;reset();}
@@ -89,6 +95,7 @@ public:
         if(frame<last_frame || original_hud!=last_original_hud)reset();
         if(frame==last_frame)return;
         last_frame=frame;last_original_hud=original_hud;hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();exhaust_aligned=false;
+        scoreboard.clear();
         if(!original_hud || arcade_text_art.any() || gameplay_hud_art.any()){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         const SceneClip* prev=nullptr;
         for(const auto& c:clips){
@@ -98,8 +105,8 @@ public:
         }
         ready=std::all_of(seen.begin(),seen.end(),[](bool x){return x;});flatten();
     }
-    // Live underlay consumer. No road/tile reconstruction is performed here.
-    // The original snapshot renderer above remains the differential reference.
+    // Live underlay consumer. Attract mode can redraw the tile planes to
+    // separate the HD scoreboard from its native road and sprite underlay.
     void render_primary_clip(const SceneClip& c,uint64_t frame,const Screen::ViewportLayers& primary,
                              bool corrected_ground,bool extend_visibility=true,bool original_hud=true,bool keyed_sky=false){
         if(primary.width()!=w)throw std::invalid_argument("Primary scene width mismatch");
@@ -112,6 +119,7 @@ public:
             if(frame==last_frame)throw std::logic_error("Primary frame already completed");
             last_frame=frame;last_original_hud=original_hud;primary_options=options;primary_frame_open=true;
             hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();exhaust_aligned=false;ready=false;
+            scoreboard.clear();
             if(!original_hud || arcade_text_art.any() || gameplay_hud_art.any()){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         }
         if(c.ns<last_ns)throw std::invalid_argument("Unordered primary scene clips");
@@ -122,7 +130,7 @@ public:
         if(frame!=last_frame)throw std::logic_error("Primary frame completion mismatch");
         ready=std::all_of(seen.begin(),seen.end(),[](bool x){return x;});flatten();primary_frame_open=false;
     }
-    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},exhaust_aligned,{enemy_draws,enemy_visibility,enemy_row_tints},{exhaust_draws,enemy_visibility}};}
+    View view()const{return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,{hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},exhaust_aligned,{enemy_draws,enemy_visibility,enemy_row_tints},{exhaust_draws,enemy_visibility},scoreboard.view()};}
     void profile_scene(bool enabled){profile_enabled=enabled;}
     const std::array<double,4>& profile_counters()const{return profile_costs;}
 private:
@@ -163,6 +171,7 @@ private:
     bool detailed_horizon{},detailed_shadows{};
     const EnvironmentArt* environment_art{};
     std::bitset<512> arcade_text_art,gameplay_hud_art;
+    AttractScoreboard scoreboard;
     EnvironmentDetail environment;
     std::array<bool,224> seen{};uint64_t last_frame{},last_ns{},loaded_tile_gen{},loaded_palette_gen{};bool ready{};
     bool last_original_hud{true};
@@ -171,6 +180,7 @@ private:
     void draw(const SceneClip& c,bool corrected,bool extend_visibility,bool original_hud,const SceneClip* prev,
             const Screen::ViewportLayers* primary,bool keyed_sky){
         auto phase_started=profile_stamp();
+        const bool hd_scoreboard=scoreboard.active(c.mode);
         projected.clear();anchors.clear();exhaust_shifts.clear();hd_exhaust_pair.reset();std::span<const uint8_t> bank=c.sprites;
         if(w>320&&extend_visibility&&!c.extended_sprites.empty()){
             projected.resize((c.extended_sprites.size()+1)*16);anchors.assign(c.extended_sprites.size()+1,INT32_MIN);
@@ -218,19 +228,22 @@ private:
             for(unsigned y=c.top;y<=c.bottom;++y)for(unsigned x=0;x<320;++x){const unsigned i=y*320+x;
                 hud_occlusion_pixels[i]=hud_occlusion(hud.entries[(y/8)*40+x/8],hud_words[i]);}
         }
-        if(!primary && (!prev || prev->road!=c.road || prev->road_control!=c.road_control)){
+        if((!primary || hd_scoreboard) && (!prev || prev->road!=c.road || prev->road_control!=c.road_control)){
             for(unsigned i=0;i<0x800;++i)road.write16(2*i,uint16_t(c.road[2*i]<<8|c.road[2*i+1]));
             road.read_road_control();road.write_road_control(c.road_control);
         }
         std::fill(raw.begin()+c.top*w,raw.begin()+(c.bottom+1)*w,0xffff);
-        if(primary){
+        if(primary && !hd_scoreboard){
             std::copy(primary->indices().begin()+c.top*w,primary->indices().begin()+(c.bottom+1)*w,indices.begin()+c.top*w);
             std::copy(primary->priorities().begin()+c.top*w,primary->priorities().begin()+(c.bottom+1)*w,priority.begin()+c.top*w);
         }else{
             std::fill(priority.begin()+c.top*w,priority.begin()+(c.bottom+1)*w,0);
             road.render_background(indices.data(),w,224,c.top,c.bottom);road.render_foreground(indices.data(),w,224,c.top,c.bottom,-int(margin));
-            tiles.draw_layer(indices.data(),priority.data(),w,224,1,-1,1,c.top,c.bottom,-int(margin));
-            tiles.draw_layer(indices.data(),priority.data(),w,224,0,-1,2,c.top,c.bottom,-int(margin));
+            const auto& tilemap=primary && primary->tilemap()?*primary->tilemap():tiles;
+            tilemap.draw_layer(indices.data(),priority.data(),w,224,1,-1,1,c.top,c.bottom,-int(margin),
+                hd_scoreboard?scoreboard.collect(1,w,c.top,c.bottom):HWTiles::TileCollector{});
+            tilemap.draw_layer(indices.data(),priority.data(),w,224,0,-1,2,c.top,c.bottom,-int(margin),
+                hd_scoreboard?scoreboard.collect(0,w,c.top,c.bottom):HWTiles::TileCollector{});
         }
         // Replacement HUD owns text separately; its underlay and sprite
         // decisions must not contain the old glyphs or their priority marks.
@@ -242,7 +255,7 @@ private:
                     indices[b]=text_indices[a];priority[b]|=text_priority[a];
                 }}
         }
-        if((player_enabled || !enemy_selections.empty()) && !original_hud){
+        if((player_enabled || !enemy_selections.empty() || hd_scoreboard) && !original_hud){
             // Detached text is drawn later, but still retains its original
             // hardware ownership over the authored aircraft's full rectangle.
             std::fill(text_priority.begin()+c.top*320,text_priority.begin()+(c.bottom+1)*320,0);
@@ -300,6 +313,7 @@ private:
             }
             append_fragment(row_fragments[y],row_heads[i],{color,UINT32_MAX,uint32_t(!visible?Effect::background:shadow?Effect::shadow:kind),word});
         },-int(margin),int(w-margin)-1,anchors,exhaust_shifts);
+        if(hd_scoreboard)scoreboard.finish(w,c.top,c.bottom,priority,text_priority,raw,colors,palette.num_entries());
         if(hd_exhaust_pair) {
             // An aligned flame is painted over the already-authored aircraft
             // using the shared visibility data indexed by mask offset.

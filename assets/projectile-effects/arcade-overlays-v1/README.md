@@ -31,3 +31,10 @@ the original palette pen and alpha stores coverage. Texels tagged with
 blue `0xa5` use green as a light multiplier on that live pen. The bevels
 use the same metal finish as the sprite overlays and continue across the
 two halves of tall characters. The blank cell at `0x15c` stays transparent.
+
+The attract scoreboard uses `art/attract-scoreboard-atlas.png` under the
+same Arcade Overlays toggle. Its 98 visible 96×96 cells and transparent
+spacer `0x020` use the same palette-indexed format. There are 47 shared
+Best Fighters banner and heading tiles and 51 Antigravity digits, initials
+and rank insignia tiles. Attract mode uses the native tilemap pages, scroll
+registers, palette banks and per-pixel priority to position and shade them.

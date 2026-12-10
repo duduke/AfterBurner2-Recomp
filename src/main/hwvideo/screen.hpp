@@ -74,12 +74,14 @@ public:
         // Passive native scaler result for this render frontier. Empty until
         // a native clip has been rendered; consumers use only that clip's rows.
         std::span<const uint16_t> native_sprite_words() const { return sprite_raster; }
+        const HWTiles* tilemap() const { return tile_source; }
     private:
         friend class Screen;
         unsigned logical_width;
         std::vector<uint16_t> pixels;
         std::vector<uint8_t> priority;
         std::vector<uint16_t> sprite_raster;
+        const HWTiles* tile_source{};
     };
     void render_integrated_partial(RGB888* native_output, ViewportLayers& viewport,
                                    int top, int bottom, bool display,

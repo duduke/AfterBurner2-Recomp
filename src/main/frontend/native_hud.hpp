@@ -14,11 +14,12 @@
 #include "frontend/native_settings.hpp"
 #include "frontend/sprite_filter.hpp"
 #include "hwvideo/hud_scene.hpp"
+#include "hwvideo/attract_scoreboard.hpp"
 #include "roms.hpp"
 
 namespace Frontend {
 
-// Text-plane presentation only. Hardware entries and palette colors come from
+// Indexed tile presentation. Hardware entries and palette colors come from
 // the completed native render; no board state, timing or gameplay is changed.
 class NativeHud {
 public:
@@ -58,10 +59,22 @@ public:
     bool custom_available() const {return custom.edge!=0;}
     const std::string& custom_error() const {return error;}
     const std::bitset<512>& arcade_overlay_tiles()const{return arcade.present;}
+    const std::bitset<512>& arcade_scoreboard_tiles()const{return scoreboard.present;}
     const std::bitset<512>& gameplay_hud_tiles()const{return gameplay.present;}
 
     bool load_custom(const std::filesystem::path& path){return load_atlas(path,custom);}
     bool load_arcade_overlays(const std::filesystem::path& path){return load_atlas(path,arcade,true);}
+    bool load_arcade_scoreboard(const std::filesystem::path& path) {
+        Atlas next;
+        if(!load_atlas(path,next,true))return false;
+        if(next.present.count()!=98 || next.present[0x20]){
+            error="Attract Scoreboard requires 98 visible tiles and a transparent spacer";
+            return false;
+        }
+        next.present.set(0x20);
+        scoreboard=std::move(next);
+        return true;
+    }
     bool load_gameplay_hud(const std::filesystem::path& path){return load_atlas(path,gameplay,true);}
 
 private:
@@ -115,6 +128,13 @@ private:
     }
 
 public:
+    void draw_scoreboard(std::span<const Presentation::ScoreboardDraw> draws) {
+        for(const auto& draw:draws){
+            auto& glyph=texture({draw.code,Art::scoreboard,draw.colors});
+            render(glyph,float(int(draw.x)-int(draw.source_x)),float(int(draw.y)-int(draw.source_y)),
+                draw.source_x,draw.source_y,draw.width,draw.height);
+        }
+    }
     // SDL's current logical viewport owns the output transform. Glyphs remain
     // in the centered 320x224 safe area, including the two wider viewports.
     // Cropped source/destination rectangles enforce native pixel boundaries
@@ -166,7 +186,7 @@ private:
     struct TextureDelete {void operator()(SDL_Texture* p)const{SDL_DestroyTexture(p);}};
     using Surface=std::unique_ptr<SDL_Surface,SurfaceDelete>;
     using Texture=std::unique_ptr<SDL_Texture,TextureDelete>;
-    enum class Art { original,sharp,custom,arcade,gameplay };
+    enum class Art { original,sharp,custom,arcade,gameplay,scoreboard };
     struct Key {
         unsigned code{};Art art{};std::array<uint32_t,8> colors{};
         auto operator<=>(const Key&) const=default;
@@ -176,7 +196,7 @@ private:
     std::array<std::array<uint8_t,64>,512> original{};
     std::array<std::array<uint8_t,24*24>,512> sharp{};
     std::array<bool,512> has_original{};
-    Atlas custom,arcade,gameplay;
+    Atlas custom,arcade,gameplay,scoreboard;
     std::string error;
     std::map<Key,Glyph> cache;
     std::deque<Key> order;
@@ -187,8 +207,14 @@ private:
         Key key{code,art,{}};
         const auto base=((entry>>9)&7)*8+effect*64;
         std::copy_n(colors.begin()+base,8,key.colors.begin());
+        return texture(std::move(key));
+    }
+    Glyph& texture(Key key) {
+        const auto code=key.code;
+        const auto art=key.art;
         if(auto found=cache.find(key);found!=cache.end())return found->second;
-        const auto* atlas=art==Art::gameplay?&gameplay:art==Art::arcade?&arcade:art==Art::custom?&custom:nullptr;
+        const auto* atlas=art==Art::scoreboard?&scoreboard:art==Art::gameplay?&gameplay:
+            art==Art::arcade?&arcade:art==Art::custom?&custom:nullptr;
         const bool smoothed=art==Art::sharp;
         const unsigned edge=atlas?atlas->edge:smoothed?24:8;
         const size_t tile_start=size_t(code)*edge*edge;

@@ -67,7 +67,8 @@ void HWTiles::latch_frame_registers()
 // register's bit 15 is set. Both tables are read live. The X scroll is
 // mirrored about the hardware's $C0 origin.
 void HWTiles::draw_layer(uint16_t* pixels, uint8_t* priority, int width, int height,
-                          int which, int category, uint8_t priority_mark, int clip_top, int clip_bottom, int native_left) const
+                          int which, int category, uint8_t priority_mark, int clip_top, int clip_bottom,
+                          int native_left,const TileCollector& collect) const
 {
     const uint16_t xscroll = latched_xscroll[which];
     const uint16_t yscroll = latched_yscroll[which];
@@ -100,16 +101,19 @@ void HWTiles::draw_layer(uint16_t* pixels, uint8_t* priority, int width, int hei
                 vy = (static_cast<uint32_t>(y) + ey) & 0x1ff;
             }
             const uint32_t page = (ep >> ((((vy >> 8) * 2) + (vx >> 9)) * 4)) & 0xf;
-            const uint16_t entry = tile_ram[page * PAGE_WORDS + ((vy & 255) >> 3) * PAGE_COLS + ((vx & 511) >> 3)];
+            const unsigned address=page * PAGE_WORDS + ((vy & 255) >> 3) * PAGE_COLS + ((vx & 511) >> 3);
+            const uint16_t entry = tile_ram[address];
             const int entry_category = (entry >> 15) & 1;
             if (category >= 0 && entry_category != category)
                 continue;
 
             const uint8_t pix = tile_pixel(entry & 0x1fff, static_cast<int>(vx & 7), static_cast<int>(vy & 7));
+            const uint8_t mark=category < 0 ? priority_mark << entry_category : priority_mark;
+            const bool detached=collect && collect(x,y,address,entry,vx&7,vy&7,pix,mark);
             if (pix == 0)
                 continue; // transparent
-            prow[x] = static_cast<uint16_t>(COLOR_BASE + ((entry >> 6) & 0x7f) * 8 + pix);
-            prirow[x] |= category < 0 ? priority_mark << entry_category : priority_mark;
+            if(!detached)prow[x] = static_cast<uint16_t>(COLOR_BASE + ((entry >> 6) & 0x7f) * 8 + pix);
+            prirow[x] |= mark;
         }
     }
 }

@@ -465,8 +465,18 @@ int main(int argc, char** argv)try
             if(value.hd_ground_service_sprites)
                 paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_service_manifest,settings_path));
             if(value.hd_arcade_overlays){
+                const auto atlas_path=[&](const char* path)->std::filesystem::path{
+#ifdef SDL_PLATFORM_ANDROID
+                    return path;
+#else
+                    return Frontend::bundled_aircraft(path,settings_path);
+#endif
+                };
                 if(hud_renderer->arcade_overlay_tiles().none() &&
-                    !hud_renderer->load_arcade_overlays(Frontend::bundled_aircraft(Frontend::hd_arcade_text_atlas,settings_path)))
+                    !hud_renderer->load_arcade_overlays(atlas_path(Frontend::hd_arcade_text_atlas)))
+                    throw std::runtime_error(hud_renderer->custom_error());
+                if(hud_renderer->arcade_scoreboard_tiles().none() &&
+                    !hud_renderer->load_arcade_scoreboard(atlas_path(Frontend::hd_arcade_scoreboard_atlas)))
                     throw std::runtime_error(hud_renderer->custom_error());
                 for(const auto* manifest:Frontend::hd_arcade_overlay_manifests)
                     paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
@@ -628,6 +638,7 @@ int main(int argc, char** argv)try
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
             wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
             wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
+            wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
             wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
             wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
         }
@@ -667,6 +678,7 @@ int main(int argc, char** argv)try
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
         wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
         wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
+        wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
         wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
         wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
     };
@@ -1447,6 +1459,7 @@ int main(int argc, char** argv)try
             if(composed && wide_ready){
                 const auto wide=wide_renderer->view();
                 const unsigned viewport=Frontend::viewport_width(menu->settings);
+                hud_renderer->draw_scoreboard(wide.scoreboard);
                 const auto profile_hd_draws=[&](const auto& scene){
                     if(profile)for(const auto& draw:scene.draws){
                         const auto mask=scene.visibility.subspan(draw.mask_offset,(draw.bottom-draw.top+1)*draw.mask_width);
