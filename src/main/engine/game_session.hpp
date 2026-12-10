@@ -468,6 +468,7 @@ private:
                 p.extended_sprites=visibility->descriptors();p.sprite_identity=visibility->sprite_identity();
             }else{p.extended_sprites.clear();p.sprite_identity.fill({});}
             p.mode=feedback_word(0x29c09c);p.throttle=feedback_word(0x29c0d2);p.roll=feedback_word(0x29c09e);
+            p.camera_x=int16_t(feedback_word(0x29c08e));
             p.death_state=feedback_word(0xffff9124);
             wide_clip_open=true;
         };

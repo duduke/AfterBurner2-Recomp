@@ -45,6 +45,7 @@
 #include "frontend/native_touch.hpp"
 #include "frontend/custom_stage_hud.hpp"
 #include "frontend/native_custom_stage.hpp"
+#include "frontend/native_environment_art.hpp"
 #include "frontend/frame_timings.hpp"
 #include "frontend/frame_pacing.hpp"
 #ifdef SDL_PLATFORM_ANDROID
@@ -569,6 +570,8 @@ int main(int argc, char** argv)try
 #endif
     };
     create_sprite_scaler();
+    std::unique_ptr<Presentation::EnvironmentArt> environment_art;
+    bool environment_art_checked=false;
     std::unique_ptr<Presentation::WideScene> wide_renderer;
     double primary_scene_ms=0;
     SDL_Texture* sprite_texture=nullptr;
@@ -576,6 +579,11 @@ int main(int argc, char** argv)try
     uint64_t last_sprite_frame=UINT64_MAX;
     auto last_sprite_filter=Frontend::SpriteFilter::none;
     const auto configure_sprite_texture=[&](const Frontend::Settings& value) {
+        if(value.detailed_horizon && !environment_art_checked){
+            environment_art=Frontend::load_environment_art();
+            environment_art_checked=true;
+            if(!environment_art)std::cerr<<"HD environment art unavailable; using detailed horizon shading.\n";
+        }
         const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||
             enemy_renderer||value.detailed_horizon||value.detailed_shadows;
         if(detached && (!wide_renderer || wide_renderer->view().width!=Frontend::viewport_width(value)))
@@ -587,7 +595,8 @@ int main(int argc, char** argv)try
             game.capture_wide_scene(true,Frontend::viewport_width(value),
                 [&,options=value](const auto& clip,uint64_t frame,const auto& layers){
                     const auto started=SDL_GetPerformanceCounter();
-                    wide_renderer->render_primary_clip(clip,frame,layers,options.ground,Frontend::is_wide(options),options.hud==Frontend::Hud::original);
+                    wide_renderer->render_primary_clip(clip,frame,layers,options.ground,Frontend::is_wide(options),
+                        options.hud==Frontend::Hud::original,environment_art && options.detailed_horizon && game.custom_stage_sky().active);
                     primary_scene_ms+=(SDL_GetPerformanceCounter()-started)*1000.0/SDL_GetPerformanceFrequency();
                 },false,[&](uint64_t frame){
                     const auto started=SDL_GetPerformanceCounter();wide_renderer->finish_primary_frame(frame);
@@ -603,7 +612,7 @@ int main(int argc, char** argv)try
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
             wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
             wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
-            wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows);
+            wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
         }
 
         if(accelerated_sprites()) {last_sprite_frame=UINT64_MAX;return true;}
@@ -641,7 +650,7 @@ int main(int argc, char** argv)try
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
         wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
         wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
-        wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows);
+        wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
     };
     Frontend::NativePractice practice;
     menu->practice_allowed=recording_path.empty();
@@ -1337,7 +1346,8 @@ int main(int argc, char** argv)try
 
         auto planes=game.sprite_presentation();auto scene=game.sprite_scene();
         unsigned render_width=SCREEN_WIDTH;bool wide_ready=false;
-        if(wide_renderer){const auto scene_start=SDL_GetPerformanceCounter();auto captured=game.wide_scene();if(!integrated_scene&&captured.ready)wide_renderer->render(captured.clips,captured.info.number,menu->settings.ground,Frontend::is_wide(menu->settings),menu->settings.hud==Frontend::Hud::original);
+        if(wide_renderer){const auto scene_start=SDL_GetPerformanceCounter();auto captured=game.wide_scene();if(!integrated_scene&&captured.ready)wide_renderer->render(captured.clips,captured.info.number,menu->settings.ground,Frontend::is_wide(menu->settings),menu->settings.hud==Frontend::Hud::original,
+                environment_art && menu->settings.detailed_horizon && game.custom_stage_sky().active);
             auto wide=wide_renderer->view();wide_ready=wide.ready;
             if(wide_ready){render_width=wide.width;planes={wide.background,wide.sprites,wide.protection,true};scene={wide.heads,wide.fragments,true};}
             else planes.ready=false;

@@ -16891,6 +16891,35 @@ RGB, PCM, and time samples against a separate board. The steep-bank Stage 1
 comparison retained 544,308 sampled sky pixels exactly while showing the
 shadow on the water side. Both replays also observed missile shadows.
 
+The Antigravity environment pack supplies three grayscale material maps under
+the existing Rolling Horizon setting. The horizon raster still owns its
+32 cel selections and coverage. The background pass samples the road and sky
+maps only on stock flight road-palette pixels with no tile priority. The
+projected maps retain the live stage colors and are sampled at the scene's
+logical resolution. Keyed custom skies bypass the material pass, preserving
+the native key colors for the sky compositor.
+
+With the final maps loaded, Stages 1 and 7 matched 4,620 native RGB, PCM and
+time samples. The Stage 1 steep-bank replay found the shadow on the ground
+in both roll directions and zero shadow changes in the measured sky. The
+application toggle smoke test loaded the maps and retained identical native
+sprite logs.
+
+The softer atmosphere uses smooth gradients for the sky and haze. The
+sky-facing horizon pens blend with the live sky pen for the same row. The
+separate distant cloud bank uses premultiplied luminance and opacity, and
+projects from the observed sky-side marker so it rolls with the strip and
+stays above the haze. It uses the same stock-flight, palette, and priority
+conditions as the sky material.
+Final Stage 1 and 7 replays matched 4,620 native video, audio, and timing
+samples. With the cloud texture disabled as a reference, the revised layer
+touched no measured ground across either run. Stage 1 showed the cloud bank
+in 199 steep left-bank frames and 204 steep right-bank frames.
+Toggle smoke tests for both the integrated and snapshot renderers showed
+the new atmosphere in stock Stage 1 and pixel-identical captures with the
+keyed Sunset Strike backdrop enabled. Native sprite logs matched for both
+toggle states in each scene.
+
 ### HD Arcade Overlays (2026-12-09)
 
 Mission Complete uses Main `$13260` and five distance cels rooted at

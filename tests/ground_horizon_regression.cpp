@@ -1,8 +1,17 @@
 #include "hwvideo/ground_horizon.hpp"
+#include "hwvideo/environment_art.hpp"
 #include "ground_correction_reference.hpp"
 #include <iostream>
 void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
 int main()try {
+    Presentation::EnvironmentTexture material;
+    material.values.fill(128);
+    material.values.front()=192;
+    require(material.sample(-.5f,0)==32 && material.sample(511.5f,0)==32,
+        "Environment material lost bilinear sampling across the horizontal seam");
+    require(material.sample(0,-.5f)==64 && material.sample(0,-.5f,true)==32,
+        "Environment material mixed sky edge clamp and road depth wrapping");
+
     constexpr unsigned n=320*224;std::vector<uint16_t> pixels(n,0x1700);std::vector<uint8_t> priority(n),road(0x1000);
     // Copyright-free ROM-table fixture: bind sky/ground tests to the actual
     // signed table convention, not a freely chosen normal passed by the test.

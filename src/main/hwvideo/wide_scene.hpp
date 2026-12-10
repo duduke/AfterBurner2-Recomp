@@ -52,10 +52,11 @@ public:
     void arcade_text_overlays(const std::bitset<512>& art){
         if(art!=arcade_text_art){arcade_text_art=art;reset();}
     }
-    void environment_detail(bool horizon,bool shadows){
-        if(horizon!=detailed_horizon || shadows!=detailed_shadows){
+    void environment_detail(bool horizon,bool shadows,const EnvironmentArt* art=nullptr){
+        if(horizon!=detailed_horizon || shadows!=detailed_shadows || art!=environment_art){
             detailed_horizon=horizon;
             detailed_shadows=shadows;
+            environment_art=art;
             reset();
         }
     }
@@ -79,7 +80,7 @@ public:
             reset();
         }
     }
-    void render(std::span<const SceneClip> clips,uint64_t frame,bool corrected_ground,bool extend_visibility=true,bool original_hud=true){
+    void render(std::span<const SceneClip> clips,uint64_t frame,bool corrected_ground,bool extend_visibility=true,bool original_hud=true,bool keyed_sky=false){
         if(clips.empty())return;
         if(primary_frame_open)throw std::logic_error("Primary frame has not completed");
         if(frame<last_frame || original_hud!=last_original_hud)reset();
@@ -89,7 +90,7 @@ public:
         const SceneClip* prev=nullptr;
         for(const auto& c:clips){
             if(c.top>c.bottom || c.bottom>=224 || c.ns<last_ns)throw std::invalid_argument("Unordered wide scene clips");
-            last_ns=c.ns;draw(c,corrected_ground,extend_visibility,original_hud,prev);
+            last_ns=c.ns;draw(c,corrected_ground,extend_visibility,original_hud,prev,nullptr,keyed_sky);
             if(c.display)prev=&c;
         }
         ready=std::all_of(seen.begin(),seen.end(),[](bool x){return x;});flatten();
@@ -97,7 +98,7 @@ public:
     // Live underlay consumer. No road/tile reconstruction is performed here.
     // The original snapshot renderer above remains the differential reference.
     void render_primary_clip(const SceneClip& c,uint64_t frame,const Screen::ViewportLayers& primary,
-                             bool corrected_ground,bool extend_visibility=true,bool original_hud=true){
+                             bool corrected_ground,bool extend_visibility=true,bool original_hud=true,bool keyed_sky=false){
         if(primary.width()!=w)throw std::invalid_argument("Primary scene width mismatch");
         if(c.top>c.bottom || c.bottom>=224)throw std::invalid_argument("Invalid primary scene clip");
         const unsigned options=unsigned(corrected_ground)|(unsigned(extend_visibility)<<1)|(unsigned(original_hud)<<2);
@@ -111,7 +112,7 @@ public:
             if(!original_hud || arcade_text_art.any()){hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);}
         }
         if(c.ns<last_ns)throw std::invalid_argument("Unordered primary scene clips");
-        last_ns=c.ns;draw(c,corrected_ground,extend_visibility,original_hud,nullptr,&primary);
+        last_ns=c.ns;draw(c,corrected_ground,extend_visibility,original_hud,nullptr,&primary,keyed_sky);
     }
     void finish_primary_frame(uint64_t frame){
         if(!primary_frame_open)return;
@@ -157,13 +158,15 @@ private:
     bool hd_exhaust_enabled{};
     bool exhaust_aligned{};
     bool detailed_horizon{},detailed_shadows{};
+    const EnvironmentArt* environment_art{};
     std::bitset<512> arcade_text_art;
     EnvironmentDetail environment;
     std::array<bool,224> seen{};uint64_t last_frame{},last_ns{},loaded_tile_gen{},loaded_palette_gen{};bool ready{};
     bool last_original_hud{true};
     bool primary_frame_open{};unsigned primary_options{};
     static uint32_t argb(RGB888 p){return 0xff000000|uint32_t(p.r)<<16|uint32_t(p.g)<<8|p.b;}
-    void draw(const SceneClip& c,bool corrected,bool extend_visibility,bool original_hud,const SceneClip* prev=nullptr,const Screen::ViewportLayers* primary=nullptr){
+    void draw(const SceneClip& c,bool corrected,bool extend_visibility,bool original_hud,const SceneClip* prev,
+            const Screen::ViewportLayers* primary,bool keyed_sky){
         auto phase_started=profile_stamp();
         projected.clear();anchors.clear();exhaust_shifts.clear();hd_exhaust_pair.reset();std::span<const uint8_t> bank=c.sprites;
         if(w>320&&extend_visibility&&!c.extended_sprites.empty()){
@@ -248,7 +251,9 @@ private:
         if(player_enabled)bank=replace_player(bank,c,boost,original_hud);
         const bool hd_enemies=!enemy_selections.empty() && prepare_enemies(bank,c,original_hud && !detach_arcade,original_hud,boost);
         const bool grounded_shadows=detailed_shadows && c.mode==0x10;
-        const bool horizon_detail=detailed_horizon && c.road_control==4;
+        const bool horizon_detail=detailed_horizon && c.road_control==4 && (!keyed_sky || !environment_art);
+        const bool surface_art=horizon_detail && c.mode==0x10 && environment_art;
+        environment.artwork(horizon_detail?environment_art:nullptr);
         if(horizon_detail || grounded_shadows)
             environment.prepare(ground,assets,bank,sprite_rom,anchors,c.top,c.bottom,w,-int(margin),
                 uint8_t(c.roll),horizon_detail,grounded_shadows,[&](unsigned slot){
@@ -267,10 +272,23 @@ private:
             const bool shadow=visible && (word&0x400f)==0x400a;
             const unsigned pen=!visible?indices[i]:shadow?indices[i]+palette.num_entries():word&0xfff;
             uint32_t color=colors[pen];
-            if(visible && !shadow && horizon_detail)color=environment.horizon_color(color,slot,word&15,x,y);
+            if(visible && !shadow && horizon_detail){
+                std::optional<uint32_t> sky;
+                const unsigned native_pen=word&15;
+                if(surface_art && native_pen<9 && environment.horizon_slot(slot)){
+                    // Use the same row's sky pen as the road-plane correction.
+                    const uint16_t sky_index=0x1720^(c.road[0xc00+2*y]&15);
+                    sky=environment.surface_color(colors[sky_index],i,sky_index,0,last_frame,c.camera_x);
+                }
+                color=environment.horizon_color(color,slot,native_pen,x,y,sky);
+            }
+            if(shadow && surface_art)color=environment.surface_color(color,i,indices[i],priority[i],last_frame,c.camera_x);
             if(visible && grounded_shadows){
                 const auto identity=anchors.empty()?c.sprite_identity[slot]:c.extended_sprites[slot].identity;
-                if(identity.owner==SpriteOwner::missile_shadow)color=environment.missile_color(colors[indices[i]],color,i);
+                if(identity.owner==SpriteOwner::missile_shadow){
+                    const auto base=surface_art?environment.surface_color(colors[indices[i]],i,indices[i],priority[i],last_frame,c.camera_x):colors[indices[i]];
+                    color=environment.missile_color(base,color,i);
+                }
                 // Sea surface patches are a sprite layer over the road fill.
                 else if(!shadow && identity.frame>=0x15f60 && identity.frame<=0x16180)
                     color=environment.water_color(color,i);
@@ -287,6 +305,7 @@ private:
         }
         for(unsigned i=c.top*w;i<(c.bottom+1)*w;++i){
             background[i]=colors[indices[i]];const auto word=raw[i];
+            if(surface_art)background[i]=environment.surface_color(background[i],i,indices[i],priority[i],last_frame,c.camera_x);
             if(grounded_shadows)background[i]=environment.ground_color(background[i],i,indices[i],priority[i]);
             const bool visible=word!=0xffff&&(1<<((word>>12)&3))>priority[i];
             const bool shadow=visible&&(word&0x400f)==0x400a;
@@ -295,7 +314,7 @@ private:
                 ((horizon_detail||grounded_shadows)?row_fragments[i/w][row_heads[i]].color:colors[word&0xfff]):0;
             if(shadow){
                 indices[i]+=palette.num_entries();
-                background[i]=grounded_shadows?row_fragments[i/w][row_heads[i]].color:colors[indices[i]];
+                background[i]=(grounded_shadows||surface_art)?row_fragments[i/w][row_heads[i]].color:colors[indices[i]];
             }
             else if(visible)indices[i]=word&0xfff;
         }

@@ -333,10 +333,13 @@ fuselage while the explosion pack continues to supply fire, smoke and debris.
 **Settings → Graphics → Sprite Replacements** has separate **Rolling
 Horizon** and **Cast Shadows** options. Both default to **Original**.
 
-The detailed horizon adds broad haze and fine, low-contrast streaks to the
-32 ROM horizon frames. The detail follows the displayed strip through banks
-and uses the live arcade palette. The Ground setting still controls sky and
-ground correction.
+The **Detailed** Rolling Horizon setting uses the bundled
+[horizon, road and sky textures](../assets/scenery/environment-v1/). The
+horizon material follows the displayed strip through banks across all 32
+ROM frames. The road and sky materials tint eligible flight background pixels
+with the live arcade palette, and a separate distant cloud bank follows the
+sky side of the displayed strip. The **Ground** setting still controls
+sky and ground correction. Keyed custom skies keep their own artwork.
 
 Detailed shadows project a soft F-14 silhouette with swept wings, separate
 engine nacelles, and tailplanes onto the road or sea beneath the player.

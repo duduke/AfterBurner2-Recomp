@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hwvideo/ground_horizon.hpp"
+#include "hwvideo/environment_art.hpp"
 #include "hwvideo/projectile_art.hpp"
 #include <cmath>
 #include <optional>
@@ -18,7 +19,17 @@ class EnvironmentDetail {
     std::array<GroundHorizon::Profile::Ends,224> ground_rows;
     unsigned width{};
     int left{},nx{},ny{},haze_edge{};
-    std::optional<int> ground_edge;
+    std::optional<int> ground_edge,sky_edge;
+    const EnvironmentArt* art{};
+
+    static uint32_t shade(uint32_t color,float amount) {
+        const unsigned brightness=std::max({color&255,(color>>8)&255,(color>>16)&255});
+        const int delta=int(std::lround(amount*(.42f+.58f*brightness/255.f)));
+        uint32_t result=color&0xff000000;
+        for(unsigned shift:{0u,8u,16u})
+            result|=unsigned(std::clamp(int((color>>shift)&255)+delta,0,255))<<shift;
+        return result;
+    }
 
     static bool beyond_marker(const GroundHorizon::Profile::Ends& markers,int coordinate) {
         const int direction=markers.direction();
@@ -87,6 +98,11 @@ class EnvironmentDetail {
     }
 
 public:
+    void artwork(const EnvironmentArt* value){art=value;}
+    bool horizon_slot(unsigned slot) const {
+        return slot<horizon_slots.size() && horizon_slots[slot];
+    }
+
     template<class Owner>
     void prepare(const GroundHorizon& ground,const EffectAssets& assets,std::span<const uint8_t> bank,
             std::span<const uint8_t> rom,std::span<const int> anchors,unsigned top,unsigned bottom,
@@ -103,6 +119,7 @@ public:
         }
         missile_blur.clear();
         ground_edge.reset();
+        sky_edge.reset();
         bool missiles=false;
         std::optional<AircraftShadow> aircraft;
         int64_t sum_x=0,sum_y=0,sum_xx=0,sum_xy=0,sum_yy=0,sky_x=0,sky_y=0;
@@ -163,6 +180,7 @@ public:
                 nx=int(std::lround(facing*fit_x));
                 ny=int(std::lround(facing*fit_y));
                 haze_edge=int(std::lround(nx*x+ny*y));
+                sky_edge=int(std::lround((nx*double(sky_x)+ny*double(sky_y))/sky_count));
                 if(shadows) {
                     // Widen the rejection margin for a ragged or partially
                     // clipped strip. Local ordered markers still veto leaks.
@@ -194,10 +212,21 @@ public:
             }
     }
 
-    uint32_t horizon_color(uint32_t color,unsigned slot,unsigned pen,int x,unsigned y) const {
-        if(slot>=horizon_slots.size() || !horizon_slots[slot])return color;
+    uint32_t horizon_color(uint32_t color,unsigned slot,unsigned pen,int x,unsigned y,
+            std::optional<uint32_t> sky={}) const {
+        if(!horizon_slot(slot))return color;
         const float tangent=(ny*(x-160)-nx*(int(y)-112))/128.f;
         const float normal=(nx*x+ny*int(y)-haze_edge)/128.f;
+        if(art){
+            // Use the observed edge, even when the board has already queued
+            // a steeper bank than the strip currently on screen.
+            const float envelope=float(std::min(pen,15u-pen))/7.f;
+            const float v=220.f+normal*4.f;
+            const auto haze=shade(color,art->horizon.sample(256.f+tangent*1.18f,v)*envelope*.85f);
+            if(!sky || pen>=9)return haze;
+            const float t=std::clamp((float(pen)-1.f)/8.f,0.f,1.f);
+            return mix(*sky,haze,unsigned(std::lround(255.f*t*t*(3.f-2.f*t))));
+        }
         const float haze=smooth_wave(tangent*.0071f+smooth_wave(normal*.035f)*.33f);
         const float wisps=smooth_wave(normal*.122f+smooth_wave(tangent*.014f)*.53f);
         const float fine=smooth_wave(normal*.24f+tangent*.017f);
@@ -212,6 +241,41 @@ public:
             result|=unsigned(std::clamp(component+contrast*int(64+light)/319+tint*int(strength)/4,0,255))<<shift;
         }
         return result;
+    }
+
+    uint32_t surface_color(uint32_t color,unsigned i,uint16_t index,uint8_t priority,
+            uint64_t frame,int camera_x) const {
+        if(!art || priority)return color;
+        const bool road=index>=0x1700 && index<0x1710;
+        const bool exterior=index>=0x1720 && index<0x1740;
+        if(!road && !exterior)return color;
+        const int x=int(i%width)+left,y=int(i/width);
+        const float tangent=(ny*(x-160)-nx*(y-112))/128.f;
+        const float distance=(nx*x+ny*y-haze_edge)/128.f;
+        if(road || distance>4.f){
+            const float depth=std::max(0.f,distance);
+            const float u=tangent*(.72f+25.f/(depth+24.f))+float(camera_x)*.0625f;
+            const float v=depth*1.5f-float(frame&255u);
+            const float near=std::clamp(depth/42.f,.28f,1.f);
+            return shade(color,art->ground.sample(u,v,true)*near*1.22f);
+        }
+        if(distance>=0.f)return color;
+        const auto sky=shade(color,art->sky.sample(256.f+tangent*.9f,-distance*1.9f)*.94f);
+        if(!sky_edge || !art->clouds)return sky;
+        // Measure cloud height from the sky-side marker, so the cloud deck
+        // sits above the whole haze strip and follows the currently drawn roll.
+        const float altitude=(*sky_edge-nx*x-ny*y)/128.f;
+        if(altitude<=2.f || altitude>=30.f)return sky;
+        const float u=256.f+tangent*1.25f+float(camera_x)*.015625f;
+        const float v=(30.f-altitude)*(255.f/28.f);
+        const auto& clouds=*art->clouds;
+        const float opacity=clouds.opacity.sample(u,v)+128.f;
+        if(opacity<2.f)return sky;
+        const float luma=(clouds.premultiplied_luma.sample(u,v)+128.f)/opacity;
+        const unsigned daylight=std::max({sky&255,(sky>>8)&255,(sky>>16)&255});
+        const float illumination=std::clamp((float(daylight)-25.f)/180.f,0.f,1.f);
+        const auto cloud=mix(sky,0xfff1f3f3,unsigned((65.f+174.f*luma)*illumination));
+        return mix(sky,cloud,unsigned(opacity*.76f));
     }
 
     uint32_t ground_color(uint32_t color,unsigned i,uint16_t index,uint8_t priority) const {
