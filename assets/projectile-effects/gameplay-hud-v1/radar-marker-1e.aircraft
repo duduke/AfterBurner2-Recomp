@@ -1,0 +1,56 @@
+aircraft-pack 1
+# Gameplay radar artwork. Original selector, priority and palette flash remain native.
+
+pose 0x010a00 "art/sub_010a00-1e.png" 0 0 110 62 16 8 1 1 4 2 12 12
+palette 0x010a00 0x1e
+
+pose 0x010a40 "art/sub_010a40-1e.png" 0 0 14 14 16 8 1 1 7 4 12 12
+palette 0x010a40 0x1e
+
+pose 0x010a50 "art/sub_010a50-1e.png" 0 0 26 14 16 8 1 1 7 4 12 12
+palette 0x010a50 0x1e
+
+pose 0x010a60 "art/sub_010a60-1e.png" 0 0 38 26 16 8 1 1 7 3 12 12
+palette 0x010a60 0x1e
+
+pose 0x010a70 "art/sub_010a70-1e.png" 0 0 50 26 16 8 1 1 6 3 12 12
+palette 0x010a70 0x1e
+
+pose 0x010a80 "art/sub_010a80-1e.png" 0 0 86 38 16 8 1 1 5 3 12 12
+palette 0x010a80 0x1e
+
+pose 0x010a90 "art/sub_010a90-1e.png" 0 0 98 38 16 8 1 1 4 3 12 12
+palette 0x010a90 0x1e
+
+pose 0x010aa0 "art/sub_010aa0-1e.png" 0 0 134 50 16 8 1 1 3 2 12 12
+palette 0x010aa0 0x1e
+
+pose 0x010ab0 "art/sub_010ab0-1e.png" 0 0 146 50 16 8 1 1 2 2 12 12
+palette 0x010ab0 0x1e
+
+pose 0x010ac0 "art/sub_010ac0-1e.png" 0 0 182 62 24 8 1 1 5 2 12 12
+palette 0x010ac0 0x1e
+
+pose 0x010ad0 "art/sub_010ad0-1e.png" 0 0 194 62 24 8 1 1 4 2 12 12
+palette 0x010ad0 0x1e
+
+pose 0x01f110 "art/sub_01f110-1e.png" 0 0 206 62 32 8 1 1 7 2 12 12
+palette 0x01f110 0x1e
+
+pose 0x01f120 "art/sub_01f120-1e.png" 0 0 242 74 32 8 1 1 6 1 12 12
+palette 0x01f120 0x1e
+
+pose 0x01f130 "art/sub_01f130-1e.png" 0 0 266 74 32 8 1 1 5 1 12 12
+palette 0x01f130 0x1e
+
+pose 0x01f140 "art/sub_01f140-1e.png" 0 0 290 86 40 8 1 1 8 0 12 12
+palette 0x01f140 0x1e
+
+pose 0x01f150 "art/sub_01f150-1e.png" 0 0 338 86 40 8 1 1 6 0 12 12
+palette 0x01f150 0x1e
+
+pose 0x01f160 "art/sub_01f160-1e.png" 0 0 362 110 40 16 1 1 5 3 12 12
+palette 0x01f160 0x1e
+
+pose 0x01f170 "art/sub_01f170-1e.png" 0 0 410 110 40 16 1 1 3 3 12 12
+palette 0x01f170 0x1e

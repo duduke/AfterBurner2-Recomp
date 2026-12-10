@@ -380,6 +380,15 @@ page selection, per-row scroll and live palette banks for the banner, column
 headings, digits, initials and rank insignia. The background and foreground
 tile layers keep their hardware priority relative to text and sprites.
 
+## HD gameplay HUD
+
+**Gameplay HUD** supplies the [51 indexed instrument tiles and moving
+radar artwork](../assets/projectile-effects/gameplay-hud-v1/). The marker
+uses the native sprite position, flash palette and scale selection. Its
+18 IDs are registered under both flash palettes. When Gameplay HUD and
+Targeting Sprites are enabled together, the gameplay pip and the existing
+target lock artwork share the native sprite order.
+
 ## Remaining work
 
 - Review silhouette and shading in motion.

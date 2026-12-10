@@ -257,7 +257,7 @@ public:
         roots.clear();
         roots.push_back(pointer(0x9d36));
         if(read_row(roots,0x271d8,32))
-            register_family(roots,0x10a00,18,0,0,false);
+            register_family(roots,0x10a00,18,0,0,false,SpriteOwner::radar_marker);
 
         // $7BB6 selects both lock marker rows. Some frames are also drawn
         // with palette $F1 by the player shadow, so require the lock owner.
@@ -399,6 +399,7 @@ public:
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
             if (start != offset || (it->palette && it->palette != (d[6] & 255)) ||
                 (it->required_owner!=SpriteOwner::unknown && it->required_owner!=owner) ||
+                (it->required_owner==SpriteOwner::radar_marker && it->address!=selected_frame) ||
                 (selected_frame && (it->projectile || it->palette || it->blank) && it->address != selected_frame)) continue;
             if(player_crash_art(it->required_owner)){
                 if((it->required_owner==SpriteOwner::player_debris)!=debris_overlay)continue;

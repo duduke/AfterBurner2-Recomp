@@ -410,10 +410,10 @@ private:
         for(unsigned slot=0;slot<enemy_slots.size();++slot){
             const auto d=sprite_words(bank,slot);
             if(d[0]&0x8000)break;
-            const unsigned mark=1u<<((d[3]>>12)&3);
-            if(!original_hud && mark>4)continue;
-            const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
             const auto identity=anchors.empty()?clip.sprite_identity[slot]:clip.extended_sprites[slot].identity;
+            const unsigned mark=1u<<((d[3]>>12)&3);
+            if(!original_hud && mark>4 && identity.owner!=SpriteOwner::radar_marker)continue;
+            const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
             const auto shift=exhaust_shifts.empty()?SpriteShift{}:exhaust_shifts[slot];
             const auto* attached=attached_flame(slot);
             auto draw=enemy_assets.match(d,attached?0:top,attached?223:bottom,

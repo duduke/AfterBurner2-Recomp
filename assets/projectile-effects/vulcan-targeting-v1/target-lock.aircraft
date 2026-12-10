@@ -1,0 +1,29 @@
+aircraft-pack 1
+# Existing lock artwork for use with the Gameplay HUD radar.
+
+pose 0x011e90 "art/sub_011e90-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011e90 0xf1
+
+pose 0x011ea0 "art/sub_011ea0-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011ea0 0xf1
+
+pose 0x011eb0 "art/sub_011eb0-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011eb0 0xf1
+
+pose 0x011ec0 "art/sub_011ec0-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011ec0 0xf1
+
+pose 0x011ed0 "art/sub_011ed0-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011ed0 0xf1
+
+pose 0x011ee0 "art/sub_011ee0-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011ee0 0xf1
+
+pose 0x011ef0 "art/sub_011ef0-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011ef0 0xf1
+
+pose 0x011f00 "art/sub_011f00-f1.png" 0 0 96 76 24 19 0 0 0 0 4 4
+palette 0x011f00 0xf1
+
+pose 0x01e590 "art/sub_01e590-f1.png" 0 0 288 220 72 55 0 0 0 0 4 4
+palette 0x01e590 0xf1

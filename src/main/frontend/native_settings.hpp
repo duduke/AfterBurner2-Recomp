@@ -56,6 +56,10 @@ inline constexpr const char* hd_arcade_overlay_manifests[]{
 inline constexpr const char* hd_arcade_text_atlas="assets/projectile-effects/arcade-overlays-v1/art/arcade-text-overlay-atlas.png";
 inline constexpr const char* hd_arcade_scoreboard_atlas="assets/projectile-effects/arcade-overlays-v1/art/attract-scoreboard-atlas.png";
 inline constexpr const char* hd_gameplay_hud_atlas="assets/projectile-effects/gameplay-hud-v1/art/gameplay-hud-atlas.png";
+inline constexpr const char* hd_radar_manifests[]{
+    "assets/projectile-effects/gameplay-hud-v1/radar-marker-1d.aircraft",
+    "assets/projectile-effects/gameplay-hud-v1/radar-marker-1e.aircraft",
+};
 inline constexpr const char* hd_scenery_manifests[]{
     "assets/scenery/antigravity-v1/foliage-a.aircraft",
     "assets/scenery/antigravity-v1/foliage-b.aircraft",
@@ -84,6 +88,7 @@ inline constexpr const char* hd_targeting_manifests[]{
     "assets/projectile-effects/vulcan-targeting-v1/targeting.aircraft",
     "assets/projectile-effects/vulcan-targeting-v1/targeting-flash.aircraft",
 };
+inline constexpr const char* hd_target_lock_manifest="assets/projectile-effects/vulcan-targeting-v1/target-lock.aircraft";
 inline constexpr const char* hd_player_damage_manifests[]{
     "assets/projectile-effects/f14-damage-v1/damage-lod-0.aircraft",
     "assets/projectile-effects/f14-damage-v1/damage-lod-1.aircraft",

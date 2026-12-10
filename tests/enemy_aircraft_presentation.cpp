@@ -287,24 +287,34 @@ void check_ground_service(SDL_Renderer* renderer,SDL_Surface* screen,const Roms&
 void check_vulcan_and_targeting(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
         const Presentation::EnemyAircraftAssets& catalog) {
     using namespace Presentation;
-    Frontend::NativePlayerAircraft vulcan(renderer),targeting(renderer);
+    Frontend::NativePlayerAircraft vulcan(renderer),targeting(renderer),radar(renderer);
     const std::vector<std::filesystem::path> vulcan_paths(std::begin(Frontend::hd_vulcan_manifests),std::end(Frontend::hd_vulcan_manifests));
     const std::vector<std::filesystem::path> targeting_paths(std::begin(Frontend::hd_targeting_manifests),std::end(Frontend::hd_targeting_manifests));
     if(!vulcan.load_packs(vulcan_paths,&catalog))throw std::runtime_error(vulcan.load_error());
     if(!targeting.load_packs(targeting_paths,&catalog))throw std::runtime_error(targeting.load_error());
+    const std::array<std::filesystem::path,3> radar_paths{
+        Frontend::hd_radar_manifests[0],Frontend::hd_radar_manifests[1],Frontend::hd_target_lock_manifest};
+    if(!radar.load_packs(radar_paths,&catalog))throw std::runtime_error(radar.load_error());
     require(vulcan.poses().size()==10 && vulcan.supported_roots().size()==5 &&
         targeting.poses().size()==45 && targeting.supported_roots().size()==27,"Incorrect Vulcan or targeting pack coverage");
+    require(radar.poses().size()==45 && radar.supported_roots().size()==27,"Incorrect radar and lock pack coverage");
     require(SDL_SetRenderScale(renderer,2,2) && SDL_SetRenderDrawColor(renderer,8,16,24,255),SDL_GetError());
-    for(auto* pack:{&vulcan,&targeting})for(const auto& pose:pack->poses()){
+    for(auto* pack:{&vulcan,&targeting,&radar})for(const auto& pose:pack->poses()){
         const auto frame=pose.root_frame_address;
         const auto palette=pose.palette.value();
-        const auto owner=palette==0xf1?SpriteOwner::target_lock:SpriteOwner::object;
+        const auto owner=palette==0xf1?SpriteOwner::target_lock:
+            palette==0x1d || palette==0x1e?SpriteOwner::radar_marker:SpriteOwner::object;
         for(unsigned flags=0;flags<16;++flags){
             const auto words=descriptor(rom,frame,flags&1,flags&2,flags&4,flags&8,palette);
             const auto draw=catalog.match(words,0,223,INT32_MIN,pack->supported_art(),owner,frame);
             require(draw && draw->frame_address==frame && draw->palette==palette &&
                 draw->flip_x==bool(flags&1) && draw->flip_y==bool(flags&2),
                 "Vulcan or targeting frame, palette or reflection did not resolve");
+            if(owner==SpriteOwner::radar_marker){
+                require(!catalog.match(words,0,223,INT32_MIN,pack->supported_art(),
+                    SpriteOwner::object,frame) && !catalog.match(words,0,223,INT32_MIN,pack->supported_art(),owner,0),
+                    "Radar artwork escaped its published descriptor");
+            }
             if(palette==0xf1){
                 for(auto other:{SpriteOwner::unknown,SpriteOwner::object})
                     require(!catalog.match(words,0,223,INT32_MIN,pack->supported_art(),other,frame),
@@ -358,7 +368,8 @@ void check_vulcan_and_targeting(SDL_Renderer* renderer,SDL_Surface* screen,const
     hd.render({clip.get(),1},2,false);
     require(hd.view().enemies.draws.size()==1 && hd.view().enemies.draws.front().tint==0,
         "Target lock did not follow the changed arcade palette");
-    std::cout<<"Vulcan and targeting: 32 frame IDs, 55 palette registrations, transparent LODs and original shadow passed.\n";
+    std::cout<<"Vulcan and targeting: 32 frame IDs, 55 palette registrations, transparent LODs and original shadow passed.\n"
+        <<"Gameplay radar: 18 frame IDs and both flash palettes resolve only to the radar owner.\n";
 }
 
 void check_player_damage(const Roms& rom,const Presentation::EnemyAircraftAssets& catalog,
@@ -512,7 +523,8 @@ int main() try {
     for(const auto* path:Frontend::hd_scenery_manifests)manifests.emplace_back(path);
     for(const auto* path:Frontend::hd_afterburner_manifests)manifests.emplace_back(path);
     for(const auto* path:Frontend::hd_vulcan_manifests)manifests.emplace_back(path);
-    for(const auto* path:Frontend::hd_targeting_manifests)manifests.emplace_back(path);
+    for(const auto* path:Frontend::hd_radar_manifests)manifests.emplace_back(path);
+    manifests.emplace_back(Frontend::hd_target_lock_manifest);
     if(!combined.load_packs(manifests,&catalog))throw std::runtime_error(combined.load_error());
     require(combined.supported_roots().size()==447 && combined.supported_art().size()==472,"combined pack lost registered roots");
     const std::vector<std::filesystem::path> damage_paths(std::begin(Frontend::hd_player_damage_manifests),
