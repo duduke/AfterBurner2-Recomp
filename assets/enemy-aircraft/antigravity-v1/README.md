@@ -1,10 +1,10 @@
 # Antigravity enemy jet pack
 
-This pack contains the 35 original replacement illustrations provided in
-`enemy_jet_sub_011530_35_sprites_960x960.zip`. The PNGs were trimmed to the
-aircraft and given transparent padding. The retained artwork is at its authored
-resolution. Eight source poses have opaque pixels at their original canvas
-edges. The crop preserves those edges as supplied.
+The 35 repainted poses build on the original replacement illustrations in
+`enemy_jet_sub_011530_35_sprites_960x960.zip`. The repaint adds panel seams,
+metal shading, and articulated nozzle detail. Each pose keeps its original
+trimmed canvas and transparency mask, including the edges of the eight
+poses that reached a source canvas boundary.
 
 `enemy-jet.aircraft` identifies the poses by Sub CPU frame address and registers
 each one to its five native distance frames. Registration uses the midpoint
