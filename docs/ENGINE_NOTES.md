@@ -16928,6 +16928,15 @@ sphere, and both demo overlays. The sprite presentation regression drew all
 123 registered cels and checked that attract art requires a matching frame
 identity and uses the descriptor's live palette bank.
 
+The attract refinement brings the Mission Complete and Game Over metal
+finish to the 83 title, prompt, warning, and demo textures. The title sphere
+also has a brighter rim and engraved surface detail. Every texture retains
+its existing frame registration, canvas, and alpha mask.
+The 320- and 398-pixel attract replays matched 13,200 native RGB, PCM, and
+timing samples. The 39 observed cels, title and demo visibility, and live
+palette observations matched the prior pack at both widths. The focused
+renderer check covered all 83 frames.
+
 The indexed arcade text atlas extends the same setting to 218 text-plane
 tile IDs. Continue uses the mode `$10` death states 8–10 and the two-row
 glyphs written through Main `$137E2`. The post-game ranking and initials

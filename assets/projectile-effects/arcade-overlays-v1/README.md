@@ -16,6 +16,11 @@ overlays, and one alternate wordmark. The renderer requires the exact
 published distance frame before using the attract art. The demo Sight and
 badge are restricted to their native palettes.
 
+The attract artwork uses the same brighter faces and cut bevels as the
+Mission Complete and Game Over overlays. The title sphere has a clearer rim
+and stronger surface highlights. The lettering, prompts and demo graphics
+retain their original canvas dimensions and alpha masks at every distance.
+
 The sprite descriptors still drive animation and placement. The presentation
 samples the live overlay palette for color modulation, including the rotating
 Game Over color bands and the changing attract title colors.
