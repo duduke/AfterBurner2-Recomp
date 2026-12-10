@@ -16876,6 +16876,16 @@ penumbra is derived from the published sprite footprints. The road fill and
 the original sea-surface cels receive the painted shadow under the existing
 sprite priority rules. The two presentation settings default to Original.
 
+The refined haze uses the fitted orientation and ground edge of the displayed
+strip for its texture coordinates. The shadow shares that fit and rejects
+pixels on the sky side of locally ordered marker rows or columns. Its soft
+F-14 planform attenuates the road or sea color while retaining surface detail.
+Stage 1 and 7 real-ROM replays matched 4,620 native RGB, PCM and time samples.
+The Stage 1 replay found ground shadows in both steep bank directions and
+zero shadow changes among 20.2 million measured sky samples on those frames.
+Changing the live roll for an identical displayed strip preserved the haze
+sample in all 816 cases across the two stages.
+
 Directed real-ROM replays starting in Stages 1 and 7 matched 4,620 native
 RGB, PCM, and time samples against a separate board. The steep-bank Stage 1
 comparison retained 544,308 sampled sky pixels exactly while showing the

@@ -14,13 +14,21 @@ class EnvironmentDetail {
         int x{},y{},span{};
     };
     std::vector<uint8_t> horizon_slots,missile_mask,missile_blur,shadow_strength;
+    std::vector<GroundHorizon::Profile::Ends> ground_columns;
+    std::array<GroundHorizon::Profile::Ends,224> ground_rows;
     unsigned width{};
-    int left{},nx{},ny{};
-    int shadow_nx{},shadow_ny{};
+    int left{},nx{},ny{},haze_edge{};
     std::optional<int> ground_edge;
 
+    static bool beyond_marker(const GroundHorizon::Profile::Ends& markers,int coordinate) {
+        const int direction=markers.direction();
+        return direction==0 || (direction>0?coordinate>markers.ground_max:coordinate<markers.ground_min);
+    }
+
     bool below_horizon(unsigned i) const {
-        return ground_edge && shadow_nx*(int(i%width)+left)+shadow_ny*int(i/width)>*ground_edge+512;
+        const int x=int(i%width),y=int(i/width);
+        return ground_edge && nx*(x+left)+ny*y>*ground_edge &&
+            beyond_marker(ground_rows[y],x) && beyond_marker(ground_columns[x],y);
     }
 
     static uint32_t mix(uint32_t a,uint32_t b,unsigned weight) {
@@ -30,38 +38,51 @@ class EnvironmentDetail {
         return result;
     }
 
-    static float wave(float n) {
+    static float smooth_wave(float n) {
         const float position=n-std::floor(n);
-        return 1.f-std::abs(position*2.f-1.f);
+        const float t=1.f-std::abs(position*2.f-1.f);
+        return t*t*(3.f-2.f*t);
     }
 
     static bool airframe(float x,float y) {
         const float side=std::abs(x);
-        // Narrow nose, separated engine nacelles, swept wings and tailplanes.
-        const bool fuselage=y>-.88f && y<.72f && side<.12f+.09f*std::min(1.f,(y+.88f)*2.f);
-        const bool nacelles=side>.14f && side<.31f && y>-.12f && y<.86f;
-        const float wing_root=-.32f+side*.63f;
-        const bool wings=side<1.f && y>wing_root && y<wing_root+.51f*(1.f-side);
-        const float tail_root=.38f+side*.30f;
-        const bool tail=side<.59f && y>tail_root && y<tail_root+.30f*(1.f-side);
+        // Planform of the HD Tomcat: tapered forebody, separated nacelles,
+        // swept wings with clipped tips, and distinct horizontal stabilizers.
+        const bool fuselage=y>-.98f && y<.59f && side<std::min(.204f,(y+.98f)*.36f);
+        const bool nacelles=std::abs(side-.226f)<.097f && y>-.24f && y<.89f;
+        const float wing_root=-.37f+side*.65f;
+        const bool wings=side<.98f && y>wing_root && y<wing_root+.53f-.42f*side;
+        const float tail_root=.38f+side*.40f;
+        const bool tail=side<.62f && y>tail_root && y<tail_root+.32f-.34f*side;
         return fuselage || nacelles || wings || tail;
     }
 
+    static uint32_t cast_shadow(uint32_t color,unsigned strength) {
+        // Keep surface texture and hue through the penumbra. A slightly
+        // cooler attenuation matches the slate shadows on the HD airframe.
+        uint32_t result=0xff000000;
+        for(unsigned shift:{0u,8u,16u}) {
+            const unsigned loss=strength*(shift==0?7u:shift==8?8u:9u)/9;
+            result|=((((color>>shift)&255)*(255-loss)+127)/255)<<shift;
+        }
+        return result;
+    }
+
     void paint_aircraft(const AircraftShadow& shape,unsigned top,unsigned bottom) {
-        const float height=shape.span*.61f;
+        const float height=shape.span*.68f;
         const int margin=int(shape.span*1.25f)+2;
         const int min_x=std::max(left,shape.x-margin),max_x=std::min(left+int(width)-1,shape.x+margin);
         const int min_y=std::max(int(top),shape.y-margin),max_y=std::min(int(bottom),shape.y+margin);
         for(int y=min_y;y<=max_y;++y)for(int x=min_x;x<=max_x;++x){
-            const float u=(shadow_ny*(x-shape.x)-shadow_nx*(y-shape.y))/(128.f*shape.span);
-            const float v=(shadow_nx*(x-shape.x)+shadow_ny*(y-shape.y))/(128.f*height);
+            const float u=(ny*(x-shape.x)-nx*(y-shape.y))/(128.f*shape.span);
+            const float v=(nx*(x-shape.x)+ny*(y-shape.y))/(128.f*height);
             unsigned samples=0;
             for(float dx:{-.075f,0.f,.075f})for(float dy:{-.13f,0.f,.13f})
                 samples+=airframe(u+dx,v+dy);
             if(!samples)continue;
-            const bool core=std::abs(u)<.34f && v>-.2f;
+            const float core=std::clamp((.47f-std::abs(u))*3.f,0.f,1.f);
             auto& cell=shadow_strength[y*width+unsigned(x-left)];
-            cell=std::max(cell,uint8_t(samples*(core?13:9)));
+            cell=std::max(cell,uint8_t(std::lround(samples*(11.f+5.f*core))));
         }
     }
 
@@ -72,9 +93,14 @@ public:
             unsigned view_width,int native_left,uint8_t roll,bool horizon,bool shadows,Owner owner) {
         width=view_width;left=native_left;
         const auto normal=ground.normal(roll);nx=normal[0];ny=normal[1];
+        haze_edge=nx*160+ny*112;
         horizon_slots.assign(horizon?bank.size()/16:0,0);
         missile_mask.assign(shadows?width*224:0,0);
         shadow_strength.assign(shadows?width*224:0,0);
+        if(shadows) {
+            ground_rows.fill({});
+            ground_columns.assign(width,{});
+        }
         missile_blur.clear();
         ground_edge.reset();
         bool missiles=false;
@@ -89,10 +115,13 @@ public:
             for(unsigned i=0;i<d.size();++i)d[i]=uint16_t(words[i*2]<<8|words[i*2+1]);
             const bool horizon_segment=(horizon || shadows) && ground.matches(d);
             if(horizon)horizon_slots[slot]=horizon_segment;
-            if(!shadows)continue;
             const auto anchor=anchors.empty()?anchors:anchors.subspan(slot,1);
             if(horizon_segment){
                 decode(words,rom,0,223,assets,[&](int x,unsigned y,uint16_t word,Effect) {
+                    if(shadows) {
+                        ground_rows[y].pixel(x-left,word&15);
+                        ground_columns[x-left].pixel(y,word&15);
+                    }
                     if((word&15)==14){
                         const int row=int(y);
                         sum_x+=x;sum_y+=row;sum_xx+=x*x;sum_xy+=x*row;sum_yy+=row*row;
@@ -103,6 +132,7 @@ public:
                 },left,left+int(width)-1,anchor);
                 continue;
             }
+            if(!shadows)continue;
             const auto role=owner(slot);
             if(role==SpriteOwner::player_shadow && (d[6]&255)==0xf1){
                 int x=d[2]&511;
@@ -126,21 +156,29 @@ public:
             const double xx=double(sum_xx)/edge_count-x*x,xy=double(sum_xy)/edge_count-x*y;
             const double yy=double(sum_yy)/edge_count-y*y;
             const double tangent=.5*std::atan2(2*xy,xx-yy);
-            shadow_nx=int(std::lround(-128*std::sin(tangent)));
-            shadow_ny=int(std::lround(128*std::cos(tangent)));
-            const double separation=shadow_nx*(x-double(sky_x)/sky_count)+shadow_ny*(y-double(sky_y)/sky_count);
-            if(std::abs(separation)>=256){
-                if(separation<0){shadow_nx=-shadow_nx;shadow_ny=-shadow_ny;}
-                ground_edge=int(std::lround(shadow_nx*x+shadow_ny*y));
+            const double fit_x=-std::sin(tangent),fit_y=std::cos(tangent);
+            const double separation=fit_x*(x-double(sky_x)/sky_count)+fit_y*(y-double(sky_y)/sky_count);
+            if(std::abs(separation)>=2){
+                const double facing=separation<0?-128:128;
+                nx=int(std::lround(facing*fit_x));
+                ny=int(std::lround(facing*fit_y));
+                haze_edge=int(std::lround(nx*x+ny*y));
+                if(shadows) {
+                    // Widen the rejection margin for a ragged or partially
+                    // clipped strip. Local ordered markers still veto leaks.
+                    const double variance=fit_x*fit_x*xx+2*fit_x*fit_y*xy+fit_y*fit_y*yy;
+                    const double margin=std::max(4.,2.*std::sqrt(std::max(0.,variance)));
+                    ground_edge=haze_edge+int(std::lround(128*margin));
+                }
             }
         }
         if(aircraft && ground_edge){
             // Cast the silhouette onto the ground-facing plane. The
             // original sprite still marks the aircraft's projected aim.
-            const int marker=shadow_nx*aircraft->x+shadow_ny*aircraft->y;
-            const int offset=std::max(0,*ground_edge+aircraft->span*210-marker);
-            aircraft->x+=shadow_nx*offset/(128*128);
-            aircraft->y+=shadow_ny*offset/(128*128);
+            const int marker=nx*aircraft->x+ny*aircraft->y;
+            const int offset=std::max(0,*ground_edge+aircraft->span*190-marker);
+            aircraft->x+=nx*offset/(128*128);
+            aircraft->y+=ny*offset/(128*128);
             paint_aircraft(*aircraft,top,bottom);
         }
         if(!missiles)return;
@@ -158,20 +196,20 @@ public:
 
     uint32_t horizon_color(uint32_t color,unsigned slot,unsigned pen,int x,unsigned y) const {
         if(slot>=horizon_slots.size() || !horizon_slots[slot])return color;
-        const float tangent=(ny*x-nx*int(y))/128.f;
-        const float normal=(nx*x+ny*int(y))/128.f;
-        const float haze=wave(tangent*.021f+wave(normal*.071f)*.34f);
-        const float wisps=wave(tangent*.047f+normal*.17f+wave(tangent*.011f)*.6f);
+        const float tangent=(ny*(x-160)-nx*(int(y)-112))/128.f;
+        const float normal=(nx*x+ny*int(y)-haze_edge)/128.f;
+        const float haze=smooth_wave(tangent*.0071f+smooth_wave(normal*.035f)*.33f);
+        const float wisps=smooth_wave(normal*.122f+smooth_wave(tangent*.014f)*.53f);
+        const float fine=smooth_wave(normal*.24f+tangent*.017f);
         const unsigned strength=std::min(pen,15u-pen);
-        const float grain=wave(tangent*.214f+normal*.317f);
-        const int contrast=int((haze*.65f+wisps*.27f+grain*.08f-.46f)*float(9*strength));
+        const int contrast=int(std::lround((haze*.46f+wisps*.44f+fine*.10f-.43f)*float(9*strength)));
         const unsigned r=(color>>16)&255,g=(color>>8)&255,b=color&255;
         const unsigned light=std::max({r,g,b});
         uint32_t result=0xff000000;
         for(unsigned shift:{0u,8u,16u}){
             const int component=int((color>>shift)&255);
-            const int tint=shift==0?2:shift==8?1:0;
-            result|=unsigned(std::clamp(component+contrast*int(48+light)/303+tint*int(strength)/3,0,255))<<shift;
+            const int tint=shift==0?6:shift==8?3:0;
+            result|=unsigned(std::clamp(component+contrast*int(64+light)/319+tint*int(strength)/4,0,255))<<shift;
         }
         return result;
     }
@@ -185,12 +223,12 @@ public:
         // The flat water fill can use the same palette range as sky.
         // Accept it only on the ground-facing side of the observed strip.
         const bool ground_fill=index>=0x1720 && index<0x1740;
-        return (road || ground_fill) && below_horizon(i)?mix(color,0xff162638,strength):color;
+        return (road || ground_fill) && below_horizon(i)?cast_shadow(color,strength):color;
     }
 
     uint32_t water_color(uint32_t color,unsigned i) const {
         const unsigned strength=shadow_strength[i];
-        return strength && below_horizon(i)?mix(color,0xff162638,strength):color;
+        return strength && below_horizon(i)?cast_shadow(color,strength):color;
     }
 
     uint32_t missile_color(uint32_t base,uint32_t shadow,unsigned i) const {

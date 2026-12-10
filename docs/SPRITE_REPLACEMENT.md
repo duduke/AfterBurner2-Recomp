@@ -333,15 +333,16 @@ fuselage while the explosion pack continues to supply fire, smoke and debris.
 **Settings → Graphics → Sprite Replacements** has separate **Rolling
 Horizon** and **Cast Shadows** options. Both default to **Original**.
 
-The detailed horizon adds layered haze and fine streaks to the 32 ROM
-horizon frames. The detail follows the roll and uses the live arcade palette
-so the atmosphere takes on each stage's colors. The existing Ground setting
-still controls sky and ground correction.
+The detailed horizon adds broad haze and fine, low-contrast streaks to the
+32 ROM horizon frames. The detail follows the displayed strip through banks
+and uses the live arcade palette. The Ground setting still controls sky and
+ground correction.
 
-Detailed shadows add a soft, F-14-shaped silhouette to the road and original
-sea surface beneath the player. The silhouette is projected from the player
-marker onto the ground-facing side of the horizon. Missile shadows retain
-their hardware footprint with softer edges. The original marker, targeting
+Detailed shadows project a soft F-14 silhouette with swept wings, separate
+engine nacelles, and tailplanes onto the road or sea beneath the player.
+The shadow darkens the existing surface and clips against the strip's
+observed ground edge during steep banks. Missile shadows retain their
+hardware footprint with softer edges. The original marker, targeting
 sprites, and sprite priority all follow their existing rendering rules.
 
 ## HD arcade overlays
