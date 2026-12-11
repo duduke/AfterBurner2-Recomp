@@ -17,8 +17,14 @@ HEADERS = {
     for name in ("player_aircraft.hpp", "wide_scene.hpp")
 }
 MUTATIONS = [
-    ("palette-identity", "player_aircraft.hpp", "(d[6]&255)!=0xf2", "false",
+    ("palette-identity", "player_aircraft.hpp", "(palette!=0xf2 && !(refuel_frame && refuel_palettes[palette]))", "false",
      "nonmatching descriptor lost Original fallback"),
+    ("refuel-owner", "wide_scene.hpp", "identity.owner==SpriteOwner::player_refuel?identity.frame:0",
+     "identity.frame", "unowned refueling palette replaced another sprite"),
+    ("refuel-frame", "player_aircraft.hpp", "if(refuel_frame && frame.address!=refuel_frame)continue;",
+     "", "refueling descriptor matched an unselected frame"),
+    ("refuel-shade", "wide_scene.hpp", "draw.tint=colors[draw.palette*16+14]&0xffffff;", "draw.tint=0xffffff;",
+     "HD airframe lost the live refueling shade"),
     ("source-start", "player_aircraft.hpp", "if(d[1]!=start)continue;", "if(false)continue;",
      "neutral family direction or LOD did not match"),
     ("horizontal-flip", "player_aircraft.hpp", "backwards!=leftwards", "backwards==leftwards",

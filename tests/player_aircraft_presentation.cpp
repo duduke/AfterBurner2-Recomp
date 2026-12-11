@@ -38,6 +38,7 @@ void synthetic_assets(Roms& rom){
     for(unsigned phase=0;phase<2;++phase)for(unsigned pitch=0;pitch<5;++pitch)
         pointer(rom.maincpu.rom,(phase?0x2939c:0x29018)+pitch*4,0x1250);
     pointer(rom.maincpu.rom,0x28c94+2*4,0x3000);
+    for(unsigned index=0;index<10;++index)rom.maincpu.rom[0x16b8a+index]=0x38+index%3;
     pointer(rom.maincpu.rom,0x3000,0x100a0);
     pointer(rom.maincpu.rom,0x2ff0,0x10230);pointer(rom.maincpu.rom,0x3010,0x10230);
     pointer(rom.maincpu.rom,0x28c94+4*4,0x3200);
@@ -171,6 +172,30 @@ void synthetic_scene_fixtures(Roms& rom){
         for(unsigned y=20;y<28;++y)for(unsigned x=40;x<56;++x)if(x!=54)
             restored[y*viewport+(viewport-320)/2+x]=0xffffffff;
         require(restored==base,"generated source reconstruction did not restore suppressed player exactly");
+        {
+            auto refuel=c;
+            auto words=d;words[6]=0x38;
+            put_sprite(refuel,0,words);
+            refuel.sprite_identity[0]={Presentation::SpriteOwner::object,0x100a0};
+            replacement.render(std::span(&refuel,1),2,false,false);
+            require(replacement.view().player.draws.empty(),"unowned refueling palette replaced another sprite");
+            refuel.sprite_identity[0]={Presentation::SpriteOwner::player_refuel,0x100b0};
+            replacement.render(std::span(&refuel,1),3,false,false);
+            require(replacement.view().player.draws.empty(),"refueling descriptor matched an unselected frame");
+            refuel.sprite_identity[0].frame=0x100a0;
+            for(unsigned skin=0;skin<3;++skin){
+                const unsigned palette=0x38+skin;
+                words[6]=palette;
+                put_sprite(refuel,0,words);
+                const uint16_t highlight=0xeee - skin*0x222;
+                refuel.palette[palette*16+14]=highlight;
+                HWPalette native(1);native.write(0,highlight);
+                replacement.render(std::span(&refuel,1),4+skin,false,false);
+                const auto draws=replacement.view().player.draws;
+                require(draws.size()==1 && draws.front().palette==palette,"owned refueling palette lost its HD draw");
+                require(draws.front().tint==(argb(native.pen(0))&0xffffff),"HD airframe lost the live refueling shade");
+            }
+        }
         {
             auto flight=c;flight.mode=0x10;flight.camera_x=13;flight.camera_y=-4;flight.roll=7;
             auto detached=std::make_unique<Presentation::WideScene>(rom,viewport);
@@ -366,7 +391,7 @@ struct Witnesses{
 
 // Independent original-sprite reconstruction uses the MAME-verified hardware
 // renderer, never the new descriptor matcher, suppression loop or its source
-// sampling. Each frontier's palette resolves its original F2 raw pixels.
+// sampling. Each frontier resolves the draw's native palette.
 void restore(Presentation::WideScene::View view,std::span<const Presentation::SceneClip> clips,HWSprites& hardware,std::vector<uint32_t>& pixels,Witnesses& w,unsigned frame){
     std::vector<uint16_t> raw(320*224,0xffff);HWPalette palette(8192);
     for(const auto& c:clips){
@@ -386,7 +411,7 @@ void restore(Presentation::WideScene::View view,std::span<const Presentation::Sc
                 const auto ownership=view.player.visibility[d.mask_offset+y*320+x];require(ownership<=1,"invalid player visibility ownership");
                 if(!ownership)continue;++w.visible;
                 const auto value=raw[y*320+x];
-                if(value==0xffff||((value>>4)&255)!=0xf2){++w.holes;continue;}
+                if(value==0xffff||((value>>4)&255)!=d.palette){++w.holes;continue;}
                 require((value&0x400f)!=0x400a,"unreviewed player shadow source");
                 const auto i=y*view.width+view.origin+x;const auto color=argb(palette.pen(value&0xfff));
                 w.restored+=pixels[i]!=color;pixels[i]=color;
@@ -424,6 +449,20 @@ void integration(const std::filesystem::path& preview_path={}){
             "real flight pose or mirrored LOD failed to resolve");
     }
     std::cout<<"Player flight catalog: 55 signed selections, 22 unique roots, 5 LODs, 275 descriptor matches.\n";
+    unsigned refuel_draws=0;
+    for(unsigned row=0;row<3;++row)for(int bank=-5;bank<=5;++bank){
+        const auto root=read_pointer(read_pointer(0x16b9e + row*4)+bank*4);
+        for(int offset:lods)for(unsigned entry=0;entry<10;++entry){
+            const unsigned frame=root+offset;
+            auto words=descriptor(roms,frame,bank<0);
+            words[6]=main_image[0x16b8a+entry];
+            const auto match=catalog.match(words,0,223,INT32_MIN,unique_roots,false,frame);
+            require(match && match->root_frame_address==root && match->frame_address==frame &&
+                match->flip_x==(bank<0),"refueling bank, LOD or palette failed to resolve");
+            ++refuel_draws;
+        }
+    }
+    std::cout<<"Player refueling catalog: "<<refuel_draws<<" signed bank, distance and palette selections.\n";
     if(preview_path.empty())roots=std::move(unique_roots);
     auto original_owner=std::make_unique<GameSession>(roms),captured_owner=std::make_unique<GameSession>(roms);
     auto& original=*original_owner;auto& captured=*captured_owner;

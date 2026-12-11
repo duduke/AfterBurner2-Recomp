@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -49,6 +50,7 @@ using AircraftExhaust=std::array<ExhaustNozzle,2>;
 class PlayerAircraftAssets {
     struct Frame {unsigned address,width,height,bank,offset,pitch,reverse,root;};
     std::vector<Frame> frames;
+    std::bitset<256> refuel_palettes;
 public:
     PlayerAircraftAssets(std::span<const uint8_t> main,std::span<const uint8_t> sub) {
         const auto word=[](std::span<const uint8_t> data,unsigned address)->unsigned {
@@ -61,6 +63,11 @@ public:
         constexpr unsigned pitch_table=0x28c94, pitch_count=5, bank_count=5, record_size=16;
         const unsigned table=pointer(pitch_table+2*4),root=pointer(table);
         if(!table || root!=0x100a0 || sub.size()<0x100b0)return;
+        // The refueling airframe handler at $16236 calls $169D8, which
+        // selects a skin palette by distance from the table at $16B8A.
+        constexpr unsigned refuel_palette_table=0x16b8a, refuel_distances=10;
+        if(main.size()>=refuel_palette_table+refuel_distances)
+            for(auto palette:main.subspan(refuel_palette_table,refuel_distances))refuel_palettes.set(palette);
         std::vector<int> offsets{0};
         for(unsigned zoom=1;zoom<64;++zoom){
             const unsigned entry=0x9e4+zoom*8+4;if(entry+1>=sub.size())return;
@@ -101,13 +108,16 @@ public:
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d,
             unsigned top,unsigned bottom,int anchor=INT32_MIN,
-            std::span<const unsigned> supported_roots={},bool all_roots=false)const {
-        if((d[0]&0xd000) || (d[6]&255)!=0xf2 || (d[3]&0xc800) || (d[4]&0x0800) ||
+            std::span<const unsigned> supported_roots={},bool all_roots=false,unsigned refuel_frame=0)const {
+        const unsigned palette=d[6]&255;
+        if((d[0]&0xd000) || (palette!=0xf2 && !(refuel_frame && refuel_palettes[palette])) ||
+           (d[3]&0xc800) || (d[4]&0x0800) ||
             top>bottom || bottom>=224)return {};
         const int pitch=int16_t((d[2]>>1)|((d[4]&0x1000)<<3))>>8;
         const bool backwards=(d[4]&0x4000)==0,negative_pitch=pitch<0;
         std::optional<PlayerAircraftDraw> candidate;
         for(const auto& frame:frames){
+            if(refuel_frame && frame.address!=refuel_frame)continue;
             if(!all_roots && (supported_roots.empty()?frame.root!=0x100a0:
                 std::find(supported_roots.begin(),supported_roots.end(),frame.root)==supported_roots.end()))continue;
             if(((d[0]>>9)&7)!=frame.bank || unsigned(pitch<0?-pitch:pitch)!=frame.pitch)continue;
@@ -130,6 +140,7 @@ public:
             candidate=PlayerAircraftDraw{frame.address,frame.width,frame.height,
                 leftwards?x-int(width)+1:x,upwards?y-int(height)+1:y,width,height,
                 unsigned(clip_top),unsigned(clip_bottom),backwards!=leftwards,negative_pitch!=upwards,0,frame.root};
+            candidate->palette=uint8_t(palette);
         }
         return candidate;
     }

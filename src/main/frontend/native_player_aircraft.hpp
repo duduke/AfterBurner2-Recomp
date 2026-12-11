@@ -113,6 +113,13 @@ class NativePlayerAircraft {
         return SDL_RenderTextureRotated(renderer,selected,&sampled_source,&sampled_destination,0,nullptr,flip);
     }
 
+    void modulate(SDL_Texture* original,const Reflections& variants,SDL_FlipMode flip,uint32_t color,unsigned opacity) {
+        auto* selected=software_renderer && flip!=SDL_FLIP_NONE?variants.textures[unsigned(flip)-1].get():original;
+        if(!SDL_SetTextureColorMod(selected,(((color>>16)&255)*opacity+127)/255,
+            (((color>>8)&255)*opacity+127)/255,((color&255)*opacity+127)/255) ||
+           !SDL_SetTextureAlphaMod(selected,opacity))throw std::runtime_error(SDL_GetError());
+    }
+
     static bool valid_scene_item(const Presentation::PlayerAircraftDraw& item,
             const Presentation::PlayerAircraftScene& scene) {
         if(!item.width || !item.height || item.width>32768 || item.height>32768 ||
@@ -166,14 +173,8 @@ class NativePlayerAircraft {
             const auto tint_at=[&](unsigned row){
                 return item.row_tint_offset==SIZE_MAX?item.tint:scene.row_tints[item.row_tint_offset+row-item.top];
             };
-            const auto modulate=[&](uint32_t color){
-                auto* modulated=software_renderer && reflected!=SDL_FLIP_NONE?
-                    pack_reflections[pose_index].textures[unsigned(reflected)-1].get():texture;
-                if(!SDL_SetTextureColorMod(modulated,(((color>>16)&255)*item.opacity+127)/255,
-                    (((color>>8)&255)*item.opacity+127)/255,((color&255)*item.opacity+127)/255) ||
-                   !SDL_SetTextureAlphaMod(modulated,item.opacity))throw std::runtime_error(SDL_GetError());
-            };
-            if(!camera && item.row_tint_offset==SIZE_MAX)modulate(item.tint);
+            const auto& reflections=pack_reflections[pose_index];
+            if(!camera && item.row_tint_offset==SIZE_MAX)modulate(texture,reflections,reflected,item.tint,item.opacity);
             float texture_width{},texture_height{};
             if(camera && !SDL_GetTextureSize(texture,&texture_width,&texture_height))
                 throw std::runtime_error(SDL_GetError());
@@ -181,7 +182,7 @@ class NativePlayerAircraft {
             const int mask_x=item.mask_width?item.mask_x:0;
             for(unsigned row=item.top;row<=item.bottom;) {
                 const uint32_t color=tint_at(row);
-                if(!camera && item.row_tint_offset!=SIZE_MAX)modulate(color);
+                if(!camera && item.row_tint_offset!=SIZE_MAX)modulate(texture,reflections,reflected,color,item.opacity);
                 const size_t offset=item.mask_offset+(item.mask_width?row-item.top:row)*columns;
                 unsigned row_end=row+1;
                 if(item.mask_width) {
@@ -221,7 +222,7 @@ class NativePlayerAircraft {
                             };
                             constexpr int triangles[]{0,1,2,1,3,2};
                             if(!SDL_RenderGeometry(renderer,texture,vertices,4,triangles,6))throw std::runtime_error(SDL_GetError());
-                        } else if(!render_orientation(texture,pack_reflections[pose_index],source,destination,reflected))
+                        } else if(!render_orientation(texture,reflections,source,destination,reflected))
                             throw std::runtime_error(SDL_GetError());
                     }
                     column=end;
@@ -390,6 +391,8 @@ public:
                item.top>item.bottom || item.bottom>=224 || item.mask_offset>scene.visibility.size() ||
                scene.visibility.size()-item.mask_offset<320*224)
                 throw std::invalid_argument("Invalid aircraft rectangle or ownership mask");
+            const auto flip=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
+            modulate(texture.get(),texture_reflections,flip,item.tint,item.opacity);
             // Runs of native ownership cells clip HD sampling, retaining full
             // texture resolution inside each cell on high-DPI displays.
             for(unsigned y=item.top;y<=item.bottom;++y)for(unsigned x=0;x<320;){
@@ -404,7 +407,6 @@ public:
                 if(item.flip_y){const auto old=v0;v0=1-v1;v1=1-old;}
                 const SDL_FRect source{extent.x+u0*extent.w,extent.y+v0*extent.h,(u1-u0)*extent.w,(v1-v0)*extent.h};
                 const SDL_FRect destination{origin+x+dx,float(y)+dy,float(end-x),1};
-                const auto flip=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
                 if(!render_orientation(texture.get(),texture_reflections,source,destination,flip))throw std::runtime_error(SDL_GetError());
                 x=end;
             }

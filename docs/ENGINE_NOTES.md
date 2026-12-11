@@ -17170,3 +17170,20 @@ coin and start prompts. Tile selection and live palette observations matched
 the previous atlas, and the displayed changes stayed within the selected
 cells. The focused HUD regression also verified marked and untagged atlas
 texels, custom HUD compatibility, and live palette changes within a frame.
+
+### HD F-14 refueling airframe (2026-12-11)
+
+The passive sprite observer identifies the refueling airframe by its
+Main `$16236` handler. Main `$169D8` selects the skin palette from
+`$16B8A` and the signed bank from the three pointer rows at `$16B9E`.
+The same ten authored flight roots cover those rows. The Sub CPU's
+published frame ID identifies the distance record. The renderer modulates
+the HD art with the live hull highlight for the alternate `$38–$3A`
+palettes at each partial render frontier.
+
+Real-ROM runs with Interactive Rearm off and on each rendered all 66
+alternate-palette frames in HD with the tanker boom present. The paired
+runs matched native RGB, sound samples and frame times. The presentation
+regression compares both bank directions, all five distance offsets and
+the original palette table entries. The airframe and tanker remain
+independently selectable. Local evidence is under `build/f14-refuel-hd/`.

@@ -558,9 +558,10 @@ private:
                 std::any_of(enemy_selections.begin(),enemy_selections.end(),[&](const auto& art){
                     return art.matches(identity.frame,d[6]&255,true);
                 }))continue;
+            const unsigned refuel_frame=identity.owner==SpriteOwner::player_refuel?identity.frame:0;
             auto draw=player_enabled?player_assets.match(d,resolve_attachment?0:top,
-                resolve_attachment?223:bottom,anchor,player_supported_roots):std::nullopt;
-            if(motion_clip && !draw)draw=player_assets.match(d,top,bottom,anchor,{},true);
+                resolve_attachment?223:bottom,anchor,player_supported_roots,false,refuel_frame):std::nullopt;
+            if(motion_clip && !draw)draw=player_assets.match(d,top,bottom,anchor,{},true,refuel_frame);
             if(!draw)continue;
             // Reused/ambiguous descriptors are kept native until their object
             // ownership is independently established.
@@ -667,6 +668,9 @@ private:
             }
         }
         if(authored){
+            // Pen 14 is the hull highlight. Modulate the authored detail by
+            // its live refueling value at this partial-render frontier.
+            if(draw.palette!=0xf2)draw.tint=colors[draw.palette*16+14]&0xffffff;
             draw.mask_offset=player_visibility.size();player_draws.push_back(draw);
             player_visibility.insert(player_visibility.end(),visibility.begin(),visibility.end());
         } else {

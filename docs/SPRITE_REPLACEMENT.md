@@ -215,6 +215,12 @@ sprite ownership masks, including priority relative to HD enemy aircraft.
 
 ## HD tanker and carrier
 
+**Player Aircraft → HD F-14** also covers the refueling airframe. The
+refueling handler selects ten roots already in the F-14 pack. The renderer
+uses the published frame, including its bank and distance record, and reads
+the live hull highlight to shade the HD art for the three alternate
+palettes. **Refueling Tanker** continues to control the tanker and boom art.
+
 In **Settings → Graphics → Sprite Replacements**, enable **Refueling Tanker**
 or **Aircraft Carrier** independently. Both default to **Original**.
 
