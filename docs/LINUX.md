@@ -1,9 +1,12 @@
 # Linux x86-64 / ARM64 previews
 
-[Preview 8 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
-include x86-64 and ARM64 game packages, the bundled Vulkan Slang runtime,
-matching source archives and SHA-256 files. The dated Preview 7 validation
-below describes the original Linux delivery.
+The Steam Deck and Linux x86-64 package is available in
+[Preview 9](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.9).
+The Linux ARM64 package is available in
+[Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8).
+Each includes the bundled Vulkan Slang runtime and release downloads for the matching
+sources and SHA-256 files. The dated Preview 7 validation below describes the
+original Linux delivery.
 
 The x86-64 Linux packaging workflow targets Valve's Steam Linux Runtime 3 **sniper**
 SDK, not the build host's Ubuntu libraries. The pinned SDK is
@@ -83,6 +86,14 @@ bounded longer run. Retain all fixtures and mutation logs. The mutation tools
 accept `--compiler`, `--sdl-prefix` and `--vulkan-include` when the SDK driver
 cannot present and a host compiler must build probes against the SDK-built SDL.
 Record that compiler separately from the release compiler.
+
+## Build on GitHub Actions
+
+Dispatch the [Linux Steam Deck preview workflow](../.github/workflows/linux-steamdeck.yml)
+with the release label. The Ubuntu x86-64 runner builds and packages inside the
+pinned sniper SDK, verifies archive and file checksums, and starts the extracted
+launcher with an intentionally missing ROM ZIP. Download the game, source archive
+and checksum files from the `linux-x86_64-steamdeck` workflow artifact.
 
 ## Build on an x86-64 Linux host
 

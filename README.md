@@ -16,10 +16,10 @@ See [LICENSE.txt](LICENSE.txt) and [third-party notices](docs/THIRD-PARTY-NOTICE
 
 **Preview 9** includes optional HD sprites, custom stages and the revised
 Android touch layout. [Downloads and release notes](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.9).
-Available for Apple Silicon on macOS 26+, Android ARM64, and an **unsigned
-experimental Windows x64 base** with a separate artwork and custom-stage
-download. [Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
-continues to provide the Linux x86-64 and ARM64 packages.
+Available for Apple Silicon on macOS 26+, Android ARM64, Linux x86-64 / Steam
+Deck, and an **unsigned experimental Windows x64 base** with a separate
+artwork and custom-stage download. The Linux ARM64 package is available in
+[Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8).
 
 ## Current state
 
@@ -59,13 +59,14 @@ and sustained peak-load performance remain open.
 
 ## Linux and Steam Deck
 
-[Linux Preview 8 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
-include separate ROM-free x86-64 and ARM64 packages and checksums. SDL3/OpenAL and the Vulkan Slang runtime are bundled. The source repository is public; exact source commits and dependency source links accompany the packages.
+The Linux previews include ROM-free game packages and checksums. SDL3/OpenAL and
+the Vulkan Slang runtime are bundled. Exact source commits and dependency source
+links accompany the packages.
 
 | Platform | Download |
 | --- | --- |
-| x86-64 / Steam Deck | [Linux x86-64](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.8/AfterBurner2-v0.1.0-preview.8-Linux-x86_64-SteamDeck-preview.tar.gz) |
-| ARM64 desktop | [Linux ARM64](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.8/AfterBurner2-v0.1.0-preview.8-Linux-arm64-preview.tar.gz) |
+| x86-64 / Steam Deck | [Preview 9](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.9/AfterBurner2-v0.1.0-preview.9-Linux-x86_64-SteamDeck-preview.tar.gz) |
+| ARM64 desktop | [Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.8/AfterBurner2-v0.1.0-preview.8-Linux-arm64-preview.tar.gz) |
 
 Extract the game and run `Launch.sh`. For Steam Deck, add the x86-64 `Launch.sh`
 as a Non-Steam Game and use a Gamepad template; first-run settings use
