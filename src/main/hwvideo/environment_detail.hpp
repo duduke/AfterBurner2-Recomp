@@ -296,8 +296,8 @@ public:
             const float depth=std::max(0.f,distance);
             const float u=tangent*(.72f+25.f/(depth+24.f))+float(camera_x)*.0625f;
             const float v=depth*1.5f-float(frame&255u);
-            const float near=std::clamp(depth/42.f,.28f,1.f);
-            return shade(color,art->ground.sample(u,v,true)*near*1.22f);
+            const float detail_strength=std::clamp(depth/42.f,.28f,1.f);
+            return shade(color,art->ground.sample(u,v,true)*detail_strength*1.22f);
         }
         if(distance>=0.f)return color;
         const auto sky=shade(color,art->sky.sample(256.f+tangent*.9f,-distance*1.9f)*.94f);
