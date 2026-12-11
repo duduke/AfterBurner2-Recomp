@@ -37,7 +37,7 @@ jobs:
           docker pull "$AB2_SDK"
       - name: Build, package and smoke test in Steam Linux Runtime 3
         run: |
-          docker run --rm --user "$(id -u):$(id -g)" \
+          docker run --rm --interactive --user "$(id -u):$(id -g)" \
             --env HOME=/tmp --env AB2_JOBS=4 --env AB2_RELEASE_LABEL \
             --volume "$PWD:/work" --workdir /work "$AB2_SDK" bash -se <<'SDK'
           sh tools/build_linux.sh --rom-free
