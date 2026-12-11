@@ -11490,9 +11490,9 @@ width equal to pitch times eight; other layouts are deliberately unsupported.
 The opt-in `WideScene` branch omits only the accepted descriptor from its passive
 underlay and publishes a rectangle plus native-coordinate per-clip visibility.
 Native tile/text priority and later raw sprite coverage clip the authored art.
-Later shadow or enabled translucent-effect overlap retains the native aircraft
-for that clip, since fullcolor art has no categorical effect palette and a
-post-composition HD draw cannot supply the underlay for earlier alpha blending.
+The initial renderer retained the native aircraft on overlap with a later
+shadow or translucent effect. The [later effects pass](#effects-over-the-hd-f-14-2026-12-11)
+now composites translucent effects over the HD artwork.
 Detached HUD keeps priority-3 aircraft native as well: authored aircraft holes
 and glyph coverage can differ from the original HUD's native ownership mask,
 including a custom replacement of an originally blank glyph. The observed
@@ -16836,6 +16836,14 @@ before replacing a descriptor. The SDL presentation checks exercise all
 each carrier distance. Real-ROM refueling drew both wings and the deployed
 boom, and the native Stage 23 landing drew both `$19C80` and `$19C70`.
 
+During close carrier passes, Sub `$8A2/$942` can shift the descriptor's source
+start as it clips the enlarged hull. The HD renderer validates the shifted
+offset against the published frame and uses the projection before clipping
+to register the artwork. Native sprite order and viewport cropping still
+govern the draw. The Stage 1 takeoff replay recovered all 30 clipped carrier
+frames in both 4:3 and widescreen. Stage 23 retained the HD hull through the
+landing and the display blanking transition.
+
 
 ### HD ground crew and service vehicles (2026-12-06)
 
@@ -17187,3 +17195,39 @@ runs matched native RGB, sound samples and frame times. The presentation
 regression compares both bank directions, all five distance offsets and
 the original palette table entries. The airframe and tanker remain
 independently selectable. Local evidence is under `build/f14-refuel-hd/`.
+
+### HD F-14 recovery airframe (2026-12-11)
+
+The `$964C` recovery producer selects an intact F-14 pose from the normal
+`$28C94` tables. The passive sprite observer retains its exact frame and
+unclipped origin through the Sub CPU's source clipping and halfway blit. The
+renderer admits the clipped source offset for that producer and masks the HD
+draw against the visible viewport and native layer priorities. The native
+`$9576` entry suspends the player flame objects until recovery completes, so
+the recovery draw skips nozzle pairing during that interval.
+
+### Detailed F-14 during carrier launch (2026-12-11)
+
+The observer identifies the carrier airframe at `$108D6`, independently of
+the separate `$10936` companion. The airframe uses three existing Super Tomcat
+poses, all five LODs and the five palette selections from `$109DE`. Art stays
+under the HD F-14 option. A missing exhaust pair during ordinary flight now
+preserves the HD airframe and leaves the flame in the regular sprite layer.
+Real-ROM checks exercised carrier launch, refueling and Stage 7 recovery
+using the 22-pose Antigravity pack. Stage 7 also replayed the bank changes
+that previously dropped the HD airframe while pairing exhaust. The player
+presentation regression matched native RGB, PCM and time for 3,000 frames.
+
+### Effects over the HD F-14 (2026-12-11)
+
+For an authored F-14 draw, native translucent fragments in later sprite slots
+keep their order and opacity in a premultiplied pass above the aircraft. The
+ordinary world plane retains the underlay. Later HD translucent sprites are
+drawn over the aircraft in sprite-slot order, and attached exhaust follows its
+registered nozzles. Opaque occlusion, HUD priority, and hardware palette shadow
+composition retain their existing rules. The effect pass shares the world
+camera transform and overlapping effects prevent independent aircraft motion.
+Real-ROM flights in Stages 1, 7 and 8 exercised the overlap paths. In the
+Stage 7 paired run the renderer recorded 135 frames with native effects over
+the HD plane and 131 with HD effects over it. Both runs matched the native
+RGB, PCM and tick stream with HD F-14 disabled.

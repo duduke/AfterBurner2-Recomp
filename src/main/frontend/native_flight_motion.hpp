@@ -55,22 +55,34 @@ public:
     void draw(SDL_Renderer* renderer,std::span<const uint32_t> pixels,unsigned width,uint64_t frame,
             const Presentation::FlightMotion& motion){
         if(pixels.empty())return;
-        if(!texture){
-            texture.reset(SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,320,224));
-            if(!texture || !SDL_SetTextureBlendMode(texture.get(),SDL_BLENDMODE_BLEND) ||
-                !SDL_SetTextureScaleMode(texture.get(),SDL_SCALEMODE_NEAREST))throw std::runtime_error(SDL_GetError());
-        }
-        if(!uploaded || last_frame!=frame){
-            if(!SDL_UpdateTexture(texture.get(),nullptr,pixels.data(),320*4))throw std::runtime_error(SDL_GetError());
-            last_frame=frame;uploaded=true;
-        }
+        upload(renderer,pixels,320,frame,SDL_BLENDMODE_BLEND);
         const SDL_FRect destination{(width-320)*.5f+motion.aircraft_x,motion.aircraft_y,320,224};
         if(!SDL_RenderTexture(renderer,texture.get(),nullptr,&destination))throw std::runtime_error(SDL_GetError());
     }
+    void draw_effects(SDL_Renderer* renderer,std::span<const uint32_t> pixels,unsigned width,uint64_t frame,
+            const Presentation::CameraPose& camera,const Presentation::FlightMotion& motion){
+        if(pixels.empty())return;
+        upload(renderer,pixels,width,frame,SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+        if(!draw_camera(renderer,texture.get(),width,camera,motion))throw std::runtime_error(SDL_GetError());
+    }
 private:
+    void upload(SDL_Renderer* renderer,std::span<const uint32_t> pixels,unsigned width,uint64_t frame,SDL_BlendMode blend){
+        if(!texture || texture_width!=width || texture_blend!=blend){
+            texture.reset(SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,width,224));
+            if(!texture || !SDL_SetTextureBlendMode(texture.get(),blend) ||
+               !SDL_SetTextureScaleMode(texture.get(),SDL_SCALEMODE_NEAREST))throw std::runtime_error(SDL_GetError());
+            texture_width=width;texture_blend=blend;uploaded=false;
+        }
+        if(!uploaded || last_frame!=frame){
+            if(!SDL_UpdateTexture(texture.get(),nullptr,pixels.data(),width*4))throw std::runtime_error(SDL_GetError());
+            last_frame=frame;uploaded=true;
+        }
+    }
     struct Delete {void operator()(SDL_Texture* value)const{SDL_DestroyTexture(value);}};
     std::unique_ptr<SDL_Texture,Delete> texture;
     uint64_t last_frame{};
+    unsigned texture_width{};
+    SDL_BlendMode texture_blend{};
     bool uploaded{};
 };
 

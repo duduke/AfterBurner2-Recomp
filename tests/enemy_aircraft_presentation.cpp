@@ -220,6 +220,25 @@ void check_rearm(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
                 }
             }
         }
+        if(!tanker){
+            constexpr unsigned frame=0x19c70;
+            constexpr int left=-196,anchor=-60;
+            constexpr unsigned zoom=173;
+            auto words=descriptor(rom,frame,false,false,false,false,rearm_palette(frame));
+            words[1]+=6;
+            words[2]=uint16_t((words[2]&0xfe00)|(190+anchor));
+            words[3]=uint16_t(0x1000|zoom);
+            words[4]=uint16_t(0xe000|zoom);
+            const auto draw=catalog.match(words,0,223,anchor,pack.supported_art(),
+                Presentation::SpriteOwner::object,frame,{},false,left);
+            require(draw && draw->x==left && draw->frame_address==frame &&
+                draw->width==(240*512+zoom-1)/zoom,"clipped carrier lost its full HD registration");
+            require(!catalog.match(words,0,223,anchor,pack.supported_art(),
+                Presentation::SpriteOwner::object,frame),"clipped carrier matched without its projection");
+            ++words[1];
+            require(!catalog.match(words,0,223,anchor,pack.supported_art(),
+                Presentation::SpriteOwner::object,frame,{},false,left),"clipped carrier accepted an unrelated source word");
+        }
         check_textures(renderer,screen,pack,rom,catalog,rearm_palette);
     }
     require(frames.size()==17,"expected all 17 rearm frames");

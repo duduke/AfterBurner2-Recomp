@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.1.0-preview.9 — HD aircraft and custom stages (2026-12-11)
+
+- Optional HD sprite replacements cover the F-14 and its exhaust, enemy
+  aircraft, scenery, service vehicles, weapons, the HUD and arcade overlays.
+  The detailed F-14 stays visible through carrier launch, refueling, recovery
+  and overlapping translucent effects. The HD carrier stays visible during
+  close passes at takeoff and landing.
+- Custom stages include tanker, canyon, storm, boss and carrier scenarios.
+  The macOS package includes the bundled examples. Custom stage packs can
+  also be loaded separately.
+- The Mac frontend offers an optional 1440p/120 Hz presentation mode with
+  aircraft and camera interpolation. Arcade timing stays unchanged.
+- Android ARM64 includes the revised touch layout and uses a debug-signed APK.
+  The Mac build targets Apple Silicon on macOS 26+ and is ad-hoc signed.
+
+Supply your own arcade ROMs. Arcade timing, native RGB and PCM were compared
+in real-ROM replays, with additional carrier, aircraft and effect checks.
+
 ## v0.1.0-preview.8 — Haptics and object audio (2026-11-05)
 
 ### Android refresh (2026-11-07)

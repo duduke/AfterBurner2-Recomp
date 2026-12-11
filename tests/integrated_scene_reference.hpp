@@ -22,6 +22,11 @@ static void same_view(Presentation::WideScene::View a,Presentation::WideScene::V
     for(size_t i=0;i<a.hud.clips.size();++i){const auto& x=a.hud.clips[i];const auto& y=b.hud.clips[i];
         require(x.top==y.top&&x.bottom==y.bottom&&x.entries==y.entries&&x.colors==y.colors,"live HUD clip differs");}
     same(a.player.visibility,b.player.visibility,"live aircraft visibility differs");
+    same(a.player_effects,b.player_effects,"live aircraft effect overlay differs");
+    same(a.enemies_above_player.visibility,b.enemies_above_player.visibility,"live HD effect ownership differs");
+    require(a.enemies_above_player.draws.size()==b.enemies_above_player.draws.size(),"live HD effect count differs");
+    for(size_t i=0;i<a.enemies_above_player.draws.size();++i)
+        require(geometry(a.enemies_above_player.draws[i])==geometry(b.enemies_above_player.draws[i]),"live HD effect geometry differs");
     require(a.player.draws.size()==b.player.draws.size(),"live aircraft draw count differs");
     for(size_t i=0;i<a.player.draws.size();++i)require(geometry(a.player.draws[i])==geometry(b.player.draws[i]),"live aircraft geometry differs");
 }

@@ -11,7 +11,13 @@
 namespace Presentation {
 
 // Selected at the request producer, before the Sub CPU discards the owner.
-enum class SpriteOwner : uint8_t { unknown, object, missile_trail, missile_shadow, target_lock, player_damage, player_debris, player_shadow, radar_marker, player_refuel };
+enum class SpriteOwner : uint8_t { unknown, object, missile_trail, missile_shadow, target_lock, player_damage, player_debris, player_shadow, radar_marker, player_refuel, player_recovery, player_carrier };
+
+struct SpriteIdentity {
+    SpriteOwner owner{};
+    unsigned frame{};
+    int uncropped_left=INT32_MIN, uncropped_bottom=INT32_MIN;
+};
 
 inline bool player_crash_art(SpriteOwner owner) {
     return owner==SpriteOwner::player_damage || owner==SpriteOwner::player_debris;

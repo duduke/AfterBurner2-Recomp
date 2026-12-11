@@ -221,7 +221,10 @@ class WideVisibility {
             b.submitted=submitted[requests];
             for(unsigned i=0;i<b.full.size();++i){auto& full=b.full[i];const unsigned offset=word(full.bytes,14);auto q=region(h,(requests|0x200000)+offset,16);
                 if(!full.recovered){b.half[i]={};continue;}
-                WideSpriteProjection::Result value{full.bytes,full.x,0};auto half=WideSpriteProjection::halfway(value,q);b.half[i]={half.descriptor,half.x,full.depth,true,1,full.identity};}
+                WideSpriteProjection::Result value{full.bytes,full.x,0,full.identity.uncropped_left,full.identity.uncropped_bottom};
+                auto half=WideSpriteProjection::halfway(value,q);
+                b.half[i]={half.descriptor,half.x,full.depth,true,1,
+                    {full.identity.owner,full.identity.frame,half.uncropped_left,half.uncropped_bottom}};}
             return;
         }
         b={};b.extras=pending[requests];b.submitted=submitted[requests];
@@ -240,10 +243,12 @@ class WideVisibility {
         auto q=region(h,r.a[5]|0x200000,16);auto result=projector.project(q,shared,{rom.subcpu.rom,rom.subcpu.length},margin);
         result.descriptor[14]=region(h,r.a[4]|0x200000,16)[14];result.descriptor[15]=region(h,r.a[4]|0x200000,16)[15];
         auto& b=banks[sorted];b.full.resize(slot+1);b.half.resize(slot+1);
-        const SpriteIdentity identity{SpriteOwner::unknown,distance_frame(q)};
+        const unsigned frame=distance_frame(q);
+        const SpriteIdentity identity{SpriteOwner::unknown,frame,result.uncropped_left,result.uncropped_bottom};
         b.full[slot]={result.descriptor,result.x,q[2],true,1,identity};
         auto half=WideSpriteProjection::halfway(result,q);
-        b.half[slot]={half.descriptor,half.x,q[2],true,1,identity};
+        b.half[slot]={half.descriptor,half.x,q[2],true,1,
+            {identity.owner,frame,half.uncropped_left,half.uncropped_bottom}};
     }
     static SpriteOwner owner(const Submission& s){
         const auto handler=longword(s.data,16)&0xffffff;
@@ -255,6 +260,8 @@ class WideVisibility {
         if(handler==0xf766)return SpriteOwner::player_debris;
         if(handler==0x9c9e)return SpriteOwner::player_shadow;
         if(handler==0x16236)return SpriteOwner::player_refuel;
+        if(handler==0x964c)return SpriteOwner::player_recovery;
+        if(handler==0x108d6)return SpriteOwner::player_carrier;
         return SpriteOwner::object;
     }
     void latch(const Host& h){
@@ -269,7 +276,7 @@ class WideVisibility {
             if(i<bank.full.size()&&bank.full[i].recovered){
                 const unsigned index=word(bank.full[i].bytes,14)/16;
                 if(index<represented.size()){
-                    identities[i]=bank.full[i].identity;
+                    identities[i]=projected[i].recovered?projected[i].identity:bank.full[i].identity;
                     if(sources[index])identities[i].owner=owner(*sources[index]);
                     if(represented[index])continue;
                     represented[index]=true;

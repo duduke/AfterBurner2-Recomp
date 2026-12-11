@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hwvideo/projectile_art.hpp"
 #include <algorithm>
 #include <array>
 #include <bitset>
@@ -108,37 +109,59 @@ public:
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d,
             unsigned top,unsigned bottom,int anchor=INT32_MIN,
-            std::span<const unsigned> supported_roots={},bool all_roots=false,unsigned refuel_frame=0)const {
+            std::span<const unsigned> supported_roots={},bool all_roots=false,SpriteIdentity identity={})const {
         const unsigned palette=d[6]&255;
-        if((d[0]&0xd000) || (palette!=0xf2 && !(refuel_frame && refuel_palettes[palette])) ||
+        const bool refuel=identity.owner==SpriteOwner::player_refuel;
+        const bool recovery=identity.owner==SpriteOwner::player_recovery;
+        const bool carrier=identity.owner==SpriteOwner::player_carrier;
+        // $109DE selects $B3..$B6 and $06 for the carrier airframe.
+        const bool carrier_palette=palette==0x06 || (palette>=0xb3 && palette<=0xb6);
+        const bool valid_palette=carrier?carrier_palette:palette==0xf2 || (refuel && refuel_palettes[palette]);
+        if((d[0]&0xd000) || !valid_palette ||
            (d[3]&0xc800) || (d[4]&0x0800) ||
             top>bottom || bottom>=224)return {};
         const int pitch=int16_t((d[2]>>1)|((d[4]&0x1000)<<3))>>8;
         const bool backwards=(d[4]&0x4000)==0,negative_pitch=pitch<0;
         std::optional<PlayerAircraftDraw> candidate;
         for(const auto& frame:frames){
-            if(refuel_frame && frame.address!=refuel_frame)continue;
+            if((refuel || recovery || carrier) && frame.address!=identity.frame)continue;
+            // The carrier's state selector at $10A46 uses these three roots.
+            if(carrier && frame.root!=0x100a0 && frame.root!=0x100f0 && frame.root!=0x10140)continue;
             if(!all_roots && (supported_roots.empty()?frame.root!=0x100a0:
                 std::find(supported_roots.begin(),supported_roots.end(),frame.root)==supported_roots.end()))continue;
             if(((d[0]>>9)&7)!=frame.bank || unsigned(pitch<0?-pitch:pitch)!=frame.pitch)continue;
             const unsigned start=uint16_t(frame.offset+(backwards?frame.pitch-1:0)+(negative_pitch?frame.reverse:0));
-            // Adjusted offscreen source starts are not yet mapped to authored
-            // art. Retain the original descriptor rather than guessing a crop.
-            if(d[1]!=start)continue;
             const unsigned hz=std::max(64u,unsigned(d[4]&2047)),vz=std::max(64u,unsigned(d[3]&2047));
             const unsigned rows=(d[5]&4095)+1;
-            if(((rows-1)*vz>>9)>=frame.height)return {};
             const unsigned width=(frame.width*512+hz-1)/hz,height=(frame.height*512+vz-1)/vz;
             const bool leftwards=(d[4]&0x2000)==0,upwards=(d[4]&0x8000)==0;
             int x=d[2]&511;if(x<128&&leftwards)x+=512;x-=190;
-            if(anchor!=INT32_MIN && anchor!=x)return {};
+            if(anchor!=INT32_MIN && anchor!=x){
+                if(!recovery || ((anchor+190)&511)!=(d[2]&511))return {};
+                x=anchor;
+            }
             const int y=int(d[0]&511)-256,first=upwards?y-int(rows)+1:y,last=upwards?y:y+int(rows)-1;
+            int art_x=leftwards?x-int(width)+1:x,art_y=upwards?y-int(height)+1:y;
+            // The recovery jet can span the screen. Sub $8A2 and $942
+            // advance the native source start as they clip its edges.
+            // Use the airframe's observed pre-clip projection for the art.
+            const bool clipped_left=recovery && !leftwards &&
+                identity.uncropped_left!=INT32_MIN && identity.uncropped_left<art_x;
+            const bool clipped_bottom=recovery && upwards &&
+                identity.uncropped_bottom!=INT32_MIN && identity.uncropped_bottom>y;
+            const unsigned skipped_words=clipped_left?((x-identity.uncropped_left)/8*hz+511)/512:0;
+            const unsigned skipped_rows=clipped_bottom?((identity.uncropped_bottom-y)*vz+511)/512:0;
+            const unsigned row_start=start-skipped_rows*frame.pitch;
+            if(d[1]!=uint16_t(row_start+skipped_words) && d[1]!=uint16_t(row_start-skipped_words))continue;
+            if(((rows-1)*vz>>9)>=frame.height)return {};
+            if(clipped_left)art_x=identity.uncropped_left;
+            if(clipped_bottom)art_y=identity.uncropped_bottom-int(height)+1;
             const int clip_top=std::max(int(top),first),clip_bottom=std::min(int(bottom),last);
             if(clip_top>clip_bottom)return {};
             // Aliased source records cannot identify one authored pose safely.
             if(candidate)return {};
             candidate=PlayerAircraftDraw{frame.address,frame.width,frame.height,
-                leftwards?x-int(width)+1:x,upwards?y-int(height)+1:y,width,height,
+                art_x,art_y,width,height,
                 unsigned(clip_top),unsigned(clip_bottom),backwards!=leftwards,negative_pitch!=upwards,0,frame.root};
             candidate->palette=uint8_t(palette);
         }

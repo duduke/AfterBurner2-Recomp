@@ -87,10 +87,20 @@ def check_apk(apk):
             lower = name.lower()
             if lower.startswith(('assets/roms/', 'assets/oracle/')) or lower.endswith(('.zip', '.bin', '.rom', '.keystore', '.jks')):
                 raise RuntimeError(f'Unexpected private/binary asset: {name}')
-        # Only approved notices and generated source identity are packaged as assets.
+        # Mirror prepareAircraft's allowlist and verify the distributed bytes.
+        art = ROOT / 'assets'
+        replacements = set((art / 'player-aircraft/antigravity-f14-v1').glob('*.aircraft'))
+        replacements.update((art / 'player-aircraft/antigravity-f14-v1').glob('*.png'))
+        for directory in ('enemy-aircraft', 'ground-targets', 'projectile-effects', 'rearm', 'ground-service', 'scenery'):
+            replacements.update((art / directory).rglob('*.aircraft'))
+            replacements.update((art / directory).glob('**/art/*.png'))
+        expected = {'assets/' + path.relative_to(ROOT).as_posix(): path for path in replacements}
         if any(n.startswith('assets/') and not (n.startswith('assets/LICENSES/') or n in
-               {'assets/LICENSE.txt', 'assets/docs/THIRD-PARTY-NOTICES.md', 'assets/build-identity.json'}) for n in names):
+               {'assets/LICENSE.txt', 'assets/docs/THIRD-PARTY-NOTICES.md', 'assets/build-identity.json'} or n in expected) for n in names):
             raise RuntimeError('Unexpected APK asset outside the packaging allowlist')
+        for name, path in expected.items():
+            if name not in names or archive.read(name) != path.read_bytes():
+                raise RuntimeError(f'APK art missing or out of date: {name}')
     build_tools = SDK / 'build-tools/35.0.0'
     run([build_tools/'zipalign', '-c', '-P', '16', '4', apk])
     run([build_tools/'apksigner', 'verify', apk], env=environment())

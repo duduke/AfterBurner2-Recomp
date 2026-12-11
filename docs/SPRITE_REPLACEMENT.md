@@ -141,6 +141,10 @@ cannot represent a widescreen overhang without losing underlying margin pixels.
 
 Open **Settings → Graphics → Sprite Replacements** to choose **Original** or
 **HD F-14** for the player and select **Original** or one bundled enemy pack.
+**HD F-14** loads the detailed Antigravity artwork for all 22 intact poses.
+Enabled clouds, trails, explosions and flames blend over the HD aircraft
+when their sprite order places them in front.
+**F-14 Damage & Crash** controls the matching damage, tumble and breakup art.
 Set **Ground Targets** to **HD** to replace the scoring ground targets.
 This setting can be used alongside any enemy aircraft pack. The choices apply
 when you resume and are saved in the frontend settings. A command-line aircraft
@@ -213,9 +217,17 @@ bounds. Each family shares a single HD texture across its five records. The
 pack uses the descriptor's zoom, anchor and reflections and the existing
 sprite ownership masks, including priority relative to HD enemy aircraft.
 
+## F-14 recovery after a crash
+
+**Player Aircraft → HD F-14** covers the airframe as it returns from below
+the screen. It uses the existing pose art and keeps the native zoom, sprite
+priority, and HUD layering as the enlarged jet crosses the viewport edges.
+
 ## HD tanker and carrier
 
-**Player Aircraft → HD F-14** also covers the refueling airframe. The
+**Player Aircraft → HD F-14** uses the detailed Super Tomcat art for the
+carrier launch and the refueling airframe. The carrier uses three poses from
+the flight pack and shades them with the live palette's hull highlight. The
 refueling handler selects ten roots already in the F-14 pack. The renderer
 uses the published frame, including its bank and distance record, and reads
 the live hull highlight to shade the HD art for the three alternate
@@ -233,7 +245,8 @@ The [carrier pack](../assets/rearm/antigravity-v1/carrier.aircraft)
 uses one HD hull texture registered to all five arcade distance frames.
 The 1920×944 carrier artwork adds weathered deck plating, cable anchors,
 catwalks, bridge glazing, radar bracing, and hull vents. Its transparent
-bounds and all five native pivots retain the previous registration.
+bounds and all five native pivots retain the previous registration. Close
+passes use the same HD texture when the hull is clipped by the viewport.
 These options apply to the arcade sprites, including stages that reuse them.
 Custom-stage packages can also supply their own deck artwork.
 

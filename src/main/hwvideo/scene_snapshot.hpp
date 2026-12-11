@@ -8,7 +8,6 @@
 #include <stdexcept>
 
 namespace Presentation {
-struct SpriteIdentity {SpriteOwner owner{};unsigned frame{};};
 struct WideDescriptor {std::array<uint8_t,16> bytes{};int x=INT32_MIN;unsigned depth{};bool recovered{};unsigned kind{};SpriteIdentity identity{};};
 // Immutable inputs at a native partial-render frontier, before sprite feedback.
 // Runtime ROM assets stay external; no CPU/bus reads are performed here.

@@ -36,6 +36,8 @@ public:
         bool exhaust_aligned{};
         PlayerAircraftScene enemies,hd_exhaust;
         std::span<const ScoreboardDraw> scoreboard;
+        std::span<const uint32_t> player_effects;
+        PlayerAircraftScene enemies_above_player;
     };
     explicit WideScene(const Roms& rom,unsigned width=398):w(width),margin((width-320)/2),
         road(0x1700,0x1720,0x1780,-166),palette(8192),
@@ -53,6 +55,7 @@ public:
         for(auto& r:row_fragments)r.clear();row_heads.assign(w*224,UINT32_MAX);heads.assign(w*224,UINT32_MAX);seen.fill(false);
         fragments.clear();hud_clips.clear();hud_raw.clear();hud_occlusion_pixels.clear();
         player_draws.clear();player_visibility.clear();clear_enemies();player_bank.clear();
+        player_effect_pixels.clear();player_effect_heads.clear();
         reset_motion();
         scoreboard.clear();
         last_frame=0;last_ns=0;loaded_tile_gen=loaded_palette_gen=0;ready=false;primary_frame_open=false;
@@ -144,7 +147,8 @@ public:
         if(motion_blocked)flight.aircraft.present=false;
         return {w,224,margin,background,sprites,heads,protection,fragments,ready,ground_indices,
             {hud_clips,hud_occlusion_pixels},{player_draws,player_visibility},flight,original_aircraft,attached_exhaust,exhaust_aligned,
-            {enemy_draws,enemy_visibility,enemy_row_tints},{exhaust_draws,enemy_visibility},scoreboard.view()};
+            {enemy_draws,enemy_visibility,enemy_row_tints},{exhaust_draws,enemy_visibility},scoreboard.view(),
+            player_effect_pixels,{above_player_draws,enemy_visibility,enemy_row_tints}};
     }
     void profile_scene(bool enabled){profile_enabled=enabled;}
     const std::array<double,4>& profile_counters()const{return profile_costs;}
@@ -168,12 +172,15 @@ private:
     std::vector<uint8_t> hud_occlusion_pixels;
     std::vector<PlayerAircraftDraw> player_draws;
     std::vector<uint8_t> player_visibility,player_bank;
+    std::optional<unsigned> player_slot;
+    std::vector<uint32_t> player_effect_pixels,player_effect_heads;
+    std::vector<unsigned> player_effect_cells;
     std::vector<SpriteArtSelection> enemy_selections;
-    std::vector<PlayerAircraftDraw> enemy_draws,exhaust_draws;
+    std::vector<PlayerAircraftDraw> enemy_draws,exhaust_draws,above_player_draws;
     std::vector<uint8_t> enemy_visibility;
     std::vector<uint32_t> enemy_row_tints;
     std::vector<int> enemy_slots,debris_slots,front_native;
-    void clear_enemies(){enemy_draws.clear();exhaust_draws.clear();enemy_visibility.clear();enemy_row_tints.clear();}
+    void clear_enemies(){enemy_draws.clear();exhaust_draws.clear();above_player_draws.clear();enemy_visibility.clear();enemy_row_tints.clear();}
     bool player_enabled{};
     unsigned player_translucent_effects{};
     std::vector<unsigned> player_supported_roots;
@@ -202,6 +209,8 @@ private:
     static uint32_t argb(RGB888 p){return 0xff000000|uint32_t(p.r)<<16|uint32_t(p.g)<<8|p.b;}
     void reset_motion(){camera={};camera_rows=0;aircraft={};motion_blocked=false;original_aircraft.clear();attached_exhaust.clear();exhaust_aligned=false;}
     void begin_layers(bool original_hud){
+        player_effect_pixels.clear();
+        player_effect_heads.clear();
         scoreboard.clear();
         if(!original_hud || motion_enabled || arcade_text_art.any() || gameplay_hud_art.any()){
             hud_raw.resize(320*224,0xffff);hud_occlusion_pixels.resize(320*224,2);
@@ -212,6 +221,8 @@ private:
     void draw(const SceneClip& c,bool corrected,bool extend_visibility,bool original_hud,const SceneClip* prev,
             const Screen::ViewportLayers* primary,bool keyed_sky){
         auto phase_started=profile_stamp();
+        player_slot.reset();
+        player_effect_cells.clear();
         const bool bake_hud=original_hud && !motion_enabled;
         const bool hd_scoreboard=scoreboard.active(c.mode);
         projected.clear();anchors.clear();exhaust_shifts.clear();exhaust_detached=false;hd_exhaust_pair.reset();std::span<const uint8_t> bank=c.sprites;
@@ -349,7 +360,6 @@ private:
                     return;
                 }
             }
-            raw[i]=word;
             if(kind==Effect::afterburner&&!boost)kind=Effect::opaque;
             const bool visible=(1<<((word>>12)&3))>priority[i];
             const bool shadow=visible && (word&0x400f)==0x400a;
@@ -376,17 +386,27 @@ private:
                 else if(!shadow && id.frame>=0x15f60 && id.frame<=0x16180)
                     color=environment.water_color(color,i);
             }
-            append_fragment(row_fragments[y],row_heads[i],{color,UINT32_MAX,uint32_t(!visible?Effect::background:shadow?Effect::shadow:kind),word});
+            const Fragment fragment{color,UINT32_MAX,uint32_t(!visible?Effect::background:shadow?Effect::shadow:kind),word};
+            if(visible && !shadow && player_slot && slot>*player_slot && translucent(kind) && player_owns(x,y)){
+                if(player_effect_heads.empty())player_effect_heads.resize(w*224,UINT32_MAX);
+                if(player_effect_heads[i]==UINT32_MAX)player_effect_cells.push_back(i);
+                append_fragment(row_fragments[y],player_effect_heads[i],fragment);
+                // The completed world plane retains the sprites and ground
+                // below the aircraft. Replay the later effect over its HD art.
+            }else{
+                raw[i]=word;
+                append_fragment(row_fragments[y],row_heads[i],fragment);
+            }
         },-int(margin),int(w-margin)-1,anchors,exhaust_shifts);
         if(hd_scoreboard)scoreboard.finish(w,c.top,c.bottom,priority,text_priority,raw,colors,palette.num_entries());
-        if(hd_exhaust_pair) {
-            // An aligned flame is painted over the already-authored aircraft
-            // and moves with it. Keep shared visibility indexed by mask offset.
-            const int first=enemy_slots[(*hd_exhaust_pair)[0].slot];
-            const int second=enemy_slots[(*hd_exhaust_pair)[1].slot];
-            for(int index:{first,second})if(index>=0)exhaust_draws.push_back(enemy_draws[index]);
-            for(int index:{second,first})if(index>=0)enemy_draws.erase(enemy_draws.begin()+index);
+        if(!player_effect_cells.empty()){
+            if(player_effect_pixels.empty())player_effect_pixels.resize(w*224);
+            for(const auto i:player_effect_cells)
+                player_effect_pixels[i]=foreground(row_fragments[i/w],player_effect_heads[i],
+                    translucent(Effect::cloud)?cloud_opacity:255,translucent(Effect::missile_trail)?112:255,nullptr,
+                    translucent(Effect::explosion)?explosion_opacity:255,translucent(Effect::afterburner)?afterburner_opacity:255);
         }
+        if(hd_enemies)order_player_effects(bank,boost);
         for(unsigned i=c.top*w;i<(c.bottom+1)*w;++i){
             background[i]=colors[indices[i]];const auto word=raw[i];
             if(surface_art)background[i]=environment.surface_color(background[i],i,indices[i],priority[i],last_frame,c.camera_x);
@@ -408,6 +428,60 @@ private:
         std::array<uint16_t,8> words{};
         for(unsigned i=0;i<words.size();++i)words[i]=uint16_t(bank[slot*16+i*2])<<8|bank[slot*16+i*2+1];
         return words;
+    }
+    bool translucent(Effect effect)const{return player_translucent_effects&(1u<<unsigned(effect));}
+    bool hd_cloud(const SceneClip& clip,std::span<const uint8_t> bank,unsigned slot)const{
+        // The third cloud family has HD opacity even where the arcade
+        // effect classifier treats its native descriptor as opaque.
+        const auto id=anchors.empty()?clip.sprite_identity[slot]:clip.extended_sprites[slot].identity;
+        if(id.frame<0x165a0 || id.frame>0x165e0)return false;
+        const auto words=sprite_words(bank,slot);
+        const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
+        const auto draw=enemy_assets.match(words,clip.top,clip.bottom,anchor,enemy_selections,id.owner,id.frame);
+        return draw && draw->root_frame_address==0x165a0;
+    }
+    bool player_owns(int x,unsigned y)const{
+        const auto& draw=player_draws.back();
+        if(y<draw.top || y>draw.bottom)return false;
+        const int left=draw.mask_width?draw.mask_x:0;
+        const unsigned width=draw.mask_width?draw.mask_width:320;
+        if(x<left || x>=left+int(width))return false;
+        return player_visibility[draw.mask_offset+(draw.mask_width?y-draw.top:y)*width+unsigned(x-left)];
+    }
+    void order_player_effects(std::span<const uint8_t> bank,bool boost){
+        // A later HD effect must also cover the jet. Keep consecutive HD
+        // sprites in slot order when moving them to the pass above it.
+        bool above=!player_effect_cells.empty();
+        if(player_slot && !above && player_translucent_effects){
+            const auto& aircraft=player_draws.back();
+            for(size_t slot=*player_slot+1;slot<enemy_slots.size();++slot){
+                if(enemy_slots[slot]<0 || attached_flame(slot))continue;
+                const auto& art=enemy_draws[enemy_slots[slot]];
+                const auto effect=assets.identify(sprite_words(bank,slot));
+                if(art.opacity<255 && (effect!=Effect::afterburner || boost) &&
+                    art.top<=aircraft.bottom && art.bottom>=aircraft.top &&
+                    art.mask_x<aircraft.x+int(aircraft.width) && art.mask_x+int(art.mask_width)>aircraft.x){
+                    above=true;break;
+                }
+            }
+        }
+        if(above)motion_blocked=true;
+        if(!above && !hd_exhaust_pair)return;
+        // Slot indices point into this clip's draw list. Visit backwards so
+        // erasing an entry cannot invalidate any remaining index.
+        const auto first_above=above_player_draws.size(),first_exhaust=exhaust_draws.size();
+        for(size_t slot=enemy_slots.size();slot-->0;){
+            if(attached_flame(slot)){
+                const int index=enemy_slots[slot];
+                if(index>=0){exhaust_draws.push_back(enemy_draws[index]);enemy_draws.erase(enemy_draws.begin()+index);}
+            }else if(above && player_slot && slot>*player_slot){
+                for(int index:{debris_slots[slot],enemy_slots[slot]})if(index>=0){
+                    above_player_draws.push_back(enemy_draws[index]);enemy_draws.erase(enemy_draws.begin()+index);
+                }
+            }
+        }
+        std::reverse(above_player_draws.begin()+first_above,above_player_draws.end());
+        std::reverse(exhaust_draws.begin()+first_exhaust,exhaust_draws.end());
     }
     const AttachedFlame* attached_flame(size_t slot)const{
         if(hd_exhaust_pair)for(const auto& flame:*hd_exhaust_pair)if(flame.slot==slot)return &flame;
@@ -462,7 +536,8 @@ private:
             const auto shift=exhaust_shifts.empty()?SpriteShift{}:exhaust_shifts[slot];
             const auto* attached=attached_flame(slot);
             auto draw=enemy_assets.match(d,attached?0:top,attached?223:bottom,
-                anchor,enemy_selections,identity.owner,identity.frame,shift);
+                anchor,enemy_selections,identity.owner,identity.frame,shift,false,
+                identity.uncropped_left,identity.uncropped_bottom);
             if(draw){
                 if(draw->overlay_palette!=OverlayPalette::none)
                     overlay_palette(*draw,bank.subspan(slot*16,16),anchors.empty()?
@@ -546,6 +621,7 @@ private:
         const unsigned top=clip.top,bottom=clip.bottom;
         const bool flight=clip.mode==0x10;
         std::optional<PlayerAircraftDraw> candidate;unsigned selected=0,priority_mark=0;
+        bool recovery_selected=false;
         // A flame can cross a partial clip below the airframe. Resolve the
         // nozzle against the complete descriptor, then clip both draws.
         const bool resolve_attachment=player_enabled && flight && hd_exhaust_enabled;
@@ -558,15 +634,15 @@ private:
                 std::any_of(enemy_selections.begin(),enemy_selections.end(),[&](const auto& art){
                     return art.matches(identity.frame,d[6]&255,true);
                 }))continue;
-            const unsigned refuel_frame=identity.owner==SpriteOwner::player_refuel?identity.frame:0;
             auto draw=player_enabled?player_assets.match(d,resolve_attachment?0:top,
-                resolve_attachment?223:bottom,anchor,player_supported_roots,false,refuel_frame):std::nullopt;
-            if(motion_clip && !draw)draw=player_assets.match(d,top,bottom,anchor,{},true,refuel_frame);
+                resolve_attachment?223:bottom,anchor,player_supported_roots,false,identity):std::nullopt;
+            if(motion_clip && !draw)draw=player_assets.match(d,top,bottom,anchor,{},true,identity);
             if(!draw)continue;
             // Reused/ambiguous descriptors are kept native until their object
             // ownership is independently established.
             if(candidate){motion_blocked|=motion_clip;return bank;}
             candidate=draw;selected=slot;priority_mark=1u<<((d[3]>>12)&3);
+            recovery_selected=identity.owner==SpriteOwner::player_recovery;
         }
         if(!candidate)return bank;
         const auto fallback=[&]{motion_blocked|=motion_clip;exhaust_shifts.clear();exhaust_detached=false;hd_exhaust_pair.reset();return bank;};
@@ -578,19 +654,21 @@ private:
         // Lower aircraft priorities remain below both text categories.
         if(!original_hud && priority_mark>4)return fallback();
         auto draw=*candidate;
-        // The adapter's ownership mask covers only the native 320 columns.
-        // Suppressing a descriptor that reaches a widescreen margin would
-        // remove pixels the HD draw cannot restore. Keep Original until a
-        // wider mask and matching frontend sampling are supported.
-        if(draw.x<0 || draw.x+int(draw.width)>320)return fallback();
-        const int left=std::max(0,draw.x),right=std::min(320,draw.x+int(draw.width));
+        const bool crosses_edge=draw.x<0 || draw.x+int(draw.width)>320;
+        const bool wide_mask=authored && recovery_selected && crosses_edge;
+        if(crosses_edge && !wide_mask)return fallback();
+        const int left=std::max(wide_mask?-int(margin):0,draw.x);
+        const int right=std::min(wide_mask?int(w-margin):320,draw.x+int(draw.width));
         if(left>=right)return fallback();
-        if(authored && flight && exhaust_lookup){
+        // $9576 disables both player flame objects until recovery completes.
+        if(authored && flight && !recovery_selected && exhaust_lookup){
             if(const auto nozzles=exhaust_lookup(draw)){
                 std::array<size_t,2> slots{};
                 bool inside_native=false;
                 const auto aligned=align_aircraft_exhaust(bank,sprite_rom,assets,anchors,*nozzles,exhaust_shifts,slots,inside_native);
-                if(aligned==ExhaustAlignment::unmatched)return fallback();
+                // Leave unmatched flames at their native position. A
+                // missing nozzle pair should only disable its own alignment.
+                if(aligned==ExhaustAlignment::unmatched)motion_blocked|=motion_clip;
                 if(aligned==ExhaustAlignment::aligned && hd_exhaust_enabled && slots[0]>selected && slots[1]>selected){
                     std::array<AttachedFlame,2> pair{};
                     bool supported=true;
@@ -622,35 +700,52 @@ private:
             return bank;
         }
         draw.top=std::max(draw.top,top);draw.bottom=std::min(draw.bottom,bottom);
-        std::array<uint8_t,320*224> visibility{};
+        if(wide_mask){draw.mask_x=left;draw.mask_width=unsigned(right-left);}
+        std::array<uint8_t,320*224> native_visibility{};
+        std::vector<uint8_t> wide_visibility;
+        std::span<uint8_t> visibility=native_visibility;
+        if(wide_mask){
+            wide_visibility.resize(draw.mask_width*(draw.bottom-draw.top+1));
+            visibility=wide_visibility;
+        }
+        const auto mask_index=[&](int x,unsigned y)->size_t{
+            return wide_mask?(y-draw.top)*draw.mask_width+unsigned(x-left):y*320+unsigned(x);
+        };
         for(unsigned y=draw.top;y<=draw.bottom;++y)for(int x=left;x<right;++x){
-            const unsigned i=y*320+unsigned(x),wide=y*w+unsigned(x)+margin;
-            visibility[i]=priority_mark>(priority[wide]|text_priority[i]);
+            const unsigned wide=y*w+unsigned(x+int(margin));
+            const unsigned text=x>=0 && x<320?text_priority[y*320+unsigned(x)]:0;
+            visibility[mask_index(x,y)]=priority_mark>(priority[wide]|text);
         }
         // A translated aircraft can cross the native ownership rectangle.
         // Check its entire allowed travel before applying a fractional offset.
         const int padding=FlightPose::aircraft_margin;
         const int clear_left=left-padding,clear_right=right+padding;
         const int clear_top=draw.y-padding,clear_bottom=draw.y+int(draw.height)+padding;
-        bool clear=motion_clip && clear_left>=0 && clear_right<=320 &&
+        bool clear=motion_clip && !wide_mask && clear_left>=0 && clear_right<=320 &&
             clear_top>=int(top) && clear_bottom<=int(bottom)+1;
         for(int y=clear_top;clear && y<clear_bottom;++y)for(int x=clear_left;x<clear_right;++x){
             const unsigned i=y*320+x,wide=y*w+x+margin;
             if(priority_mark<=(priority[wide]|text_priority[i])){clear=false;break;}
         }
         bool unsupported_effect=false;
+        unsigned effect_slot=UINT32_MAX;
+        bool slot_translucent=false;
         const auto later=bank.subspan((selected+1)*16);
         if(!later.empty())decode(later,sprite_rom,top,bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             if(attached_flame(slot+selected+1))return;
             if(clear && x>=clear_left && x<clear_right && int(y)>=clear_top && int(y)<clear_bottom)clear=false;
             if(x<left||x>=right||y<draw.top||y>draw.bottom)return;
-            const unsigned i=y*320+unsigned(x);
-            // A full-colour overlay has no hardware effects palette or later
-            // translucent-fragment pass. Retain native aircraft when either
-            // could overlap it, preserving every existing opacity option.
-            if(kind==Effect::afterburner&&!boost)kind=Effect::opaque;
-            if(visibility[i] && ((word&0x400f)==0x400a ||
-                (player_translucent_effects&(1u<<unsigned(kind)))))unsupported_effect=true;
+            const size_t i=mask_index(x,y);
+            if(slot!=effect_slot){
+                if(kind==Effect::afterburner&&!boost)kind=Effect::opaque;
+                slot_translucent=translucent(kind) || (kind==Effect::opaque && translucent(Effect::cloud) &&
+                    hd_cloud(clip,bank,slot+selected+1));
+                effect_slot=slot;
+            }
+            const bool effect=slot_translucent && (1u<<((word>>12)&3))>priority[y*w+unsigned(x+int(margin))];
+            const bool shadow=(word&0x400f)==0x400a;
+            if(visibility[i] && (shadow || (!authored && effect)))unsupported_effect=true;
+            if(authored && effect && !shadow)return;
             visibility[i]=0;
         },-int(margin),int(w-margin)-1,anchors.empty()?std::span<const int>{}:std::span<const int>(anchors).subspan(selected+1),
             exhaust_shifts.empty()?std::span<const SpriteShift>{}:std::span<const SpriteShift>(exhaust_shifts).subspan(selected+1));
@@ -668,11 +763,11 @@ private:
             }
         }
         if(authored){
-            // Pen 14 is the hull highlight. Modulate the authored detail by
-            // its live refueling value at this partial-render frontier.
+            // Use the hull highlight from the live sequence palette.
             if(draw.palette!=0xf2)draw.tint=colors[draw.palette*16+14]&0xffffff;
             draw.mask_offset=player_visibility.size();player_draws.push_back(draw);
             player_visibility.insert(player_visibility.end(),visibility.begin(),visibility.end());
+            player_slot=selected;
         } else {
             original_aircraft.resize(320*224);
             decode(bank.subspan(selected*16,16),sprite_rom,top,bottom,assets,[&](int x,unsigned y,uint16_t word,Effect){

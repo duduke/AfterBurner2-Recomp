@@ -59,6 +59,10 @@ def aircraft_asset_paths():
     )
 
 
+def custom_stage_asset_paths():
+    return run("git", "ls-tree", "-r", "--name-only", "HEAD", "--", "assets/custom_stages").splitlines()
+
+
 def checked_source(path, expected):
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
         raise SystemExit(f"Source archive checksum mismatch: {path}")
@@ -116,7 +120,8 @@ def main():
     if run("git", "status", "--porcelain", "--untracked-files=normal"):
         raise SystemExit("Commit the intended source tree before packaging")
     check_project_notices()
-    aircraft_assets = [(relative, committed_source(relative)) for relative in aircraft_asset_paths()]
+    asset_paths = (*aircraft_asset_paths(), *custom_stage_asset_paths())
+    assets = [(relative, committed_source(relative)) for relative in asset_paths]
 
     binary = ROOT / "build/afterburner2-release"
     if "arm64" not in run("file", str(binary)):
@@ -177,7 +182,7 @@ def main():
     for relative in ("roms/README.md", "roms/roms.txt", "LICENSE.txt", "COPYRIGHT.md"):
         shutil.copy2(ROOT / relative, package / relative)
     write_notices(package, sdl_license)
-    for relative, source in aircraft_assets:
+    for relative, source in assets:
         target = package / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)

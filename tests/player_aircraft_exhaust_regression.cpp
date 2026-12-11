@@ -194,6 +194,23 @@ int main(int argc,char** argv)try{
         }
     }
     require(all_flames.size()==90,"The two phases and all LODs did not exercise every HD frame");
+    // One visible flame stays in the regular layer while the neutral
+    // airframe keeps its HD draw and stops independent interpolation.
+    const auto neutral=descriptor(sub.data(),0x100a0,false,0xf2);
+    const unsigned neutral_flames=pointer(main.data(),0x29018+2*4);
+    auto flame=descriptor(sub.data(),pointer(main.data(),neutral_flames),false,0x80);
+    place(flame,raster(flame,sprites,effects),aircraft.exhaust(*match(0x100a0,false))->front().native);
+    std::copy(neutral.begin(),neutral.end(),clip.sprites.begin());
+    std::copy(flame.begin(),flame.end(),clip.sprites.begin()+16);
+    clip.sprites[32]=0x80;clip.throttle=0x80;clip.ns=pairs+1;
+    wide->render(std::span(&clip,1),pairs+1,false,false);
+    const auto single=wide->view();
+    require(single.player.draws.size()==1,"a single native flame reverted the HD airframe");
+    require(!single.exhaust_aligned && single.attached_exhaust.empty(),"a single native flame moved away from its native layer");
+    require(!single.flight.aircraft.present,"aircraft motion detached from an unmatched flame");
+    require(std::any_of(single.fragments.begin(),single.fragments.end(),[](const auto& fragment){
+        return ((fragment.raw>>4)&255)==0x80;
+    }),"an unmatched flame disappeared from the native layer");
     std::cout<<"HD afterburner: "<<all_flames.size()<<" frames across "<<pairs<<" nozzle-aligned pairs.\n";
     std::cout<<"Aircraft exhaust: "<<pairs<<" pose/LOD/phase pairs ("<<mirrored<<" mirrored), nozzle projection and native flame raster passed.\n";
     return 0;

@@ -25,6 +25,7 @@ struct SpriteArtSelection {
 // Enemy orientation selectors supply the authored roots. Repeated pointers
 // share a pose; Sub $9E4 selects the actual distance frame.
 class EnemyAircraftAssets {
+    static constexpr unsigned carrier_root=0x19c70;
     struct Frame {
         unsigned address, root, width, height, bank, offset, pitch, projectile, palette;
         SpriteOwner required_owner{};
@@ -200,7 +201,7 @@ public:
         // selects its four smaller records from the common zoom table.
         const unsigned carrier = pointer(0x108be);
         if (carrier == pointer(0x11bd2))
-            register_family({&carrier,1}, 0x19c70, 1, 0, 0x6f);
+            register_family({&carrier,1}, carrier_root, 1, 0, 0x6f);
 
         // The refuel projection requests the body, the same wing twice
         // (one flipped), and a boom selected by an eight-byte timing row.
@@ -373,7 +374,7 @@ public:
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d, unsigned top,
             unsigned bottom, int anchor, std::span<const SpriteArtSelection> selections,
             SpriteOwner owner=SpriteOwner::unknown,unsigned selected_frame=0,SpriteShift shift={},
-            bool debris_overlay=false) const {
+            bool debris_overlay=false,int uncropped_left=INT32_MIN,int uncropped_bottom=INT32_MIN) const {
         if ((d[0] & 0xd000) || (d[3] & 0xc800) || (d[4] & 0x0800)) return {};
         const int pitch = int16_t((d[2] >> 1) | ((d[4] & 0x1000) << 3)) >> 8;
         if (!pitch) return {};
@@ -381,6 +382,18 @@ public:
         const bool backwards = !(d[4] & 0x4000), reverse_rows = pitch < 0;
         // Undo the ROM's choice of first word before looking up the frame.
         const unsigned offset = uint16_t(d[1] - (backwards ? stride - 1 : 0));
+        const unsigned hz = std::max(64u, unsigned(d[4] & 2047));
+        const unsigned vz = std::max(64u, unsigned(d[3] & 2047));
+        const bool leftwards = !(d[4] & 0x2000), upwards = !(d[4] & 0x8000);
+        int x = d[2] & 511;
+        if (x < 128 && leftwards) x += 512;
+        x = (anchor == INT32_MIN ? x - 190 : anchor)+shift.x;
+        const int y = int(d[0] & 511) - 256+shift.y;
+        const auto carrier_crop = [&](const Frame& frame) {
+            return frame.root==carrier_root && frame.address==selected_frame;
+        };
+        const bool clipped_left=!leftwards && uncropped_left!=INT32_MIN && uncropped_left<x;
+        const bool clipped_bottom=upwards && uncropped_bottom!=INT32_MIN && uncropped_bottom>y;
         const auto first = std::lower_bound(frames.begin(), frames.end(), std::pair{bank, stride},
             [](const Frame& frame, const auto& key) {
                 return std::pair{frame.bank, frame.pitch} < key;
@@ -397,10 +410,20 @@ public:
         bool ambiguous = false;
         for (auto it = first; it != frames.end() && it->bank == bank && it->pitch == stride; ++it) {
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
-            if (start != offset || (it->palette && it->palette != (d[6] & 255)) ||
+            if ((it->palette && it->palette != palette) ||
                 (it->required_owner!=SpriteOwner::unknown && it->required_owner!=owner) ||
                 (it->required_owner==SpriteOwner::radar_marker && it->address!=selected_frame) ||
                 (selected_frame && (it->projectile || it->palette || it->blank) && it->address != selected_frame)) continue;
+            if (start != offset) {
+                if (!carrier_crop(*it) || (!clipped_left && !clipped_bottom)) continue;
+                // Sub $8A2/$942 skip source words and rows when the hull fills
+                // the screen. Check the adjusted source against its published
+                // frame and the projection before clipping.
+                const unsigned words=clipped_left?((x-uncropped_left)/8*hz+511)/512:0;
+                const unsigned rows=clipped_bottom?((uncropped_bottom-y)*vz+511)/512:0;
+                const unsigned row_start=start-rows*stride;
+                if (offset!=uint16_t(row_start+words) && offset!=uint16_t(row_start-words)) continue;
+            }
             if(player_crash_art(it->required_owner)){
                 if((it->required_owner==SpriteOwner::player_debris)!=debris_overlay)continue;
                 if(it->address==selected_frame && has_art(*it))player_damage=&*it;
@@ -419,21 +442,16 @@ public:
                 return art.matches(match->root,palette);
             })) return {};
 
-        const unsigned hz = std::max(64u, unsigned(d[4] & 2047));
-        const unsigned vz = std::max(64u, unsigned(d[3] & 2047));
         const unsigned width = (match->width * 512 + hz - 1) / hz;
         const unsigned height = (match->height * 512 + vz - 1) / vz;
         const unsigned rows = std::min(height, (d[5] & 4095u) + 1);
-        const bool leftwards = !(d[4] & 0x2000), upwards = !(d[4] & 0x8000);
-        int x = d[2] & 511;
-        if (x < 128 && leftwards) x += 512;
-        x = (anchor == INT32_MIN ? x - 190 : anchor)+shift.x;
-        const int y = int(d[0] & 511) - 256+shift.y;
         const int clip_top = std::max(int(top), upwards ? y - int(rows) + 1 : y);
         const int clip_bottom = std::min(int(bottom), upwards ? y : y + int(rows) - 1);
         if (clip_top > clip_bottom) return {};
+        const int art_x=carrier_crop(*match) && clipped_left?uncropped_left:x;
+        const int art_bottom=carrier_crop(*match) && clipped_bottom?uncropped_bottom:y;
         return PlayerAircraftDraw{match->address, match->width, match->height,
-            leftwards ? x - int(width) + 1 : x, upwards ? y - int(height) + 1 : y,
+            leftwards ? x - int(width) + 1 : art_x, upwards ? art_bottom - int(height) + 1 : y,
             width, height, unsigned(clip_top), unsigned(clip_bottom),
             backwards != leftwards, reverse_rows != upwards, 0, match->root, 0, 0, 255,
             uint8_t(palette), 0xffffff, player_damage!=nullptr,SIZE_MAX,match->overlay_palette,

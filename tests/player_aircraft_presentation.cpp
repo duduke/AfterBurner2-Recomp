@@ -1,5 +1,6 @@
 #ifndef AB2_PLAYER_AIRCRAFT_SYNTHETIC
 #include "engine/game_session.hpp"
+#include "frontend/native_flight_motion.hpp"
 #include "frontend/native_player_aircraft.hpp"
 #endif
 #include "frontend/sprite_filter.hpp"
@@ -233,9 +234,7 @@ void synthetic_scene_fixtures(Roms& rom){
             require(bank_replacement.view().player.draws.empty()&&compose(bank_replacement.view())==compose(bank_original.view()),
                 "missing gentle-bank artwork did not retain Original");
         }
-        // A detached aircraft owns only the native 320-column mask. Keep the
-        // entire Original descriptor when its image reaches into a widescreen
-        // margin, where that mask cannot restore its opaque source pixels.
+        // Without a recovery producer, the aircraft uses the native safe area.
         for(unsigned root:registered)for(int edge:{-8,312}){
             auto boundary=c;auto edge_d=descriptor(rom,root);
             edge_d[2]=uint16_t((edge_d[2]&0xfe00)|(190+edge));put_sprite(boundary,0,edge_d);
@@ -247,6 +246,44 @@ void synthetic_scene_fixtures(Roms& rom){
             require(edge_replacement.view().player.draws.empty()&&compose(edge_replacement.view())==compose(edge_original.view()),
                 "aircraft crossing native horizontal boundary lost Original fallback");
         }
+        auto recovery=c;
+        auto enlarged=descriptor(rom,0x100a0);
+        enlarged[1]+=1; // The projector begins one source word into the sprite.
+        enlarged[2]=(enlarged[2]&0xfe00)|182;
+        enlarged[3]=0x1040;enlarged[4]=0xe040;enlarged[5]=63;
+        put_sprite(recovery,0,enlarged);
+        recovery.sprite_identity[0]={Presentation::SpriteOwner::player_recovery,0x100a0,-72};
+        auto expanded=std::make_unique<Presentation::WideScene>(rom,viewport);
+        expanded->player_aircraft(true,0,registered);
+        expanded->render(std::span(&recovery,1),1,false,false);
+        const auto recovering=expanded->view().player;
+        require(recovering.draws.size()==1,"cropped recovery aircraft reverted to Original");
+        const auto& recovered=recovering.draws.front();
+        const int margin=(viewport-320)/2;
+        require(recovered.x==-72 && recovered.width==128 && recovered.mask_x==-margin &&
+            recovered.mask_width==unsigned(56+margin) && recovering.visibility.front(),
+            "recovery crop lost its full registration or viewport ownership");
+        recovery.sprite_identity[0].frame=0x10230;
+        expanded->render(std::span(&recovery,1),2,false,false);
+        require(expanded->view().player.draws.empty(),"cropped recovery matched an unrelated frame");
+        recovery.sprite_identity[0].frame=0x100a0;
+        expanded->player_aircraft(false);
+        expanded->render(std::span(&recovery,1),2,false,false);
+        require(expanded->view().player.draws.empty(),"disabled HD aircraft drew recovery art");
+        auto carrier=c;
+        auto launch=descriptor(rom,0x100a0);
+        launch[3]=0x1200;launch[6]=0xb6;
+        put_sprite(carrier,0,launch);
+        carrier.mode=0x0f;
+        carrier.sprite_identity[0]={Presentation::SpriteOwner::player_carrier,0x100a0};
+        carrier.palette[0xb6e]=0x7fff;
+        expanded->player_aircraft(true,0,registered);
+        expanded->render(std::span(&carrier,1),3,false,false);
+        require(expanded->view().player.draws.size()==1 && expanded->view().player.draws.front().palette==0xb6,
+            "carrier airframe lost its detailed F-14 draw");
+        launch[6]=0x13;put_sprite(carrier,0,launch);
+        expanded->render(std::span(&carrier,1),4,false,false);
+        require(expanded->view().player.draws.empty(),"carrier companion used airframe artwork");
         // A later raw sprite owns its opaque pixels even when the native
         // priority predicate hides that later sprite behind the text plane.
         auto cover=d;cover[6]=0xe8;cover[3]=0x200;put_sprite(c,1,cover);
@@ -293,7 +330,29 @@ void synthetic_scene_fixtures(Roms& rom){
         require(replacement.view().player.draws.size()==1,"opaque cloud unnecessarily disabled player prototype");
         replacement.player_aircraft(true,1u<<unsigned(Presentation::Effect::cloud));
         replacement.render(std::span(&c,1),6,false,false);
-        require(replacement.view().player.draws.empty()&&compose(original.view())==compose(replacement.view()),"translucent overlap lost Original fallback");
+        const auto under_cloud=replacement.view();
+        require(under_cloud.player.draws.size()==1,"translucent cloud hid the whole HD airframe");
+        require(under_cloud.player.visibility[under_cloud.player.draws.front().mask_offset+20*320+40],
+            "translucent effect cut a hole in the aircraft mask");
+        const unsigned cloud_pixel=20*viewport+under_cloud.origin+40;
+        require(under_cloud.sprites[cloud_pixel]==0 &&
+            (under_cloud.player_effects[cloud_pixel]>>24)==Presentation::cloud_opacity,
+            "cloud did not move exactly once to the layer above the HD aircraft");
+        auto stacked=c;cover[6]=0xe7;put_sprite(stacked,2,cover);
+        stacked.palette[0xe71]=0x0f00;
+        replacement.render(std::span(&stacked,1),7,false,false);
+        const auto two_clouds=replacement.view();
+        HWPalette test_palette(2);test_palette.write(0,c.palette[0xe81]);test_palette.write(1,stacked.palette[0xe71]);
+        const std::array<Presentation::Fragment,2> layers{{
+            {argb(test_palette.pen(0)),UINT32_MAX,unsigned(Presentation::Effect::cloud)},
+            {argb(test_palette.pen(1)),0,unsigned(Presentation::Effect::cloud)}}};
+        require(two_clouds.player_effects[cloud_pixel]==Presentation::foreground(layers,1,Presentation::cloud_opacity,255),
+            "later translucent sprites lost their native order or opacity");
+        auto opaque=d;opaque[6]=0xe8;put_sprite(stacked,3,opaque);
+        replacement.render(std::span(&stacked,1),8,false,false);
+        const auto covered_cloud=replacement.view();
+        require(covered_cloud.player_effects.empty() || covered_cloud.player_effects[cloud_pixel]==0,
+            "translucent effect drew over a later opaque sprite");
         replacement.player_aircraft(true);
         put_sprite(c,0,d);
         std::array<Presentation::SceneClip,2> frontiers{c,c};
@@ -326,6 +385,17 @@ std::vector<unsigned> loaded_roots(){
     require(bool(canvas),SDL_GetError());
     Renderer renderer(SDL_CreateSoftwareRenderer(canvas.get()),SDL_DestroyRenderer);
     require(bool(renderer),SDL_GetError());
+    // Test the frontend blend with the same premultiplied pixels the scene
+    // publishes. A clear texel beside the effect keeps the airframe color.
+    require(SDL_SetRenderDrawColor(renderer.get(),0,0,255,255) && SDL_RenderClear(renderer.get()),SDL_GetError());
+    std::vector<uint32_t> effect_pixels(320*224);
+    effect_pixels[320+1]=0xa0a00000;
+    Frontend::OriginalAircraftLayer effects;
+    effects.draw_effects(renderer.get(),effect_pixels,320,1,{},{});
+    require(SDL_FlushRenderer(renderer.get()),SDL_GetError());
+    const auto* row=reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(canvas->pixels)+canvas->pitch);
+    require((row[0]&0xffffff)==0xff && ((row[1]>>16)&255)==160 && (row[1]&255)>=94 && (row[1]&255)<=95,
+        "the frontend did not blend the effect above the airframe with premultiplied alpha");
     Frontend::NativePlayerAircraft aircraft(renderer.get());
     const bool loaded=aircraft.load(production_pack);require(loaded,aircraft.load_error().c_str());
     const auto roots=aircraft.supported_roots();
@@ -389,15 +459,26 @@ struct Witnesses{
     std::map<unsigned,uint64_t> modes,frames;
 };
 
-// Independent original-sprite reconstruction uses the MAME-verified hardware
-// renderer, never the new descriptor matcher, suppression loop or its source
-// sampling. Each frontier resolves the draw's native palette.
+// Reconstruct the safe area with the native hardware renderer and the margins
+// with the original sprite descriptors. Resolve the palette at each frontier.
 void restore(Presentation::WideScene::View view,std::span<const Presentation::SceneClip> clips,HWSprites& hardware,std::vector<uint32_t>& pixels,Witnesses& w,unsigned frame){
     std::vector<uint16_t> raw(320*224,0xffff);HWPalette palette(8192);
+    std::vector<uint16_t> wide_raw;
+    const int margin=view.origin;
+    const bool wide_draw=margin && std::any_of(view.player.draws.begin(),view.player.draws.end(),
+        [](const auto& draw){return draw.mask_width!=0;});
+    if(wide_draw)wide_raw.resize(view.width*224);
     for(const auto& c:clips){
         if(!c.display)continue;
         for(unsigned i=c.top*320;i<(c.bottom+1)*320;++i)raw[i]=0xffff;
         auto bank=c.sprites;hardware.render_bank(bank.data(),raw.data(),320,224,c.top,c.bottom);
+        if(wide_draw){
+            const Presentation::EffectAssets effects({roms.maincpu.rom,roms.maincpu.length},{roms.subcpu.rom,roms.subcpu.length});
+            std::fill(wide_raw.begin()+c.top*view.width,wide_raw.begin()+(c.bottom+1)*view.width,0xffff);
+            Presentation::decode(c.sprites,{roms.sprites.rom,roms.sprites.length},c.top,c.bottom,effects,
+                [&](int x,unsigned y,uint16_t value,Presentation::Effect){wide_raw[y*view.width+unsigned(x+margin)]=value;},
+                -margin,319+margin);
+        }
         for(unsigned i=0;i<c.palette.size();++i)palette.write(i,c.palette[i]);
         for(const auto& d:view.player.draws){
             const auto top=std::max(c.top,d.top),bottom=std::min(c.bottom,d.bottom);if(top>bottom)continue;
@@ -407,13 +488,18 @@ void restore(Presentation::WideScene::View view,std::span<const Presentation::Sc
                 if(d.root_frame_address==0x100a0)++w.neutral_flight;
                 if(d.root_frame_address==0x10230){if(d.flip_x)++w.bank_mirrored_flight;else ++w.bank_unflipped_flight;}
             }
-            for(unsigned y=top;y<=bottom;++y)for(unsigned x=0;x<320;++x){
-                const auto ownership=view.player.visibility[d.mask_offset+y*320+x];require(ownership<=1,"invalid player visibility ownership");
+            const unsigned columns=d.mask_width?d.mask_width:320;
+            const int mask_x=d.mask_width?d.mask_x:0;
+            const int left=std::max(-margin,mask_x),right=std::min(320+margin,mask_x+int(columns));
+            for(unsigned y=top;y<=bottom;++y)for(int x=left;x<right;++x){
+                const auto row=d.mask_offset+(d.mask_width?y-d.top:y)*columns;
+                const auto ownership=view.player.visibility[row+unsigned(x-mask_x)];require(ownership<=1,"invalid player visibility ownership");
                 if(!ownership)continue;++w.visible;
-                const auto value=raw[y*320+x];
+                const auto i=y*view.width+unsigned(x+margin);
+                const auto value=x>=0 && x<320?raw[y*320+x]:wide_raw[i];
                 if(value==0xffff||((value>>4)&255)!=d.palette){++w.holes;continue;}
                 require((value&0x400f)!=0x400a,"unreviewed player shadow source");
-                const auto i=y*view.width+view.origin+x;const auto color=argb(palette.pen(value&0xfff));
+                const auto color=argb(palette.pen(value&0xfff));
                 w.restored+=pixels[i]!=color;pixels[i]=color;
             }
         }
@@ -456,13 +542,27 @@ void integration(const std::filesystem::path& preview_path={}){
             const unsigned frame=root+offset;
             auto words=descriptor(roms,frame,bank<0);
             words[6]=main_image[0x16b8a+entry];
-            const auto match=catalog.match(words,0,223,INT32_MIN,unique_roots,false,frame);
+            const auto match=catalog.match(words,0,223,INT32_MIN,unique_roots,false,
+                {Presentation::SpriteOwner::player_refuel,frame});
             require(match && match->root_frame_address==root && match->frame_address==frame &&
                 match->flip_x==(bank<0),"refueling bank, LOD or palette failed to resolve");
             ++refuel_draws;
         }
     }
     std::cout<<"Player refueling catalog: "<<refuel_draws<<" signed bank, distance and palette selections.\n";
+    unsigned carrier_draws=0;
+    for(unsigned root:{0x100a0u,0x100f0u,0x10140u})for(int offset:lods)for(unsigned palette:{6u,0xb3u,0xb4u,0xb5u,0xb6u}){
+        const unsigned frame=root+offset;
+        auto words=descriptor(roms,frame);words[6]=palette;
+        const auto match=catalog.match(words,0,223,INT32_MIN,unique_roots,false,
+            {Presentation::SpriteOwner::player_carrier,frame});
+        require(match && match->root_frame_address==root && match->frame_address==frame,
+            "carrier pose, LOD or palette failed to resolve");
+        require(!catalog.match(words,0,223,INT32_MIN,unique_roots,false,{Presentation::SpriteOwner::object,frame}),
+            "unowned carrier palette replaced another sprite");
+        ++carrier_draws;
+    }
+    std::cout<<"Player carrier catalog: "<<carrier_draws<<" pose, distance and palette selections.\n";
     if(preview_path.empty())roots=std::move(unique_roots);
     auto original_owner=std::make_unique<GameSession>(roms),captured_owner=std::make_unique<GameSession>(roms);
     auto& original=*original_owner;auto& captured=*captured_owner;

@@ -627,7 +627,7 @@ int main(int argc, char** argv)try
     std::unique_ptr<Presentation::WideScene> wide_renderer;
     Presentation::FlightInterpolation flight_interpolation;
     Frontend::OriginalAircraftLayer original_aircraft;
-    Frontend::OriginalAircraftLayer aircraft_exhaust_layer;
+    Frontend::OriginalAircraftLayer aircraft_exhaust_layer,aircraft_effects_layer;
     const auto motion_capture=[&](const Frontend::Settings& value){
         return presentation_120hz && value.crt!=Frontend::Crt::retroarch;
     };
@@ -649,7 +649,7 @@ int main(int argc, char** argv)try
         }
         const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||
             enemy_renderer||motion_capture(value)||value.detailed_horizon||value.detailed_shadows||value.hd_gameplay_hud;
-        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();
+        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         if(detached && (!wide_renderer || wide_renderer->view().width!=Frontend::viewport_width(value)))
             wide_renderer=std::make_unique<Presentation::WideScene>(game.current_rom(),Frontend::viewport_width(value));
         if(!detached)wide_renderer.reset();
@@ -707,7 +707,7 @@ int main(int argc, char** argv)try
     // Scene presentation reads sprite pixels directly, and a custom stage's ROM
     // view can differ from the canonical set. Rebuild it against the new view.
     game.rom_changed=[&](const Roms& active){
-        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();
+        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         if(!wide_renderer)return;
         const auto& value=menu->settings;
         wide_renderer=std::make_unique<Presentation::WideScene>(active,Frontend::viewport_width(value));
@@ -801,7 +801,7 @@ int main(int argc, char** argv)try
     // Board, audio, input, menus and the current frame remain live throughout.
     const auto rebuild_renderer=[&](bool native_shader,const Frontend::Settings& value) {
         slang_renderer.reset();menu->rebind(nullptr,roms);hud_renderer->rebind(nullptr);
-        original_aircraft.release();aircraft_exhaust_layer.release();
+        original_aircraft.release();aircraft_exhaust_layer.release();aircraft_effects_layer.release();
         aircraft_renderer.reset();enemy_renderer.reset();crt_renderer.reset();custom_stage_renderer.reset();
         if(!accelerated_sprites())SDL_DestroyTexture(sprite_texture);
         release_sprite_scalers();sprite_texture=nullptr;sprite_texture_factor=0;
@@ -967,7 +967,7 @@ int main(int argc, char** argv)try
     auto reset_pacing=[&] {
         pacing.reset(); previous_counter=SDL_GetPerformanceCounter();
         presentation_pacing.reset(host_seconds(previous_counter));
-        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();
+        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         profile_camera_motion=profile_aircraft_motion=profile_authored_motion=profile_aligned_exhaust=0;
         profile_start=previous_counter;profile_frames=profile_displays=0;profile_core=profile_present=0;
         performance={};last_sprite_frame=UINT64_MAX;profile_filter=0;profile_scene=0;profile_crt=0;profile_audio=0;filter_frames=0;
@@ -1549,6 +1549,12 @@ int main(int argc, char** argv)try
                     }
                     original_aircraft.draw(renderer,wide.original_aircraft,viewport,game.info().number,motion);
                     aircraft_renderer->draw(wide.player,viewport,motion.aircraft_x,motion.aircraft_y);
+                    aircraft_effects_layer.draw_effects(renderer,wide.player_effects,viewport,game.info().number,wide.flight.camera,motion);
+                    if(enemy_renderer && !wide.enemies_above_player.draws.empty()){
+                        const Frontend::CameraTransform camera(viewport,wide.flight.camera,motion);
+                        enemy_renderer->draw(wide.enemies_above_player,viewport,0,0,motion.camera_moving()?&camera:nullptr);
+                        profile_hd_draws(wide.enemies_above_player);
+                    }
                     if(enemy_renderer && !wide.hd_exhaust.draws.empty()){
                         enemy_renderer->draw(wide.hd_exhaust,viewport,motion.aircraft_x,motion.aircraft_y);
                         profile_hd_draws(wide.hd_exhaust);
@@ -1691,7 +1697,7 @@ int main(int argc, char** argv)try
     content_imports.reset();
 #endif
     shader_dialog.reset();slang_renderer.reset();custom_stage_renderer.reset();menu.reset();aircraft_renderer.reset();enemy_renderer.reset();crt_renderer.reset();hud_renderer.reset();feedback.reset();input_manager.reset();music_player.reset();
-    original_aircraft.release();aircraft_exhaust_layer.release();
+    original_aircraft.release();aircraft_exhaust_layer.release();aircraft_effects_layer.release();
     if(!accelerated_sprites())SDL_DestroyTexture(sprite_texture);
     release_sprite_scalers();
     SDL_DestroyTexture(texture);

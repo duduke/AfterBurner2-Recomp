@@ -16,7 +16,7 @@ class WideSpriteProjection {
     static int16_t s(uint16_t w){return int16_t(w);}
     static uint32_t swap(uint32_t w){return w<<16|w>>16;}
     static uint16_t ror16(uint16_t w,int n){return uint16_t(w>>n|w<<(16-n));}
-    int margin{},anchor{};
+    int margin{},anchor{},uncropped_left{},uncropped_bottom{};
     void transform(SubBus& bus,uint32_t a5,uint32_t& a4){
 
     uint32_t a0, a1, d0l, d1l;
@@ -91,6 +91,7 @@ class WideSpriteProjection {
         d6 = static_cast<uint16_t>(d6 - d1 - x_flag);        // SUBX.W D1,D6
     }
     d6 = static_cast<uint16_t>(d6 + 0x160);
+    uncropped_left=int16_t(d6)-190;
     d1 = static_cast<uint16_t>(d6 + d4);                     // right edge
     if (s(d1) < 0xc0-margin) goto L9DA;
     if (s(d6) >= 0x200+margin) goto L9DA;
@@ -151,6 +152,7 @@ L90C:
     flags &= static_cast<uint8_t>(~0x80);
     t = d1; d1 = d7; d7 = t;                                 // EXG D1,D7
     d7 = static_cast<uint16_t>(d7 - 1);
+    uncropped_bottom=int16_t(d7)-256;
     if (s(d7) < 0x200) goto L97A;
 
     // Also off the bottom: skip the hidden rows in the ROM offset.
@@ -201,7 +203,12 @@ L9DA:
 
     }
 public:
-    struct Result {std::array<uint8_t,16> descriptor{};int x=INT32_MIN;unsigned width{};};
+    struct Result {
+        std::array<uint8_t,16> descriptor{};
+        int x=INT32_MIN;
+        unsigned width{};
+        int uncropped_left=INT32_MIN,uncropped_bottom=INT32_MIN;
+    };
     Result project(std::span<const uint8_t> request,std::span<const uint8_t> shared,
                    std::span<const uint8_t> rom,unsigned extra=39){
         if(request.size()!=16||shared.size()!=0x8000||extra>160)throw std::invalid_argument("Invalid wide projection inputs");
@@ -209,16 +216,24 @@ public:
         std::copy(request.begin(),request.end(),copy.begin()+0x400);
         std::fill(copy.begin()+0x800,copy.begin()+0x810,0);
         SubBus bus(rom.data(),rom.size(),copy.data());uint32_t output=A6+0x800;
-        margin=int(extra);anchor=INT32_MIN;transform(bus,A6+0x400,output);
+        margin=int(extra);anchor=uncropped_left=uncropped_bottom=INT32_MIN;transform(bus,A6+0x400,output);
         Result out;std::copy_n(copy.begin()+0x800,16,out.descriptor.begin());out.x=anchor;
+        out.uncropped_left=uncropped_left;out.uncropped_bottom=uncropped_bottom;
         out.width=bus.read16(A6+SIZE_TABLE+unsigned(request[12])*4);return out;
     }
     static Result halfway(Result out,std::span<const uint8_t> request){
         auto word=[&](unsigned i){return uint16_t(request[i]<<8|request[i+1]);};
         auto field=[&](unsigned i,int delta){auto value=uint16_t(out.descriptor[i]<<8|out.descriptor[i+1]);
             value=uint16_t((value&0xfe00)|((value-delta)&511));out.descriptor[i]=value>>8;out.descriptor[i+1]=value;};
-        if(!(request[0]&8))field(0,int16_t(uint16_t(word(6)-word(10)))>>1);
-        if(!(request[0]&4)){const int delta=int16_t(uint16_t(word(4)-word(8)))>>1;field(4,delta);if(out.x!=INT32_MIN)out.x-=delta;}
+        if(!(request[0]&8)){
+            const int delta=int16_t(uint16_t(word(6)-word(10)))>>1;
+            field(0,delta);if(out.uncropped_bottom!=INT32_MIN)out.uncropped_bottom-=delta;
+        }
+        if(!(request[0]&4)){
+            const int delta=int16_t(uint16_t(word(4)-word(8)))>>1;
+            field(4,delta);if(out.x!=INT32_MIN)out.x-=delta;
+            if(out.uncropped_left!=INT32_MIN)out.uncropped_left-=delta;
+        }
         return out;
     }
 };

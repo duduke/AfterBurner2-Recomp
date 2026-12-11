@@ -387,28 +387,28 @@ public:
         if(!texture){draw_pack(scene,viewport_width,dx,dy,camera);return;}
         const float origin=float(viewport_width-320)/2;
         for(const auto& item:scene.draws){
-            if(!item.width || !item.height || item.width>32768 || item.height>32768 ||
-               item.top>item.bottom || item.bottom>=224 || item.mask_offset>scene.visibility.size() ||
-               scene.visibility.size()-item.mask_offset<320*224)
+            if(!valid_scene_item(item,scene))
                 throw std::invalid_argument("Invalid aircraft rectangle or ownership mask");
             const auto flip=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
             modulate(texture.get(),texture_reflections,flip,item.tint,item.opacity);
             // Runs of native ownership cells clip HD sampling, retaining full
             // texture resolution inside each cell on high-DPI displays.
-            for(unsigned y=item.top;y<=item.bottom;++y)for(unsigned x=0;x<320;){
-                const auto index=item.mask_offset+y*320+x;
-                if(index>=scene.visibility.size())throw std::invalid_argument("Invalid aircraft ownership mask");
-                if(!scene.visibility[index]){++x;continue;}
-                unsigned end=x+1;
-                while(end<320 && scene.visibility[item.mask_offset+y*320+end])++end;
-                float u0=(float(x)-item.x)/item.width,u1=(float(end)-item.x)/item.width;
+            const unsigned columns=item.mask_width?item.mask_width:320;
+            const int mask_x=item.mask_width?item.mask_x:0;
+            for(unsigned y=item.top;y<=item.bottom;++y)for(unsigned col=0;col<columns;){
+                const auto row=item.mask_offset+(item.mask_width?y-item.top:y)*columns;
+                if(!scene.visibility[row+col]){++col;continue;}
+                unsigned end=col+1;
+                while(end<columns && scene.visibility[row+end])++end;
+                const int x=mask_x+int(col),right=mask_x+int(end);
+                float u0=(float(x)-item.x)/item.width,u1=(float(right)-item.x)/item.width;
                 float v0=(float(y)-item.y)/item.height,v1=(float(y+1)-item.y)/item.height;
                 if(item.flip_x){const auto old=u0;u0=1-u1;u1=1-old;}
                 if(item.flip_y){const auto old=v0;v0=1-v1;v1=1-old;}
                 const SDL_FRect source{extent.x+u0*extent.w,extent.y+v0*extent.h,(u1-u0)*extent.w,(v1-v0)*extent.h};
-                const SDL_FRect destination{origin+x+dx,float(y)+dy,float(end-x),1};
+                const SDL_FRect destination{origin+x+dx,float(y)+dy,float(end-col),1};
                 if(!render_orientation(texture.get(),texture_reflections,source,destination,flip))throw std::runtime_error(SDL_GetError());
-                x=end;
+                col=end;
             }
         }
     }
