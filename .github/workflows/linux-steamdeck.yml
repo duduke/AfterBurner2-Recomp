@@ -1,0 +1,76 @@
+name: Linux Steam Deck preview
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release label
+        default: v0.1.0-preview.9
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AB2_SDK: registry.gitlab.steamos.cloud/steamrt/sniper/sdk@sha256:bb30053d3cd19d35c76ae69b2790dbaa1430448006f8240cb6d7e723f2d1940e
+      AB2_RELEASE_LABEL: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Snapshot sources and download pinned inputs
+        run: |
+          if [[ ! "$AB2_RELEASE_LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]; then
+            echo 'Use an alphanumeric release label with optional dots and hyphens.' >&2
+            exit 2
+          fi
+          python3 tools/snapshot_linux.py
+          mkdir -p build/deps
+          curl --fail --location --retry 3 -o build/deps/SDL3-3.4.16.tar.gz \
+            https://github.com/libsdl-org/SDL/releases/download/release-3.4.16/SDL3-3.4.16.tar.gz
+          curl --fail --location --retry 3 -o build/deps/openal-soft-1.25.2.tar.gz \
+            https://codeload.github.com/kcat/openal-soft/tar.gz/refs/tags/1.25.2
+          curl --fail --location --retry 3 -o build/deps/librashader-0.12.0-Linux-x86_64-Vulkan.tar.gz \
+            https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.7/librashader-0.12.0-Linux-x86_64-Vulkan.tar.gz
+          docker pull "$AB2_SDK"
+      - name: Build, package and smoke test in Steam Linux Runtime 3
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp --env AB2_JOBS=4 --env AB2_RELEASE_LABEL \
+            --volume "$PWD:/work" --workdir /work "$AB2_SDK" bash -se <<'SDK'
+          sh tools/build_linux.sh --rom-free
+          LD_LIBRARY_PATH="$PWD/build/deps/linux/lib:$PWD/build/deps/linux/lib64" \
+            python3 tools/package_linux.py "$AB2_RELEASE_LABEL" \
+              --snapshot build/linux-source.tar.gz --manifest build/linux-source.json \
+              --librashader-bundle build/deps/librashader-0.12.0-Linux-x86_64-Vulkan.tar.gz
+
+          name="AfterBurner2-$AB2_RELEASE_LABEL-Linux-x86_64-SteamDeck-preview"
+          smoke="$(mktemp -d)"
+          trap 'rm -rf "$smoke"' EXIT
+          (
+            cd build/releases
+            sha256sum -c ./*.tar.gz.sha256
+            tar -xf "$name.tar.gz" -C "$smoke"
+            tar -xf "$name-sources.tar.gz" -C "$smoke"
+          )
+          (cd "$smoke/$name" && sha256sum --quiet -c SHA256SUMS)
+          (cd "$smoke/$name-sources" && sha256sum --quiet -c SHA256SUMS)
+          test "$(find "$smoke/$name/roms" -type f -printf '%P\n')" = README.md
+          cd "$smoke"
+          status=0
+          SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ALSOFT_DRIVERS=null XDG_DATA_HOME="$smoke/preferences" \
+            "./$name/Launch.sh" --roms "$smoke/missing.zip" --frames 1 > launcher.log 2>&1 || status=$?
+          cat launcher.log
+          test "$status" -eq 1
+          grep -F 'Failed to load ROM set' launcher.log
+          SDK
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-x86_64-steamdeck
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            build/releases/*.tar.gz
+            build/releases/*.tar.gz.sha256

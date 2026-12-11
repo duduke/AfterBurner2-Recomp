@@ -2,6 +2,10 @@
 # Run inside the documented platform SDK; no host-native CPU flags.
 set -eu
 cd "$(dirname "$0")/.."
+case "${1-}:$#" in
+  :0|--rom-free:1) ;;
+  *) echo 'Usage: tools/build_linux.sh [--rom-free]' >&2; exit 2 ;;
+esac
 jobs=${AB2_JOBS:-2}
 case "${AB2_LINUX_PLATFORM:-sniper-x86_64}" in
   sniper-x86_64) export CC=gcc-14 CXX=g++-14 ;;
@@ -49,6 +53,9 @@ cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DAB2_ENABLE_OPENAL=ON -DAB2_REQUIRE_IPO=ON \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN/lib' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
 cmake --build build/linux -j "$jobs"
+if [ "${1-}" = --rom-free ]; then
+  exit 0
+fi
 export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$prefix/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 export LD_LIBRARY_PATH="$prefix/lib:$prefix/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ALSOFT_DRIVERS=null
