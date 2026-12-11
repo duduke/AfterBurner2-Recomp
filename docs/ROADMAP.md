@@ -6,10 +6,11 @@ cover natural progression. A recorded standard single-credit clear and
 continuous whole-credit MAME comparison remain the primary fidelity gates.
 See the [fidelity plan](FIDELITY_PLAN.md).
 
-[Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
-documents the packaged platform features. The source also includes custom-stage
-updates, the revised Android touch layout, the HD sprite packs and an optional
-1440p/120 Hz presentation prototype.
+[Preview 9](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.9)
+packages the HD sprite packs, custom stages, the revised Android touch layout
+and optional 1440p/120 Hz Mac presentation. The
+[Preview 8 release](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
+continues to provide Linux downloads.
 
 ## Summarized roadmap
 
@@ -171,7 +172,7 @@ the decoder needs extending; in a data table it's expected.
 
 | Scope | Status and evidence |
 | --- | --- |
-| Published Preview 8 | Apple Silicon / macOS 26+, Android ARM64 (November 7 import refresh), Linux x86-64 / Steam Deck and ARM64, and an unsigned experimental Windows x64 base. The Preview 5 Windows withdrawal remains in effect for that download. Trusted Windows signing and broader physical device acceptance remain open. [Release notes](RELEASE_NOTES.md) · [Windows signing](WINDOWS_SIGNING.md) |
+| Published packages | Preview 9 covers Apple Silicon / macOS 26+, Android ARM64 and the unsigned experimental Windows x64 base. The Windows artwork and stages are available as a separate ZIP. Preview 8 remains available for Linux x86-64 / Steam Deck and ARM64. Trusted Windows signing and broader physical device acceptance remain open. [Release notes](RELEASE_NOTES.md) · [Windows signing](WINDOWS_SIGNING.md) |
 | GitHub `main` | Arcade, Practice and Shuffle, integrated rendering, Original / 16:9 / 16:10 / 21:9, GPU sprite filters, HUD/CRT, calibration, and platform-dependent haptics and spatial audio. Custom stages, external packs, interactive rearm, tanker discovery and Android's revised weapon layout are also on `main`. The real-ROM custom-stage regression passed. [Custom-stage catalog](CUSTOM_STAGES.md#bundled-stages-by-completion-status) · [Tanker regression](ENGINE_NOTES.md#tanker-stage-discovery-2026-11-29) |
 | Source | The bundled HD F-14 uses the detailed Antigravity art for 22 flight poses, mirrored banks, post-crash recovery, carrier launch and refueling. Checks covered all 275 flight pose/LOD combinations, 75 carrier pose/LOD/palette combinations and a 3,000-frame native replay. [Aircraft pack](SPRITE_REPLACEMENT.md) · [Validation](ENGINE_NOTES.md#detailed-f-14-during-carrier-launch-2026-12-11) |
 | Source | The opt-in HD enemy pack covers all 35 `sub_011530` poses, mirrored banks and five distance records per pose. Real-ROM flight and focused presentation checks passed on the Mac software renderer. [Enemy pack](SPRITE_REPLACEMENT.md#hd-enemy-aircraft) · [Validation](ENGINE_NOTES.md#hd-enemy-aircraft-for-sub_011530-2026-12-03) |

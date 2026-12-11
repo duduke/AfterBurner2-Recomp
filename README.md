@@ -14,12 +14,12 @@ Original project code is **GPL-3.0-or-later**. Third-party and historical
 components retain their own licenses; this is not a blanket relicensing of them.
 See [LICENSE.txt](LICENSE.txt) and [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
-**Preview 8:** layered controller haptics and experimental moving object audio.
-[Downloads and release notes](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8).
-macOS (Apple Silicon/macOS 26+), Linux x86-64 and ARM64, Android ARM64, and an
-explicitly **unsigned experimental Windows x64 base**. Windows protections may
-block the unsigned build; optional OpenAL/Slang runtimes are separate there.
-Android uses SDL audio. Supply your own verified arcade ROMs.
+**Preview 9** includes optional HD sprites, custom stages and the revised
+Android touch layout. [Downloads and release notes](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.9).
+Available for Apple Silicon on macOS 26+, Android ARM64, and an **unsigned
+experimental Windows x64 base** with a separate artwork and custom-stage
+download. [Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
+continues to provide the Linux x86-64 and ARM64 packages.
 
 ## Current state
 

@@ -14,6 +14,9 @@
   aircraft and camera interpolation. Arcade timing stays unchanged.
 - Android ARM64 includes the revised touch layout and uses a debug-signed APK.
   The Mac build targets Apple Silicon on macOS 26+ and is ad-hoc signed.
+- The experimental Windows x64 base is unsigned. Extract the separate Desktop
+  Assets ZIP next to the Windows executable to add the artwork and custom
+  stages. Linux downloads remain available in Preview 8.
 
 Supply your own arcade ROMs. Arcade timing, native RGB and PCM were compared
 in real-ROM replays, with additional carrier, aircraft and effect checks.

@@ -139,8 +139,8 @@ Before publishing, run the final-tree `main` profile, affected checks and build
 does not substitute for the release gate. Complete any additional checks
 required by the roadmap for the affected code (including `required` for engine
 changes). Prepare the matching upstream
-SDL3 3.4.16 source archive under `build/deps/SDL3-3.4.16.tar.gz` from
-[the official release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16).
+SDL3 3.4.20 source archive under `build/deps/SDL3-3.4.20.tar.gz` from
+[the official release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20).
 The optional OpenAL builder provides its library, source archive and notices.
 
 After committing the intended tree:
@@ -162,8 +162,8 @@ with identical notice texts stored once, alongside `LICENSE.txt`. Its launch
 guide links to documentation at the exact source commit. ROMs, captures,
 soundtracks and preferences
 are excluded. Keep the shared libraries replaceable for local compatible builds.
-The package also copies the four allowlisted player-aircraft pack files into
-`assets/player-aircraft/` and includes the librashader header notices. The
+The package copies the committed sprite packs and bundled custom stages into
+`assets/` and includes the librashader header notices. The
 optional shader runtime and user shader packs remain external; see
 [shader setup](CRT_DISPLAY.md#retroarch-slang-presets-macos-metal).
 
