@@ -1,5 +1,22 @@
 # Release notes
 
+## v0.1.0-preview.11 — HD Complete and smoother startup (2026-12-12)
+
+- Under **Settings → Graphics → Sprite Replacements → Select Sprite Pack**,
+  choose **HD Complete** to enable the bundled art. Use **Advanced** to
+  switch individual groups back to Original. Selecting a pack resets its switches.
+- Desktop users can [create custom sprite packs](SPRITE_REPLACEMENT.md)
+  with a single mapping file.
+- Updated F-14 flight, damage and tumble art and aligned afterburner flames
+  during steep banks.
+- Mac prepares HD textures before playback. Advanced scene changes reuse
+  unchanged textures, including on Android. See the
+  [performance measurements](ENGINE_NOTES.md#preview-11-hd-complete-performance-pass).
+- Android ARM64 uses version code 7. The unsigned Windows base still needs
+  the separate Desktop Assets ZIP for HD art and bundled stages.
+
+[Preview 11 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.11)
+
 ## v0.1.0-preview.10 — HD stage label and crash effects (2026-12-12)
 
 - All four STAGE label tiles now match the HD Gameplay HUD and use the live
