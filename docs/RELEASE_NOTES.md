@@ -1,5 +1,23 @@
 # Release notes
 
+## v0.1.0-preview.10 — HD stage label and crash effects (2026-12-12)
+
+- All four STAGE label tiles now match the HD Gameplay HUD and use the live
+  arcade palette.
+- Large crash explosions retain their HD textures and translucency when the
+  sprite scaler clips them at the viewport edge. Paired real-ROM replays
+  preserved native video, audio and timing. The original SEGA copyright
+  footer was verified in attract mode.
+- Available for Apple Silicon on macOS 26+, Android ARM64, Steam Deck and Linux
+  x86-64, and the unsigned experimental Windows x64 build. Windows uses the
+  separate Desktop Assets ZIP for HD art and custom stages.
+
+The Linux x86-64 package was built and smoke-tested inside Valve's Steam
+Linux Runtime 3 on GitHub Actions. Steam Deck gameplay on physical hardware
+remains unverified. The Linux ARM64 package is available in Preview 8.
+
+[Preview 10 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.10)
+
 ## v0.1.0-preview.9 — HD aircraft and custom stages (2026-12-11)
 
 - Optional HD sprite replacements cover the F-14 and its exhaust, enemy

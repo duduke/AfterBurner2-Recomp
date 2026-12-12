@@ -14,8 +14,10 @@ Original project code is **GPL-3.0-or-later**. Third-party and historical
 components retain their own licenses; this is not a blanket relicensing of them.
 See [LICENSE.txt](LICENSE.txt) and [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
-**Preview 9** includes optional HD sprites, custom stages and the revised
-Android touch layout. [Downloads and release notes](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.9).
+**Preview 10** adds the HD STAGE label and keeps large crash explosions in HD
+when they reach the viewport edge. It also includes the earlier HD sprite
+packs, custom stages and revised Android touch layout.
+[Downloads and release notes](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.10).
 Available for Apple Silicon on macOS 26+, Android ARM64, Linux x86-64 / Steam
 Deck, and an **unsigned experimental Windows x64 base** with a separate
 artwork and custom-stage download. The Linux ARM64 package is available in
@@ -65,7 +67,7 @@ links accompany the packages.
 
 | Platform | Download |
 | --- | --- |
-| x86-64 / Steam Deck | [Preview 9](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.9/AfterBurner2-v0.1.0-preview.9-Linux-x86_64-SteamDeck-preview.tar.gz) |
+| x86-64 / Steam Deck | [Preview 10](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.10/AfterBurner2-v0.1.0-preview.10-Linux-x86_64-SteamDeck-preview.tar.gz) |
 | ARM64 desktop | [Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.8/AfterBurner2-v0.1.0-preview.8-Linux-arm64-preview.tar.gz) |
 
 Extract the game and run `Launch.sh`. For Steam Deck, add the x86-64 `Launch.sh`

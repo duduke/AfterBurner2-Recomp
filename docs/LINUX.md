@@ -1,7 +1,7 @@
 # Linux x86-64 / ARM64 previews
 
 The Steam Deck and Linux x86-64 package is available in
-[Preview 9](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.9).
+[Preview 10](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.10).
 The Linux ARM64 package is available in
 [Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8).
 Each includes the bundled Vulkan Slang runtime and release downloads for the matching
