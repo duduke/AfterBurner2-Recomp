@@ -17300,5 +17300,69 @@ preparation before playback and do not measure physical scanout.
 Across the six scripted runs the steady 99th-percentile interval was
 17.86–17.93 ms, with no playback underruns. A separate mid-flight gap
 remains open. Stage 22 at 4K had a 53.18 ms interval at presentation 407
-and a repeat had a 49.31 ms interval at 900 instead. Frame 407 on the
+and a repeat had a 49.31 ms interval between 900 and 901. Frame 407 on the
 repeat took 16.30 ms. The traces do not establish a common cause.
+
+## Preview 11 HD Complete performance pass
+
+On 2026-12-12 the 32 GiB M1 Pro ran HD Complete at `6ae393b` with the
+four translucent effects, 16:9, CoreAudio and the normal 59.637 Hz clock.
+Each target ran the same scripted long banks and firing in Stages 18 and 22.
+These are Metal render targets copied to a 2388×1344 window on a 120 Hz
+display. The intervals measure returns from presentation, excluding physical
+scanout. Each row pools 960 steady frames per stage after 120 startup frames.
+CPU is mean main-thread time. GPU is mean combined command buffer duration
+with overlaps counted once. Texture allocation is the largest sampled sum
+of live Metal textures, sampled every 60 frames.
+
+| Target | FPS | CPU ms | GPU ms | Interval p99 ms | Worst ms | Textures MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1920×1080 | 59.639 | 9.625 | 0.800 | 17.800 | 18.768 | 580.8 |
+| 2560×1440 | 59.638 | 9.546 | 0.919 | 17.858 | 18.587 | 587.3 |
+| 3840×2160 | 59.639 | 9.515 | 1.264 | 17.837 | 18.786 | 605.1 |
+
+An extra Stage 22 4K pass peaked at 18.82 ms in steady play. Across all
+seven runs the worst startup interval was 19.25 ms. No audio underruns,
+reprimes or recoveries occurred.
+
+In the older 53.18 ms sample, wall work took 47.77 ms while the main
+thread used 14.91 ms CPU and Metal used 3.44 ms. The old 49.31 ms gap
+followed a texture census on sample 900. Its reported 36.11 ms present
+section included diagnostics after the presentation timestamp. Neither
+trace establishes GPU saturation or a repeatable scene trigger.
+
+Two more Stage 22 4K runs with the menu optimization timed 13 phases
+and sampled texture sizes only on the first and last frames. Steady
+intervals peaked at 18.74 and 18.37 ms, SDL present calls stayed below
+0.62 ms in steady play and audio remained uninterrupted. The earlier
+stalls did not recur. A longer run with scheduler tracing would help
+attribute off-CPU time if another gap occurs.
+
+### Android menu and memory
+
+The ARM64 debug APK passed packaging checks including the bundled
+`hd.spritepack` mapping. Advanced changes to bundled scene groups now
+reuse unchanged texture uploads on the same renderer and reuse extracted
+APK files. Explicit pack selection and custom scene loads still revalidate
+from disk. Regression coverage removes and restores helicopters, rejects
+duplicate cached registrations and draws after the old selection is gone.
+
+On a 4 GiB Android 15 ARM64 emulator, changing Helicopters previously took
+2.86 s off and 3.00 s on. After reuse, five alternating changes took
+168, 117, 183, 100 and 163 ms from ADB input to persisted enemy mask
+(50 ms polling). These timings include input and settings I/O. Touch
+selection of HD Complete, Advanced navigation, resetting to Original and
+a cold start into Stage 18 with all groups restored passed without an ANR.
+
+| Emulator sample | App PSS MiB | App RSS MiB |
+| --- | ---: | ---: |
+| After five Advanced changes | 137.6 | 252.9 |
+| Back to Original | 74.3 | 189.6 |
+| HD Complete reselected | 127.3 | 242.6 |
+| Stage 18 in flight | 126.6–127.7 | 241.5–242.6 |
+
+RSS high-water marks were 275.4 MiB in the menu process and 253.8 MiB
+in the separate Stage 18 process. The emulator reported zero graphics
+memory because rendering resources are accounted for outside the guest
+app. Repeat on physical hardware with graphics accounting before setting
+a device memory budget. No oracle tests ran for this presentation pass.

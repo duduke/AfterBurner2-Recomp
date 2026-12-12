@@ -90,6 +90,7 @@ def check_apk(apk):
         # Mirror prepareAircraft's allowlist and verify the distributed bytes.
         art = ROOT / 'assets'
         replacements = set((art / 'player-aircraft/antigravity-f14-v1').glob('*.aircraft'))
+        replacements.add(art / 'hd.spritepack')
         replacements.update((art / 'player-aircraft/antigravity-f14-v1').glob('*.png'))
         for directory in ('enemy-aircraft', 'ground-targets', 'projectile-effects', 'rearm', 'ground-service', 'scenery'):
             replacements.update((art / directory).rglob('*.aircraft'))
@@ -140,7 +141,10 @@ def build(worker_continuation=False):
     untracked = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '-z'], cwd=ROOT).split(b'\0')
     source_hash = hashlib.sha256(diff)
     for name in sorted(n for n in untracked if n):
-        source_hash.update(name);source_hash.update((ROOT / os.fsdecode(name)).read_bytes())
+        path = ROOT / os.fsdecode(name)
+        source_hash.update(name)
+        # Hash the link itself, like Git. Its target can be absent or private.
+        source_hash.update(os.fsencode(os.readlink(path)) if path.is_symlink() else path.read_bytes())
     identity.write_text(json.dumps({'revision': revision, 'working_tree_sha256': source_hash.hexdigest(),
         'abi': 'arm64-v8a', 'sdl': '3.4.16', 'ndk': '28.2.13676358', 'gradle': '8.9',
         'cpu_continuation': 'worker-thread' if worker_continuation else 'android-arm64-stack',

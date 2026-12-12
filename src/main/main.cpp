@@ -483,7 +483,11 @@ int main(int argc, char** argv)try
             if(paths.empty() && damage_paths.empty()){result.reset();return true;}
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
             // All scene packs share hardware sprite order and ownership.
-            if(!next->load_packs(paths,&enemy_catalog,damage_paths))throw std::runtime_error(next->load_error());
+            // Reuse only the accepted bundled scene on an Advanced edit.
+            // Explicit pack selection, external files and backend changes reload.
+            const auto* reuse=!menu->selecting_sprites && enemy_aircraft.empty() &&
+                (value.sprite_pack.empty() || value.sprite_pack=="hd") ? enemy_renderer.get() : nullptr;
+            if(!next->load_packs(paths,&enemy_catalog,damage_paths,reuse))throw std::runtime_error(next->load_error());
             std::cout<<(value.hd_ground_sprites || value.hd_missile_sprites || value.hd_explosion_sprites || value.hd_afterburner_sprites ||
                          value.hd_vulcan_sprites || value.hd_targeting_sprites || value.hd_tanker_sprites || value.hd_carrier_sprites ||
                          value.hd_ground_service_sprites || value.hd_scenery_sprites || value.hd_player_damage_sprites ||

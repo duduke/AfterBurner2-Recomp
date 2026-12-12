@@ -34,6 +34,9 @@ inline constexpr SpriteCategory sprite_categories[]{
 struct SpritePack {
     using Path=std::filesystem::path;
     std::map<std::string,std::vector<Path>> files;
+#ifdef SDL_PLATFORM_ANDROID
+    mutable std::map<Path,Path> materialized;
+#endif
     bool has(const std::string& key)const{return files.contains(key);}
     Path first(const std::string& key)const{return has(key)?files.at(key).front():Path{};}
     void select(Settings& value,const std::string& source)const{
@@ -45,7 +48,20 @@ struct SpritePack {
         for(const auto& group:sprite_categories)value.*group.enabled=has(group.key);
     }
     void append(std::vector<Path>& out,const std::string& key,const Path& settings)const{
-        if(has(key))for(const auto& file:files.at(key))out.push_back(bundled_aircraft(file,settings));
+        if(!has(key))return;
+        for(const auto& file:files.at(key)){
+#ifdef SDL_PLATFORM_ANDROID
+            // APK contents are immutable for this selection. Materialize each
+            // manifest and its PNGs once, including across Advanced edits.
+            if(auto it=materialized.find(file);it!=materialized.end()){
+                out.push_back(it->second);continue;
+            }
+#endif
+            out.push_back(bundled_aircraft(file,settings));
+#ifdef SDL_PLATFORM_ANDROID
+            materialized.emplace(file,out.back());
+#endif
+        }
     }
     void scene_paths(const Settings& value,const Path& settings,const Path& override_file,
             std::vector<Path>& scene,std::vector<Path>& damage)const{

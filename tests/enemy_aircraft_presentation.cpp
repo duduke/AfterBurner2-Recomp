@@ -598,6 +598,31 @@ int main() try {
     require(combined.supported_art().size()==972 && combined.supported_roots().size()==940,
         "HD Complete lost a family, palette or damage registration");
     std::cout<<"HD Complete loaded all seven enemy families and 972 scene registrations.\n";
+    // Advanced stages a new renderer while the accepted one is still live.
+    // Remove an interior group, then restore it and check registration order.
+    Frontend::NativePlayerAircraft edited(renderer.get());
+    selected.enemy_mask&=~(1u<<7);
+    scene.clear();damage.clear();
+    mapping.scene_paths(selected,"","",scene,damage);
+    require(edited.load_packs(scene,&catalog,damage,&combined),"Could not disable helicopters");
+    require(edited.supported_art().size()==952 && combined.supported_art().size()==972,
+        "Advanced edit changed the active pack or lost unrelated frames");
+    scene.push_back(scene.front());
+    require(!edited.load_packs(scene,&catalog,damage,&combined) && edited.supported_art().size()==952,
+        "Cached duplicate manifest bypassed validation or damaged the prior selection");
+    mapping.select(selected,"hd");
+    scene.clear();damage.clear();
+    mapping.scene_paths(selected,"","",scene,damage);
+    Frontend::NativePlayerAircraft restored(renderer.get());
+    require(restored.load_packs(scene,&catalog,damage,&edited) &&
+        std::ranges::equal(restored.supported_art(),combined.supported_art()),
+        "Restoring helicopters changed other HD registrations");
+    // Draw a retained family after releasing all previous upload owners.
+    Frontend::NativePlayerAircraft retained(renderer.get());
+    const std::array jets{mapping.first("sub-011530")};
+    require(retained.load_packs(jets,&catalog,{},&restored),"Could not isolate the retained jets");
+    for(auto* prior:{&combined,&edited,&restored})require(prior->load_packs({},&catalog),"Could not clear old art");
+    check_textures(renderer.get(),screen.get(),retained,rom,catalog);
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

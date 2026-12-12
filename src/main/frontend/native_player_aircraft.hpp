@@ -34,8 +34,16 @@ class NativePlayerAircraft {
     SDL_FRect extent{};
     std::string error;
     std::vector<AircraftPose> pack_poses;
-    std::vector<Texture> pack_textures;
-    std::vector<Reflections> pack_reflections;
+    // An Advanced edit stages a second selection. Unchanged manifests
+    // share their uploads until the old selection is released or restored.
+    struct Upload {Texture texture;Reflections reflections;};
+    struct Source {
+        std::filesystem::path path;
+        bool damage;
+        size_t first,count,pixels;
+    };
+    std::vector<std::shared_ptr<Upload>> pack_textures;
+    std::vector<Source> sources;
     std::vector<unsigned> roots;
     std::vector<Presentation::SpriteArtSelection> art_selections;
     struct RasterAxis {float scale{1};double offset{};};
@@ -166,14 +174,14 @@ class NativePlayerAircraft {
             const float art_left=item.x+left*item.width,art_right=item.x+right*item.width;
             const float art_top=item.y+top*item.height,art_bottom=item.y+bottom*item.height;
             const auto reflected=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
-            auto* texture=pack_textures[pose_index].get();
+            auto* texture=pack_textures[pose_index]->texture.get();
             if(item.row_tint_offset!=SIZE_MAX && (item.row_tint_offset>scene.row_tints.size() ||
                 scene.row_tints.size()-item.row_tint_offset<item.bottom-item.top+1))
                 throw std::invalid_argument("Invalid sprite palette rows");
             const auto tint_at=[&](unsigned row){
                 return item.row_tint_offset==SIZE_MAX?item.tint:scene.row_tints[item.row_tint_offset+row-item.top];
             };
-            const auto& reflections=pack_reflections[pose_index];
+            const auto& reflections=pack_textures[pose_index]->reflections;
             if(!camera && item.row_tint_offset==SIZE_MAX)modulate(texture,reflections,reflected,item.tint,item.opacity);
             float texture_width{},texture_height{};
             if(camera && !SDL_GetTextureSize(texture,&texture_width,&texture_height))
@@ -261,12 +269,13 @@ public:
         return load_packs({&path,1},enemies);
     }
     bool load_packs(std::span<const std::filesystem::path> paths,const Presentation::EnemyAircraftAssets* enemies,
-            std::span<const std::filesystem::path> damage_paths={}) {
+            std::span<const std::filesystem::path> damage_paths={},const NativePlayerAircraft* reuse=nullptr) {
+        if(reuse && (reuse->renderer!=renderer || !enemies))reuse=nullptr;
         error.clear();
         try {
             std::vector<AircraftPose> descriptions;
-            std::vector<Texture> next_textures;
-            std::vector<Reflections> next_reflections;
+            std::vector<std::shared_ptr<Upload>> next_textures;
+            std::vector<Source> next_sources;
             std::vector<unsigned> next_roots;
             std::vector<Presentation::SpriteArtSelection> next_art;
             // Software caches four orientations. Allow all seven bundled
@@ -278,7 +287,18 @@ public:
                 const bool damage=i>=paths.size();
                 const auto& path=damage?damage_paths[i-paths.size()]:paths[i];
                 const size_t pixel_budget=(damage?20u:96u)*1024*1024*orientations;
-                for(auto& pose:AircraftPack::read(path)) {
+                const size_t first=descriptions.size(),before=total_pixels[damage];
+                const Source* cached=nullptr;
+                if(reuse)for(const auto& source:reuse->sources)
+                    if(source.path==path && source.damage==damage){cached=&source;break;}
+                std::vector<AircraftPose> poses;
+                if(cached){
+                    total_pixels[damage]+=cached->pixels;
+                    if(total_pixels[damage]>pixel_budget)throw std::invalid_argument("Aircraft pack exceeds renderer texture pixel budget");
+                    const auto start=reuse->pack_poses.begin()+cached->first;
+                    poses.assign(start,start+cached->count);
+                }else poses=AircraftPack::read(path);
+                for(auto& pose:poses) {
                     if(pose.palette && !enemies)
                         throw std::invalid_argument("Sprite palette restrictions require a scene pack");
                     Presentation::SpriteArtSelection selection{pose.root_frame_address,pose.palette};
@@ -296,6 +316,14 @@ public:
                                 return !enemies->contains(pose.root_frame_address,lod.frame_address);
                             }))))
                         throw std::invalid_argument("Scene sprite pose or LOD does not match a supported ROM family");
+                    next_art.push_back(selection);
+                    if(std::find(next_roots.begin(),next_roots.end(),selection.root)==next_roots.end())
+                        next_roots.push_back(selection.root);
+                    if(cached){
+                        next_textures.push_back(reuse->pack_textures[cached->first+descriptions.size()-first]);
+                        descriptions.push_back(std::move(pose));
+                        continue;
+                    }
                     const auto image_path=AircraftPack::image_file(path,pose.image_path);Surface loaded;
 #if SDL_VERSION_ATLEAST(3,4,0)
                     loaded.reset(SDL_LoadPNG(image_path.string().c_str()));
@@ -329,15 +357,12 @@ public:
                     Texture next(SDL_CreateTextureFromSurface(renderer,rgba.get()));
                     if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
                        !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
-                    auto reflected=make_reflections(rgba.get());
-                    next_textures.push_back(std::move(next));next_reflections.push_back(std::move(reflected));
-                    next_art.push_back(selection);
-                    if(std::find(next_roots.begin(),next_roots.end(),selection.root)==next_roots.end())
-                        next_roots.push_back(selection.root);
+                    next_textures.push_back(std::make_shared<Upload>(Upload{std::move(next),make_reflections(rgba.get())}));
                     descriptions.push_back(std::move(pose));
                 }
+                next_sources.push_back({path,damage,first,descriptions.size()-first,total_pixels[damage]-before});
             }
-            pack_poses=std::move(descriptions);pack_textures=std::move(next_textures);pack_reflections=std::move(next_reflections);
+            pack_poses=std::move(descriptions);pack_textures=std::move(next_textures);sources=std::move(next_sources);
             roots=std::move(next_roots);art_selections=std::move(next_art);texture.reset();texture_reflections={};
             return true;
         } catch(const std::exception& e) {error=e.what();return false;}
@@ -375,7 +400,7 @@ public:
         // The legacy 4096x4096 allowance implies at most 64 million cached
         // texels on software (four orientations); packs share a 32M total cap.
         texture=std::move(next);texture_reflections=std::move(next_reflections);
-        pack_poses.clear();pack_textures.clear();pack_reflections.clear();art_selections.clear();roots=std::move(next_roots);return true;
+        pack_poses.clear();pack_textures.clear();sources.clear();art_selections.clear();roots=std::move(next_roots);return true;
     }
 
     void draw(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx=0,float dy=0,

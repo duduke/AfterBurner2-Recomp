@@ -13,6 +13,10 @@ sprite packs, custom stages, revised Android touch layout and optional
 [Preview 8 release](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.8)
 provides the Linux ARM64 download.
 
+Preview 11 is in development. See the [HD Complete performance pass](ENGINE_NOTES.md#preview-11-hd-complete-performance-pass)
+for the Mac resolution sweep and Android menu timings. Physical Android
+graphics memory and sustained 4K pacing remain follow-up checks.
+
 ## Summarized roadmap
 
 | Priority | Workstream | Next outcome |
