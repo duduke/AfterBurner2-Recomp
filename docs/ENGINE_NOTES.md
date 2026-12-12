@@ -17269,3 +17269,34 @@ previous matcher. The attract-mode check matched all 4,329 original
 SEGA footer glyph pixels with the HD packs off and on.
 See `build/hd-transition-audit/comparison.log` and
 `build/hd-transition-audit/footer.log`.
+
+### Mac HD startup and fourth-frame stall (2026-12-12)
+
+With HD packs enabled, the Mac SDL GPU renderer now submits a black frame
+and waits for pending uploads once before creating the audio output and
+starting the game clock. This moves work into loading. It adds no board
+step, PCM packet or per-frame GPU wait. The native Slang renderer and
+the Windows fullscreen path are unchanged.
+
+Run `python3 tools/video/check_mac_hd_startup.py` from the repository root
+after building `build/afterburner2-release`. Use a Mac desktop with live
+CoreAudio and local ROMs. The check starts three processes (Stages 18, 22,
+18), saves their logs and CSVs under build, and checks all 125 frames of
+each launch for stalls over two board periods and audio starvation.
+Use `--check` with the saved CSV paths to review an existing run.
+
+On the M1 Pro, the three release launches measured 46.81, 85.75 and
+119.90 ms on frame four before the change and 16.77 ms each after it.
+Two audio underruns fell to zero. These runs used the revised pitch 4
+art in both builds. The separate scripted Metal runs used 1080p, 1440p
+and 4K targets copied to one 2388×1344 window. Across those six runs
+the worst interval in the first 120 presentations went from 152.70 to
+19.74 ms and startup underruns went from three to zero. The earlier
+scripted runs predate the three revised poses. These intervals exclude
+preparation before playback and do not measure physical scanout.
+
+Across the six scripted runs the steady 99th-percentile interval was
+17.86–17.93 ms, with no playback underruns. A separate mid-flight gap
+remains open. Stage 22 at 4K had a 53.18 ms interval at presentation 407
+and a repeat had a 49.31 ms interval at 900 instead. Frame 407 on the
+repeat took 16.30 ms. The traces do not establish a common cause.

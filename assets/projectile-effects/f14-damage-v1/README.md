@@ -5,7 +5,13 @@ ROM distances. Each PNG has its own physical frame ID and native canvas
 registration at 6× scale. The player damage controller determines which
 sprites receive this artwork.
 
-The 22 poses shared with normal flight reuse the HD F-14 artwork. Antigravity
+The 22 poses shared with normal flight use separately exported copies of
+the HD F-14 artwork. When a flight master changes, refresh the corresponding
+damage frames at all five distances. Pitch 4 also uses the level master
+`0x10140` for tumble roots `0x105f0`, `0x10780`, `0x10910`, `0x10b80`,
+`0x10d10`, `0x10ea0` and `0x11030`.
+
+Antigravity
 designed the transforms for the other 28 intact poses. The three fuselage
 breakup cels were produced with ImageGen using the installed HD F-14's
 `pose-10410.png` as the airframe reference. The sequence progresses from

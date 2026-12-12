@@ -909,6 +909,20 @@ int main(int argc, char** argv)try
 
     prepare_fullscreen(settings);
 
+#ifdef SDL_PLATFORM_MACOS
+    // SDL's Metal GPU renderer can queue the entire HD texture upload behind
+    // the first present. Drain it before playback starts so the fourth frame
+    // doesn't block on the three in-flight submissions while audio runs dry.
+    if(gpu_device && (aircraft_renderer->available() || enemy_renderer)) {
+        auto* target=SDL_GetRenderTarget(renderer);
+        if((target && !SDL_SetRenderTarget(renderer,nullptr)) ||
+           !SDL_SetRenderDrawColor(renderer,0,0,0,255) || !SDL_RenderClear(renderer) ||
+           !SDL_RenderPresent(renderer) || !SDL_WaitForGPUIdle(gpu_device) ||
+           (target && !SDL_SetRenderTarget(renderer,target)))
+            throw std::runtime_error(SDL_GetError());
+    }
+#endif
+
     auto audio_output=std::make_unique<Frontend::AudioOutput>(settings_path.empty()?"":settings_path+".output");
     menu->audio=audio_output.get();
     bool cockpit_enabled=audio_output->settings.profile!=Frontend::AudioProfile::original;

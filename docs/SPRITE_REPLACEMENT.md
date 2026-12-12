@@ -1,7 +1,7 @@
 # Registered HD player-aircraft packs
 
 The [Antigravity F-14 pack](../assets/player-aircraft/antigravity-f14-v1/README.md)
-supplies 1440×564 artwork for all 22 flight roots.
+supplies 22 HD flight poses, including three detailed top views for pitch 4.
 
 ```sh
 ./afterburner2 --player-aircraft assets/player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft
