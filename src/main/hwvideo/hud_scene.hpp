@@ -77,6 +77,7 @@ inline std::bitset<40*28> gameplay_hud_cells(std::span<const uint16_t> text,
     if(score)for(unsigned x=9;x<=17;++x)admit(2,x,0x030,0x039);
     if(hits)for(unsigned x=24;x<=26;++x)admit(2,x,0x030,0x039);
     for(unsigned x=1;x<=15;++x)admit(25,x,0x107+x-1,0x107+x-1);
+    for(unsigned x=17;x<=20;++x)admit(25,x,0x120+x-17,0x120+x-17);
     for(unsigned x=2;x<=14;++x)admit(26,x,0x1f8,0x1fa);
     for(unsigned x=25;x<=38;++x){
         admit(25,x,0x1fd,0x1fd);

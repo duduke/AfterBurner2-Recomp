@@ -90,14 +90,22 @@ int main()try{
     set(2,9,0x031);set(2,24,0x031);set(2,28,0x031);set(9,9,0x031);
     set(3,31,0x05b);set(5,34,0x05e);set(4,32,0x05b);
     set(25,1,0x107);set(26,2,0x1fa);set(26,3,0x1f9);set(25,25,0x1fd);set(26,25,0x1fe);
+    set(25,16,0x120);set(25,17,0x120);set(25,18,0x121);
+    set(25,19,0x122);set(25,20,0x123);set(24,20,0x123);
+    set(25,23,0x031);set(26,29,0x010);
     std::bitset<512> gameplay_art;gameplay_art.set();
     const auto mask=[&](unsigned mode,unsigned top,unsigned bottom){
         return Presentation::gameplay_hud_cells(instruments.text,gameplay_art,mode,top,bottom);
     };
     const auto active=mask(0x10,0,223);
-    require(active.count()==11 && active[2*40+9] && active[2*40+24] && active[3*40+31] &&
+    require(active.count()==15 && active[2*40+9] && active[2*40+24] && active[3*40+31] &&
         active[5*40+34] && active[26*40+2] && active[26*40+25] && !active[4*40+32],
         "Gameplay HUD selected cells outside the native instruments");
+    const auto stage_label=mask(0x0f,202,204);
+    require(stage_label.count()==6 && stage_label[25*40+17] && stage_label[25*40+18] &&
+        stage_label[25*40+19] && stage_label[25*40+20] && !active[25*40+16] &&
+        !active[24*40+20] && !active[25*40+23] && !active[26*40+29],
+        "Gameplay HUD did not isolate the four native STAGE label cells");
     require(mask(0x10,19,22).count()==4 && mask(0x1a,0,223).none() && mask(0x05,0,223).none(),
         "Gameplay HUD escaped the partial scanline clip or flight modes");
     set(2,3,0);set(2,21,0);

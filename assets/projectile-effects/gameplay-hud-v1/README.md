@@ -1,7 +1,7 @@
 # HD Gameplay HUD
 
-An optional 51-tile atlas for the gameplay score, hits, speed, missiles,
-and radar. Enable it under Sprite Replacements → Gameplay HUD.
+An optional 55-tile atlas for the gameplay score, hits, speed, missiles,
+radar, and STAGE label. Enable it under Sprite Replacements → Gameplay HUD.
 
 | Instrument | Native tile IDs |
 | --- | --- |
@@ -11,6 +11,7 @@ and radar. Enable it under Sprite Replacements → Gameplay HUD.
 | Speed scale and fill | `107–115`, `1F8–1FA` |
 | Missile inventory | `1FB–1FE` |
 | Radar corners | `05B–05E` |
+| STAGE label | `120–123` |
 
 Each 96×96 cell is indexed by its hexadecimal tile ID in a 16-column atlas.
 Red encodes the native pen, green encodes lighting, blue `A5` tags the

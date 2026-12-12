@@ -17231,3 +17231,19 @@ Real-ROM flights in Stages 1, 7 and 8 exercised the overlap paths. In the
 Stage 7 paired run the renderer recorded 135 frames with native effects over
 the HD plane and 131 with HD effects over it. Both runs matched the native
 RGB, PCM and tick stream with HD F-14 disabled.
+
+### HD STAGE label (2026-12-12)
+
+The Gameplay HUD atlas adds four indexed tiles, `$120–$123`, for the native
+STAGE label on text row 25. The presentation mask selects each ID at its
+native column. The existing HUD renderer uses the live palette for each
+scanline clip. The 51 earlier atlas entries are byte-identical.
+
+The Mac software renderer ran six 470-frame Stage 1 flights across the
+integrated and snapshot paths with the old atlas, the new atlas and the
+toggle off. Native sprite logs matched across all six runs. Both HD paths
+produced the same capture, and only the four label cells changed between
+the two atlases. The attract footer pixels matched with the toggle off and
+on. The main profile and focused HUD checks passed, including a negative
+control that removed the new label selection. Flight comparison:
+`build/hd-stage-label/flight.log`.

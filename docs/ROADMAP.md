@@ -190,7 +190,7 @@ the decoder needs extending; in a data table it's expected.
 | Source | The optional HD F-14 damage and crash pack covers 265 player-only airframe frames and 20 detached metal overlays, including mirrored banks and all five distance records. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-f-14-damage-and-crash) |
 | Source | Rolling Horizon adds palette-aware haze and distant clouds. Cast Shadows uses 15 HD ground-projected masks. [Sprite replacements](SPRITE_REPLACEMENT.md#detailed-rolling-horizon-and-cast-shadows) |
 | Source | Arcade Overlays covers 123 sprite frames, 218 text tiles, and 98 attract-scoreboard tiles plus the blank spacer. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-arcade-overlays) |
-| Source | Gameplay HUD covers 51 instrument tiles and all 18 moving radar marker frames in both flash palettes. [Gameplay HUD](SPRITE_REPLACEMENT.md#hd-gameplay-hud) |
+| Source | Gameplay HUD covers 55 instrument tiles, including the four STAGE label tiles, and all 18 moving radar marker frames in both flash palettes. [Gameplay HUD](SPRITE_REPLACEMENT.md#hd-gameplay-hud) |
 | Source | The optional `--display-1440p120` prototype interpolates camera and aircraft presentation on the fixed arcade clock. Physical scanout and latency remain open. [Mac validation](ENGINE_NOTES.md#camera-and-aircraft-interpolation-at-1440p-2026-11-30) |
 | Platform acceptance | Sustained peak-load work remains open across platforms. The Android touch change passed host checks and ARM64 APK packaging; physical review of the new layout remains open. Linux VM checks remain bounded and Windows signed-package acceptance is pending. [Android](ANDROID.md) · [Linux](LINUX.md) · [Windows performance](WINDOWS_PERFORMANCE.md) |
 

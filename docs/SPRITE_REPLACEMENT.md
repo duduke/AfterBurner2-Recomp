@@ -430,8 +430,9 @@ tile layers keep their hardware priority relative to text and sprites.
 
 ## HD gameplay HUD
 
-**Gameplay HUD** supplies the [51 indexed instrument tiles and moving
-radar artwork](../assets/projectile-effects/gameplay-hud-v1/). The marker
+**Gameplay HUD** supplies the [55 indexed instrument tiles and moving
+radar artwork](../assets/projectile-effects/gameplay-hud-v1/). The four
+STAGE label tiles use the live gameplay palette. The marker
 uses the native sprite position, flash palette and scale selection. Its
 18 IDs are registered under both flash palettes. When Gameplay HUD and
 Targeting Sprites are enabled together, the gameplay pip and the existing
