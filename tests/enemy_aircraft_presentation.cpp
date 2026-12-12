@@ -429,6 +429,38 @@ void check_player_damage(const Roms& rom,const Presentation::EnemyAircraftAssets
         }
     }
     require(poses==265 && breakup==15 && shared==15 && debris==20,"F-14 damage or shared breakup coverage is incomplete");
+    // Stage 22 crash explosion after the native scaler skips its bottom rows.
+    constexpr unsigned explosion=0x187d0, palette=0xa2;
+    constexpr int original_bottom=259;
+    std::array<uint16_t,8> clipped{0x09e1,0x48b8,0xd4d9,0x1152,0x7152,0xe1,palette,0};
+    const auto at_edge=[&](SpriteOwner owner,unsigned frame,int bottom){
+        return catalog.match(clipped,0,223,27,art,owner,frame,{},false,27,bottom);
+    };
+    const auto explosion_draw=at_edge(SpriteOwner::player_damage,explosion,original_bottom);
+    require(explosion_draw && !explosion_draw->player_damage && explosion_draw->frame_address==explosion &&
+        explosion_draw->y==original_bottom-int(explosion_draw->height)+1 && explosion_draw->bottom==223,
+        "Clipped crash explosion reverted to Original or lost its projected origin");
+    require(!at_edge(SpriteOwner::object,explosion,original_bottom) &&
+        !at_edge(SpriteOwner::player_damage,explosion+0x10,original_bottom) &&
+        !at_edge(SpriteOwner::player_damage,explosion,INT32_MIN),
+        "Clipped crash explosion matched without its owner, exact frame and projection");
+    auto crash=std::make_unique<SceneClip>();
+    crash->display=true;crash->top=0;crash->bottom=223;
+    crash->sprites[16]=0x80;
+    crash->sprite_identity[0]={SpriteOwner::player_damage,explosion,27,original_bottom};
+    copy_descriptor(*crash,0,clipped);
+    WideScene scene(rom,398);
+    scene.enemy_aircraft(art);
+    scene.player_aircraft(false,1u<<unsigned(Effect::explosion));
+    scene.render({crash.get(),1},1,false);
+    const auto effects=scene.view().enemies;
+    require(effects.draws.size()==1 && effects.draws.front().frame_address==explosion &&
+        effects.draws.front().opacity==explosion_opacity &&
+        std::any_of(effects.visibility.begin(),effects.visibility.end(),[](auto pixel){return pixel!=0;}),
+        "Clipped HD explosion lost its visible translucent draw");
+    ++clipped[1];
+    require(!at_edge(SpriteOwner::player_damage,explosion,original_bottom),
+        "Clipped crash explosion accepted an unrelated source word");
     std::cout<<"F-14 damage: 265 airframe and 20 companion records, including scan/reflection combinations.\n";
 }
 

@@ -575,7 +575,7 @@ private:
             }
             if(identity.owner==SpriteOwner::player_debris){
                 auto debris=enemy_assets.match(d,top,bottom,anchor,enemy_selections,
-                    identity.owner,identity.frame,shift,true);
+                    identity.owner,identity.frame,shift,true,identity.uncropped_left,identity.uncropped_bottom);
                 if(debris)debris_slots[slot]=append_draw(*debris,debris->x,debris->x+int(debris->width));
             }
         }

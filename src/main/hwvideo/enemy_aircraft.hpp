@@ -389,8 +389,9 @@ public:
         if (x < 128 && leftwards) x += 512;
         x = (anchor == INT32_MIN ? x - 190 : anchor)+shift.x;
         const int y = int(d[0] & 511) - 256+shift.y;
-        const auto carrier_crop = [&](const Frame& frame) {
-            return frame.root==carrier_root && frame.address==selected_frame;
+        const auto registered_crop = [&](const Frame& frame) {
+            return frame.address==selected_frame &&
+                (frame.root==carrier_root || player_crash_art(owner));
         };
         const bool clipped_left=!leftwards && uncropped_left!=INT32_MIN && uncropped_left<x;
         const bool clipped_bottom=upwards && uncropped_bottom!=INT32_MIN && uncropped_bottom>y;
@@ -415,10 +416,10 @@ public:
                 (it->required_owner==SpriteOwner::radar_marker && it->address!=selected_frame) ||
                 (selected_frame && (it->projectile || it->palette || it->blank) && it->address != selected_frame)) continue;
             if (start != offset) {
-                if (!carrier_crop(*it) || (!clipped_left && !clipped_bottom)) continue;
-                // Sub $8A2/$942 skip source words and rows when the hull fills
-                // the screen. Check the adjusted source against its published
-                // frame and the projection before clipping.
+                if (!registered_crop(*it) || (!clipped_left && !clipped_bottom)) continue;
+                // Sub $8A2/$942 skip source words and rows on oversized draws.
+                // Check the adjusted source against the exact published frame
+                // and its projection before clipping.
                 const unsigned words=clipped_left?((x-uncropped_left)/8*hz+511)/512:0;
                 const unsigned rows=clipped_bottom?((uncropped_bottom-y)*vz+511)/512:0;
                 const unsigned row_start=start-rows*stride;
@@ -448,8 +449,8 @@ public:
         const int clip_top = std::max(int(top), upwards ? y - int(rows) + 1 : y);
         const int clip_bottom = std::min(int(bottom), upwards ? y : y + int(rows) - 1);
         if (clip_top > clip_bottom) return {};
-        const int art_x=carrier_crop(*match) && clipped_left?uncropped_left:x;
-        const int art_bottom=carrier_crop(*match) && clipped_bottom?uncropped_bottom:y;
+        const int art_x=registered_crop(*match) && clipped_left?uncropped_left:x;
+        const int art_bottom=registered_crop(*match) && clipped_bottom?uncropped_bottom:y;
         return PlayerAircraftDraw{match->address, match->width, match->height,
             leftwards ? x - int(width) + 1 : art_x, upwards ? art_bottom - int(height) + 1 : y,
             width, height, unsigned(clip_top), unsigned(clip_bottom),

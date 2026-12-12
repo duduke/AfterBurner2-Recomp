@@ -17247,3 +17247,25 @@ the two atlases. The attract footer pixels matched with the toggle off and
 on. The main profile and focused HUD checks passed, including a negative
 control that removed the new label selection. Flight comparison:
 `build/hd-stage-label/flight.log`.
+
+### HD crash effects at the viewport edge (2026-12-12)
+
+The Stage 7, 18 and 22 replays exposed an Original-art flash when the
+player's large `$187D0` crash explosion used palette `$A2` and the sprite
+scaler clipped its bottom rows. The HD matcher now verifies the adjusted
+source address against the exact published crash frame and its unclipped
+projection, as it does for the carrier hull. The renderer places the HD
+image at the original origin and clips the draw to the displayed rows.
+The ordinary explosion pack still supplies the fire, including its
+configured opacity. The separate debris overlays use the same projection
+metadata when their source is clipped.
+
+Four paired real-ROM replays on the Mac covered Stages 7, 18, 22 and 23,
+including steep banks in both directions, the transition from Stage 22
+to Stage 23, carrier approach and the ending. Six visible Original crash
+effect witnesses dropped to zero. Native RGB and tick hashes and PCM
+streams matched in every pair. The focused regression rejected the
+previous matcher. The attract-mode check matched all 4,329 original
+SEGA footer glyph pixels with the HD packs off and on.
+See `build/hd-transition-audit/comparison.log` and
+`build/hd-transition-audit/footer.log`.
