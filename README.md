@@ -333,13 +333,14 @@ label/replacement fields. PNGs use grayscale pen previews; runtime palettes and
 object names are not inferred. See [sprite extraction](docs/SPRITE_EXTRACTION.md)
 for the format, limits and validation commands.
 
-An opt-in [HD player-aircraft pack](docs/SPRITE_REPLACEMENT.md) replaces neutral
-flight and the first gentle bank in both directions, with fixed image bounds
-and registration. Other poses retain Original artwork:
+### HD sprite packs
 
-```sh
-./build/afterburner2-release --player-aircraft assets/player-aircraft/neutral-gentle-v1.aircraft
-```
+Choose **Settings → Graphics → Sprite Replacements → Select Sprite Pack → HD Complete**
+to enable the bundled artwork. Use **Advanced** to switch individual categories
+back to Original. Desktop users can choose **Browse…** to load a single
+`.spritepack` mapping. See [Using and creating sprite packs](docs/SPRITE_PACKS.md)
+for an editable example and the [registration reference](docs/SPRITE_REPLACEMENT.md)
+for frame IDs, palettes and placement.
 
 ## Development and documentation
 

@@ -16731,9 +16731,11 @@ four LODs and both bank directions. All 176 observed descriptor log rows
 matched with the pack enabled and disabled. The saved menu setting loaded
 the same pack in a separate flight on the Mac's 2560×1440 software renderer.
 
-**Settings → Graphics → Sprite Replacements** saves the player art and one
-enemy manifest choice. A command-line override takes priority for its
-corresponding row. Failed pack loads retain the selected art. Desktop releases
+**Settings → Graphics → Sprite Replacements** saves the chosen
+[pack mapping](SPRITE_PACKS.md) and the individual Advanced switches.
+HD Complete combines all seven enemy families. Older settings retain their
+single enemy choice until a mapping is selected. A command-line aircraft
+override takes priority for its corresponding category. Failed pack loads retain the selected art. Desktop releases
 include the authored files beside the executable, and Android uses an
 allowlisted APK asset directory. The flight validation was desktop software;
 Android package and device validation remain open.

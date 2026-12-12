@@ -10,7 +10,8 @@
 
 namespace Frontend {
 
-inline std::unique_ptr<Presentation::ShadowArt> load_shadow_art(const Roms& rom) {
+inline std::unique_ptr<Presentation::ShadowArt> load_shadow_art(const Roms& rom,
+        const std::filesystem::path& directory="assets/scenery/cast-shadows-v1/art") {
 #if SDL_VERSION_ATLEAST(3,4,0)
     auto art=std::make_unique<Presentation::ShadowArt>();
     using Surface=std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)>;
@@ -22,9 +23,10 @@ inline std::unique_ptr<Presentation::ShadowArt> load_shadow_art(const Roms& rom)
         mask.width=word(frame);mask.height=unsigned(word(frame+2))+1;
         mask.bank=word(frame+4)>>9;mask.offset=word(frame+6);mask.pitch=word(frame+8);
         if(!mask.width || mask.width>1024 || mask.height>1024 || !mask.pitch || mask.width>mask.pitch*8)return {};
-        char path[100];
-        std::snprintf(path,sizeof(path),"assets/scenery/cast-shadows-v1/art/sub_%06x.png",frame);
-        Surface image(SDL_LoadPNG(path),SDL_DestroySurface);
+        char name[32];
+        std::snprintf(name,sizeof(name),"sub_%06x.png",frame);
+        const auto path=(directory/name).generic_string();
+        Surface image(SDL_LoadPNG(path.c_str()),SDL_DestroySurface);
         if(!image)if(const auto* base=SDL_GetBasePath())
             image.reset(SDL_LoadPNG((std::filesystem::path(base)/path).string().c_str()));
         constexpr unsigned scale=Presentation::ShadowMask::scale;
@@ -57,12 +59,13 @@ inline std::unique_ptr<Presentation::ShadowArt> load_shadow_art(const Roms& rom)
 #endif
 }
 
-inline std::unique_ptr<Presentation::EnvironmentArt> load_environment_art() {
+inline std::unique_ptr<Presentation::EnvironmentArt> load_environment_art(
+        const std::filesystem::path& directory="assets/scenery/environment-v1/art") {
 #if SDL_VERSION_ATLEAST(3,4,0)
     auto art=std::make_unique<Presentation::EnvironmentArt>();
-    const auto load=[](const char* path,Presentation::EnvironmentTexture& target,
+    const auto load=[&](const char* name,Presentation::EnvironmentTexture& target,
             Presentation::EnvironmentTexture* opacity=nullptr) {
-        std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> png(SDL_LoadPNG(path),SDL_DestroySurface);
+        std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> png(SDL_LoadPNG((directory/name).generic_string().c_str()),SDL_DestroySurface);
         if(!png || png->w!=target.width || png->h!=target.height)return false;
         std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> rgba(
             SDL_ConvertSurface(png.get(),SDL_PIXELFORMAT_RGBA32),SDL_DestroySurface);
@@ -84,11 +87,11 @@ inline std::unique_ptr<Presentation::EnvironmentArt> load_environment_art() {
         }
         return true;
     };
-    if(load("assets/scenery/environment-v1/art/horizon.png",art->horizon) &&
-       load("assets/scenery/environment-v1/art/road.png",art->ground) &&
-       load("assets/scenery/environment-v1/art/sky.png",art->sky)){
+    if(load("horizon.png",art->horizon) &&
+       load("road.png",art->ground) &&
+       load("sky.png",art->sky)){
         auto& clouds=art->clouds.emplace();
-        if(!load("assets/scenery/environment-v1/art/distant-clouds.png",
+        if(!load("distant-clouds.png",
                 clouds.premultiplied_luma,&clouds.opacity))art->clouds.reset();
         return art;
     }

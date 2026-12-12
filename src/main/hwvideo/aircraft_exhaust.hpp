@@ -7,13 +7,13 @@
 
 namespace Presentation {
 
-enum class ExhaustAlignment { absent, aligned, unmatched };
+enum class ExhaustAlignment { absent, aligned, needs_selector, unmatched };
 
 // Identify the existing player flame pair by ROM assets and palette, then
 // associate each sprite with its original nozzle before shifting its draw.
 inline ExhaustAlignment align_aircraft_exhaust(std::span<const uint8_t> bank,std::span<const uint8_t> rom,
         const EffectAssets& assets,std::span<const int> anchors,const AircraftExhaust& nozzles,
-        std::vector<SpriteShift>& shifts,std::array<size_t,2>& slots,bool& inside_native){
+        std::vector<SpriteShift>& shifts,std::array<size_t,2>& slots,bool& inside_native,bool allow_selector=false){
     struct Flame {
         size_t slot{};
         std::array<float,2> distance{},center_distance{};
@@ -58,17 +58,28 @@ inline ExhaustAlignment align_aircraft_exhaust(std::span<const uint8_t> bank,std
         }
     }
     if(!count)return ExhaustAlignment::absent;
-    if(count!=flames.size())return ExhaustAlignment::unmatched;
     const auto score=[](const Flame& flame,unsigned side){
         return flame.distance[side]+.01f*flame.center_distance[side];
     };
+    constexpr float max_distance=12.f*12.f;
+    // A bank transition can publish only one flame. Only the HD renderer
+    // has a mouth registration for it. Never synthesize the absent partner.
+    if(count==1){
+        const auto& flame=flames[0];
+        if(!allow_selector || std::min(flame.distance[0],flame.distance[1])>max_distance)return ExhaustAlignment::unmatched;
+        slots={flame.slot,SIZE_MAX}; // The selector, not proximity, determines the side.
+        return ExhaustAlignment::needs_selector;
+    }
     const float same=score(flames[0],0)+score(flames[1],1);
     const float reversed=score(flames[0],1)+score(flames[1],0);
-    if(same==reversed)return ExhaustAlignment::unmatched;
     const bool swap=same>reversed;
-    // A clipped or unrelated descriptor pair must keep native positions.
-    constexpr float max_distance=12.f*12.f;
-    if(flames[0].distance[swap]>max_distance || flames[1].distance[!swap]>max_distance)return ExhaustAlignment::unmatched;
+    // On the first boost frame both objects can still have stale positions.
+    // Never shift these native pixels. HD must confirm both object identities.
+    if(same==reversed || flames[0].distance[swap]>max_distance || flames[1].distance[!swap]>max_distance){
+        if(!allow_selector)return ExhaustAlignment::unmatched;
+        slots={flames[0].slot,flames[1].slot};
+        return ExhaustAlignment::needs_selector;
+    }
     shifts.assign(bank.size()/16,{});
     inside_native=true;
     for(unsigned side=0;side<2;++side){

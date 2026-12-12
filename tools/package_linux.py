@@ -145,6 +145,8 @@ def main():
     for soname, path in libraries.items():
         shutil.copy2(path.resolve(), package / 'lib' / soname)
     shutil.copytree(ROOT / 'assets', package / 'assets')
+    (package / 'docs').mkdir(exist_ok=True)
+    shutil.copy2(ROOT / 'docs/SPRITE_PACKS.md', package / 'docs/SPRITE_PACKS.md')
     shutil.copytree(ROOT / 'LICENSES', package / 'LICENSES')
     shutil.copy2(ROOT / 'LICENSE.txt', package / 'LICENSE.txt')
     for relative, data in slang_files.items():

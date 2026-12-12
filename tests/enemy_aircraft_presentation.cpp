@@ -1,5 +1,6 @@
 #include "frontend/native_player_aircraft.hpp"
 #include "frontend/native_settings.hpp"
+#include "frontend/sprite_pack.hpp"
 #include "hwvideo/wide_scene.hpp"
 
 #include <array>
@@ -588,6 +589,15 @@ int main() try {
     if(!combined.load_packs(manifests,&catalog,damage_paths))throw std::runtime_error(combined.load_error());
     require(combined.supported_art().size()==880,"All scene packs did not coexist");
     check_player_damage(rom,catalog,combined.supported_art());
+    const auto mapping=Frontend::SpritePack::read("hd");
+    Frontend::Settings selected;
+    mapping.select(selected,"hd");
+    std::vector<std::filesystem::path> scene,damage;
+    mapping.scene_paths(selected,"","",scene,damage);
+    if(!combined.load_packs(scene,&catalog,damage))throw std::runtime_error(combined.load_error());
+    require(combined.supported_art().size()==972 && combined.supported_roots().size()==940,
+        "HD Complete lost a family, palette or damage registration");
+    std::cout<<"HD Complete loaded all seven enemy families and 972 scene registrations.\n";
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

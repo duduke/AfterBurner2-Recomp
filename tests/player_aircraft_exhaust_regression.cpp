@@ -82,7 +82,7 @@ int main(int argc,char** argv)try{
     std::set<int> lods;
     for(unsigned i=0;i<64;++i)lods.insert(int16_t(word(sub.data(),0x9e8+i*8)));
     require(lods.size()==5,"Expected five hardware LODs");
-    unsigned pairs=0,mirrored=0;
+    unsigned pairs=0,mirrored=0,hd_frame=0,singles=0;
     const auto match=[&](unsigned frame,bool mirror){
         const auto sprite=descriptor(sub.data(),frame,mirror,0xf2);
         std::array<uint16_t,8> words;for(unsigned i=0;i<8;++i)words[i]=read(sprite,i);
@@ -155,7 +155,7 @@ int main(int argc,char** argv)try{
             require(actual_layer==expected_layer,"Scene retained stale or misplaced exhaust pixels after a pose/LOD transition");
             const auto opacity=phase?afterburner_opacity:255u;
             clip.throttle=phase?0xff:0x80;
-            hd->render(std::span(&clip,1),pairs+1,false,false);
+            hd->render(std::span(&clip,1),++hd_frame,false,false);
             clip.throttle=0xff;
             const auto scene_hd=hd->view();
             require(scene_hd.exhaust_aligned && scene_hd.player.draws.size()==1 &&
@@ -164,11 +164,13 @@ int main(int argc,char** argv)try{
             require(std::none_of(scene_hd.fragments.begin(),scene_hd.fragments.end(),[](const auto& fragment){
                 return ((fragment.raw>>4)&255)==0x80;
             }),"HD flames left original exhaust pixels behind");
+            const auto paired=std::array{scene_hd.hd_exhaust.draws[0],scene_hd.hd_exhaust.draws[1]};
+            const bool top_bank=((pitch==2 || pitch==3) && std::abs(bank)>=3) || (pitch==4 && std::abs(bank)>=2);
             for(unsigned i=0;i<2;++i){
                 const auto& art=scene_hd.hd_exhaust.draws[i];
                 const auto frame=pointer(main.data(),entry+(i^1)*4)+lod;
                 require(art.frame_address==frame && art.root_frame_address==frame &&
-                    art.flip_x==(i==0?bank<=0:bank<0) && !art.flip_y && art.opacity==opacity,
+                    art.flip_x==((i==0?bank<=0:bank<0)^top_bank) && !art.flip_y && art.opacity==opacity,
                     "HD flame changed frame, reflection or full-throttle opacity");
                 all_flames.insert(frame);
                 const auto entries=flames.supported_art();
@@ -190,6 +192,41 @@ int main(int argc,char** argv)try{
             bank_bytes[16]=0x80;
             require(align_aircraft_exhaust(bank_bytes,sprites,effects,{},*nozzles,shifts,slots,inside_native)==ExhaustAlignment::unmatched,
                     "A single flame was given an ambiguous registration");
+            if(std::abs(bank)==5 && lod==0){
+                // The first boost frame may still have the previous object's
+                // coordinates. Only trust a pair with both identities present.
+                for(unsigned i=0;i<2;++i){
+                    auto stale=flame[i];
+                    write(stale,2,read(stale,2)-60);
+                    std::copy(stale.begin(),stale.end(),clip.sprites.begin()+16*(i+1));
+                    clip.sprite_identity[i+1]={SpriteOwner::object,paired[i].frame_address};
+                }
+                hd->render(std::span(&clip,1),++hd_frame,false,false);
+                const auto boost=hd->view();
+                require(boost.hd_exhaust.draws.size()==2,"First boost frame lost its registered flames");
+                for(unsigned i=0;i<2;++i){
+                    const auto& art=boost.hd_exhaust.draws[i];
+                    require(art.x==paired[i].x && art.y==paired[i].y,"First boost frame used stale coordinates");
+                    clip.sprite_identity[i+1]={};
+                }
+                hd->render(std::span(&clip,1),++hd_frame,false,false);
+                require(hd->view().hd_exhaust.draws.empty(),"Unidentified distant pair snapped to the player");
+            }
+            if(std::abs(bank)>=4)for(unsigned i=0;i<2;++i){
+                // Either object can disappear first. Keep the surviving
+                // phase at the same nozzle it occupied in the pair.
+                std::copy(flame[i].begin(),flame[i].end(),clip.sprites.begin()+16);
+                clip.sprites[32]=0x80;
+                hd->render(std::span(&clip,1),++hd_frame,false,false);
+                const auto solo=hd->view();++singles;
+                require(solo.exhaust_aligned && solo.hd_exhaust.draws.size()==1 &&
+                    solo.enemies.draws.empty() && solo.player.draws.size()==1,
+                    "A lone banked HD flame lost its attachment or gained a partner");
+                const auto& art=solo.hd_exhaust.draws.front();
+                require(art.frame_address==paired[i].frame_address && art.flip_x==paired[i].flip_x &&
+                    art.x==paired[i].x && art.y==paired[i].y,
+                    "A lone HD flame changed nozzles during an extreme bank");
+            }
             ++pairs;mirrored+=bank<0;
         }
     }
@@ -211,7 +248,7 @@ int main(int argc,char** argv)try{
     require(std::any_of(single.fragments.begin(),single.fragments.end(),[](const auto& fragment){
         return ((fragment.raw>>4)&255)==0x80;
     }),"an unmatched flame disappeared from the native layer");
-    std::cout<<"HD afterburner: "<<all_flames.size()<<" frames across "<<pairs<<" nozzle-aligned pairs.\n";
+    std::cout<<"HD afterburner: "<<all_flames.size()<<" frames across "<<pairs<<" nozzle-aligned pairs and "<<singles<<" single flames.\n";
     std::cout<<"Aircraft exhaust: "<<pairs<<" pose/LOD/phase pairs ("<<mirrored<<" mirrored), nozzle projection and native flame raster passed.\n";
     return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}

@@ -51,6 +51,8 @@ using AircraftExhaust=std::array<ExhaustNozzle,2>;
 class PlayerAircraftAssets {
     struct Frame {unsigned address,width,height,bank,offset,pitch,reverse,root;};
     std::vector<Frame> frames;
+    struct ExhaustPair {unsigned plane,left,right;};
+    std::vector<ExhaustPair> exhaust_pairs;
     std::bitset<256> refuel_palettes;
 public:
     PlayerAircraftAssets(std::span<const uint8_t> main,std::span<const uint8_t> sub) {
@@ -98,6 +100,17 @@ public:
         for(unsigned pitch=0;pitch<pitch_count;++pitch){
             const unsigned row=pointer(pitch_table+pitch*4);
             if(row<bank_count*record_size || row+bank_count*record_size+3>=main.size())continue;
+            // $AF88/$B018 use the same pitch and bank indices as the plane.
+            // Keep the phase-specific side assignment before LOD offsets
+            // turn one physical flame frame into several different uses.
+            for(unsigned table:{0x29018u,0x2939cu}){
+                const unsigned flames=pointer(table+pitch*4);
+                if(!flames || flames+bank_count*record_size+7>=main.size())continue;
+                for(unsigned bank=0;bank<=bank_count;++bank){
+                    const unsigned delta=bank*record_size;
+                    exhaust_pairs.push_back({pointer(row+delta),pointer(flames+delta),pointer(flames+delta+4)});
+                }
+            }
             add_family(pointer(row));
             for(unsigned bank=1;bank<=bank_count;++bank){
                 const unsigned delta=bank*record_size,bank_root=pointer(row+delta);
@@ -106,6 +119,15 @@ public:
         }
     }
     bool available()const{return !frames.empty();}
+    std::optional<unsigned> exhaust_side(const PlayerAircraftDraw& plane,const PlayerAircraftDraw& flame)const{
+        const unsigned root=flame.frame_address-(plane.frame_address-plane.root_frame_address);
+        for(const auto& pair:exhaust_pairs)if(pair.plane==plane.root_frame_address){
+            if(pair.left==root && pair.right==root)return unsigned(flame.flip_x!=plane.flip_x);
+            if(pair.left==root)return 0;
+            if(pair.right==root)return 1;
+        }
+        return {};
+    }
 
     std::optional<PlayerAircraftDraw> match(const std::array<uint16_t,8>& d,
             unsigned top,unsigned bottom,int anchor=INT32_MIN,

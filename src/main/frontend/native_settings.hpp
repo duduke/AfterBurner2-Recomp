@@ -108,7 +108,9 @@ struct Settings {
     bool hd_player_damage_sprites{};
     bool hd_arcade_overlays{},hd_gameplay_hud{};
     bool detailed_horizon{},detailed_shadows{};
-    unsigned enemy_sprite_pack{};
+    unsigned enemy_sprite_pack{}; // Legacy single-family preference
+    std::string sprite_pack;
+    unsigned enemy_mask{};
     bool clouds{},trails{},explosions{},afterburner{};
     unsigned lives{},difficulty{1};
     bool ground{true};
@@ -157,6 +159,14 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         }
         for(int i=0;i<sprite_filter_count;++i)
             if(line==std::string("sprites=")+sprite_filter_keys[i]) result.sprites=static_cast<SpriteFilter>(i);
+        if(line.starts_with("sprite-pack=") && line.find_first_of("\r\n\0",0,3)==std::string::npos)
+            result.sprite_pack=line.substr(12);
+        if(line.starts_with("enemy-mask=")){
+            unsigned mask{};
+            const auto end=line.data()+line.size();
+            const auto [last,error]=std::from_chars(line.data()+11,end,mask);
+            if(error==std::errc{} && last==end && mask<(1u<<enemy_sprite_pack_count) && !(mask&1))result.enemy_mask=mask;
+        }
         for(int i=0;i<enemy_sprite_pack_count;++i)
             if(line==std::string("enemy-sprite-pack=")+enemy_sprite_packs[i].key)result.enemy_sprite_pack=unsigned(i);
         if(line=="hd-scenery-sprites=1")result.hd_scenery_sprites=true;
@@ -224,6 +234,8 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
         static_cast<unsigned>(settings.stats)>2 || static_cast<unsigned>(settings.sprites)>=sprite_filter_count ||
         static_cast<unsigned>(settings.viewport)>=viewport_count || static_cast<unsigned>(settings.hud)>=hud_count ||
         static_cast<unsigned>(settings.crt)>=crt_count || settings.crt_scanlines>100 || settings.crt_mask>100 ||
+        settings.sprite_pack.find_first_of("\r\n\0",0,3)!=std::string::npos ||
+        settings.enemy_mask>=(1u<<enemy_sprite_pack_count) || (settings.enemy_mask&1) ||
         settings.hud_atlas.find_first_of("\r\n")!=std::string::npos ||
         settings.shader_preset.find_first_of("\r\n")!=std::string::npos || settings.shader_preset.find('\0')!=std::string::npos ||
         settings.shader_runtime.find_first_of("\r\n")!=std::string::npos || settings.shader_runtime.find('\0')!=std::string::npos) return false;
@@ -251,6 +263,7 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nhd-gameplay-hud=" << settings.hd_gameplay_hud
          << "\ndetailed-horizon=" << settings.detailed_horizon
          << "\ndetailed-shadows=" << settings.detailed_shadows
+         << "\nsprite-pack=" << settings.sprite_pack << "\nenemy-mask=" << settings.enemy_mask
          << "\nenemy-sprite-pack=" << enemy_sprite_packs[settings.enemy_sprite_pack].key
          << "\nhud=" << hud_keys[static_cast<unsigned>(settings.hud)] << "\nhud-atlas=" << settings.hud_atlas
          << "\ncrt=" << crt_keys[static_cast<unsigned>(settings.crt)] << "\ncrt-scanlines=" << settings.crt_scanlines << "\ncrt-mask=" << settings.crt_mask

@@ -12,6 +12,7 @@
 #include "roms.hpp"
 #include "engine/game_session.hpp"
 #include "frontend/native_settings.hpp"
+#include "frontend/sprite_pack.hpp"
 #include "frontend/native_input.hpp"
 #include "frontend/native_music.hpp"
 #include "frontend/native_haptics.hpp"
@@ -70,6 +71,24 @@ public:
     NativeHaptics* feedback{};
     bool custom_hud_available{};
     bool player_sprite_override{},enemy_sprite_override{};
+    std::function<void()> browse_sprites;
+    SpritePack sprite_mapping;
+    bool selecting_sprites{};
+    bool select_sprite_pack(const std::string& source){
+        SpritePack next;
+        try {next=SpritePack::read(source);}
+        catch(const std::exception& e){notice="INVALID SPRITE PACK";SDL_Log("Sprite mapping: %s",e.what());return false;}
+        auto changed=settings;
+        if(source.empty())SpritePack{}.select(changed,source);
+        else next.select(changed,source);
+        std::swap(sprite_mapping,next);
+        selecting_sprites=true;
+        const bool accepted=change(changed);
+        selecting_sprites=false;
+        if(!accepted)std::swap(sprite_mapping,next);
+        else if(current==Page::sprite_picker)back();
+        return accepted;
+    }
     std::string setting_error;
     // A menu edit is only a candidate; F5 keeps the last launched stage.
     unsigned practice_stage{1},active_practice_stage{};
@@ -87,7 +106,7 @@ public:
     std::function<bool(const Settings&)> apply;
     enum class Page { root, modes, settings, display, graphics, effects, crt, diagnostics,
         controls, bindings, analog, monitor, feedback, cues, feedback_tests,
-        audio, music, volumes, output, arcade, practice, shuffle, shader_library, custom_stage, sprite_replacements };
+        audio, music, volumes, output, arcade, practice, shuffle, shader_library, custom_stage, sprite_replacements, sprite_picker, sprite_advanced };
     Page page() const {return current;}
     int row_count() const {return int(rows().size());}
     std::string row_label(int row) const {return rows().at(row).label;}
@@ -104,7 +123,7 @@ public:
         game.set_paused(was_paused);opened=false;
     }
     bool is_open() const {return opened;}
-    bool in_video() const {return current==Page::display || current==Page::graphics || current==Page::effects || current==Page::crt || current==Page::sprite_replacements;}
+    bool in_video() const {return current==Page::display || current==Page::graphics || current==Page::effects || current==Page::crt || current==Page::sprite_replacements || current==Page::sprite_picker || current==Page::sprite_advanced;}
     bool in_dips() const {return current==Page::arcade;}
     bool in_controls() const {return current==Page::controls || current==Page::bindings || current==Page::analog;}
     bool in_calibration() const {return current==Page::monitor;}
@@ -138,25 +157,18 @@ public:
         if(row.kind==Kind::page){if(enter)visit(row.destination);return Action::none;}
         if(row.kind==Kind::action)return enter?row.action:Action::none;
         const int direction=key==SDLK_LEFT?-1:1;
-        if(current==Page::sprite_replacements){
+        if(current==Page::sprite_picker){
+            if(!enter)return Action::none;
+            if(row.id==2){if(browse_sprites)browse_sprites();}
+            else select_sprite_pack(row.id==0?"":"hd");
+        } else if(current==Page::sprite_advanced){
             auto changed=settings;
-            if(row.id==0)changed.hd_player_sprite=!changed.hd_player_sprite;
-            else if(row.id==2)changed.hd_ground_sprites=!changed.hd_ground_sprites;
-            else if(row.id==3)changed.hd_missile_sprites=!changed.hd_missile_sprites;
-            else if(row.id==4)changed.hd_explosion_sprites=!changed.hd_explosion_sprites;
-            else if(row.id==5)changed.hd_tanker_sprites=!changed.hd_tanker_sprites;
-            else if(row.id==6)changed.hd_carrier_sprites=!changed.hd_carrier_sprites;
-            else if(row.id==7)changed.hd_ground_service_sprites=!changed.hd_ground_service_sprites;
-            else if(row.id==8)changed.hd_scenery_sprites=!changed.hd_scenery_sprites;
-            else if(row.id==9)changed.hd_afterburner_sprites=!changed.hd_afterburner_sprites;
-            else if(row.id==10)changed.hd_vulcan_sprites=!changed.hd_vulcan_sprites;
-            else if(row.id==11)changed.hd_targeting_sprites=!changed.hd_targeting_sprites;
-            else if(row.id==12)changed.hd_player_damage_sprites=!changed.hd_player_damage_sprites;
-            else if(row.id==13)changed.detailed_horizon=!changed.detailed_horizon;
-            else if(row.id==14)changed.detailed_shadows=!changed.detailed_shadows;
-            else if(row.id==15)changed.hd_arcade_overlays=!changed.hd_arcade_overlays;
-            else if(row.id==16)changed.hd_gameplay_hud=!changed.hd_gameplay_hud;
-            else changed.enemy_sprite_pack=unsigned((int(settings.enemy_sprite_pack)+enemy_sprite_pack_count+direction)%enemy_sprite_pack_count);
+            if(row.id<0)changed.enemy_sprite_pack=unsigned((int(settings.enemy_sprite_pack)+enemy_sprite_pack_count+direction)%enemy_sprite_pack_count);
+            else if(row.id>=int(std::size(sprite_categories)))changed.enemy_mask^=1u<<(row.id-std::size(sprite_categories));
+            else {
+                const auto member=sprite_categories[row.id].enabled;
+                changed.*member=!(changed.*member);
+            }
             change(changed);
         } else if(in_video() || current==Page::diagnostics){
             if(row.id==14){if(enter){if(choose_shader)choose_shader();else notice="SHADER PICKER UNAVAILABLE";}}
@@ -330,7 +342,9 @@ private:
         switch(current){
         case Page::root:return !custom_stage_label.empty()?"PAUSED - CUSTOM STAGE":active_practice_stage?"PAUSED - PRACTICE "+std::to_string(active_practice_stage):shuffle_active?"PAUSED - SHUFFLE":"PAUSED - ARCADE";
         case Page::modes:return "CHANGE MODE";case Page::settings:return "SETTINGS";
-        case Page::display:return "DISPLAY";case Page::graphics:return "GRAPHICS";case Page::sprite_replacements:return "SPRITE REPLACEMENTS";case Page::effects:return "TRANSPARENCY EFFECTS";
+        case Page::display:return "DISPLAY";case Page::graphics:return "GRAPHICS";case Page::sprite_replacements:return "SPRITE REPLACEMENTS";
+        case Page::sprite_picker:return "SELECT SPRITE PACK";
+        case Page::sprite_advanced:return "ADVANCED SPRITES";case Page::effects:return "TRANSPARENCY EFFECTS";
         case Page::shader_library:return "IMPORTED SHADER PRESETS";
         case Page::crt:return "CRT AND SHADERS";case Page::diagnostics:return "DIAGNOSTICS";
         case Page::controls:return "CONTROLS";case Page::bindings:return "BUTTON BINDINGS";case Page::analog:return "ANALOG SETTINGS";
@@ -400,26 +414,37 @@ private:
             setting(10,"HUD STYLE",hud_labels[unsigned(settings.hud)],"TEXT PLANE - NATIVE PLACEMENT");
             setting(8,"GROUND",settings.ground?"CORRECTED":"ORIGINAL");link("TRANSPARENCY",Page::effects);
             link("SPRITE REPLACEMENTS",Page::sprite_replacements);back();break;
-        case Page::sprite_replacements:
-            setting(0,"PLAYER AIRCRAFT",player_sprite_override?"CLI PACK":settings.hd_player_sprite?"HD F-14":"ORIGINAL",
-                player_sprite_override?"SET BY --PLAYER-AIRCRAFT":"SELECT THE PLAYER SPRITES",!player_sprite_override);
-            setting(1,"ENEMY AIRCRAFT",enemy_sprite_override?"CLI PACK":enemy_sprite_packs[settings.enemy_sprite_pack].label,
-                enemy_sprite_override?"SET BY --ENEMY-AIRCRAFT":"SELECT ONE ENEMY SPRITE PACK",!enemy_sprite_override);
-            setting(2,"GROUND TARGETS",settings.hd_ground_sprites?"HD":"ORIGINAL");
-            setting(3,"MISSILES",settings.hd_missile_sprites?"HD":"ORIGINAL");
-            setting(4,"EXPLOSIONS",settings.hd_explosion_sprites?"HD":"ORIGINAL");
-            setting(5,"REFUELING TANKER",settings.hd_tanker_sprites?"HD":"ORIGINAL");
-            setting(6,"AIRCRAFT CARRIER",settings.hd_carrier_sprites?"HD":"ORIGINAL");
-            setting(7,"GROUND SERVICE",settings.hd_ground_service_sprites?"HD":"ORIGINAL");
-            setting(8,"SCENERY",settings.hd_scenery_sprites?"HD":"ORIGINAL");
-            setting(9,"AFTERBURNER FLAMES",settings.hd_afterburner_sprites?"HD":"ORIGINAL");
-            setting(10,"VULCAN TRACERS",settings.hd_vulcan_sprites?"HD":"ORIGINAL");
-            setting(11,"TARGETING SPRITES",settings.hd_targeting_sprites?"HD":"ORIGINAL");
-            setting(12,"F-14 DAMAGE & CRASH",settings.hd_player_damage_sprites?"HD":"ORIGINAL");
-            setting(13,"ROLLING HORIZON",settings.detailed_horizon?"DETAILED":"ORIGINAL");
-            setting(14,"CAST SHADOWS",settings.detailed_shadows?"DETAILED":"ORIGINAL");
-            setting(15,"ARCADE OVERLAYS",settings.hd_arcade_overlays?"HD":"ORIGINAL");
-            setting(16,"GAMEPLAY HUD",settings.hd_gameplay_hud?"HD":"ORIGINAL");
+        case Page::sprite_replacements:{
+            bool manual=settings.enemy_sprite_pack!=0;
+            for(const auto& group:sprite_categories)manual|=settings.*group.enabled;
+            const auto name=settings.sprite_pack.empty()?std::string(manual?"CUSTOM":"ORIGINAL"):
+                settings.sprite_pack=="hd"?"HD COMPLETE":std::filesystem::path(settings.sprite_pack).stem().string();
+            link("SELECT SPRITE PACK",Page::sprite_picker,"SELECTING A PACK RESETS ITS SWITCHES");
+            result.back().value=name;
+            link("ADVANCED",Page::sprite_advanced,"CHANGE INDIVIDUAL REPLACEMENTS");
+            back();break;
+        }
+        case Page::sprite_picker:
+            setting(1,"HD COMPLETE","","ENABLE ALL BUNDLED REPLACEMENTS");
+            if(browse_sprites)setting(2,"BROWSE...","","CHOOSE A .SPRITEPACK FILE");
+            setting(0,"ORIGINAL","","TURN OFF ALL REPLACEMENTS");
+            back();break;
+        case Page::sprite_advanced:
+            for(int i=0;i<int(std::size(sprite_categories));++i){
+                const auto& group=sprite_categories[i];
+                const bool locked=i==0 && player_sprite_override;
+                if(settings.sprite_pack.empty() || sprite_mapping.has(group.key) || locked)
+                    setting(i,group.label,locked?"CLI PACK":settings.*group.enabled?"HD":"ORIGINAL",
+                        locked?"SET BY --PLAYER-AIRCRAFT":"",!locked);
+                if(i!=0)continue;
+                if(settings.sprite_pack.empty() || enemy_sprite_override)
+                    setting(-1,"ENEMY AIRCRAFT",enemy_sprite_override?"CLI PACK":enemy_sprite_packs[settings.enemy_sprite_pack].label,
+                        enemy_sprite_override?"SET BY --ENEMY-AIRCRAFT":"SELECT ONE ENEMY SPRITE PACK",!enemy_sprite_override);
+                else for(int j=1;j<enemy_sprite_pack_count;++j)
+                    if(sprite_mapping.has(enemy_sprite_packs[j].key))
+                        setting(int(std::size(sprite_categories))+j,enemy_sprite_packs[j].label,
+                            settings.enemy_mask&(1u<<j)?"HD":"ORIGINAL");
+            }
             back();break;
         case Page::effects:
             setting(2,"CLOUDS",settings.clouds?"TRANSLUCENT":"OPAQUE");setting(3,"TRAILS",settings.trails?"TRANSLUCENT":"OPAQUE");

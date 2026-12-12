@@ -60,6 +60,10 @@ int main() try {
         require(Frontend::save_settings(path,art) && Frontend::load_settings(path,true)==art,
             "scenery, ground service and ground-target preferences did not round trip independently");
     }
+    auto mapped=chosen;mapped.sprite_pack="My Art/Blue.spritepack";mapped.enemy_mask=0x7e;
+    require(Frontend::save_settings(path,mapped) && Frontend::load_settings(path,true)==mapped,"sprite mapping did not round trip");
+    mapped.sprite_pack+="\nstats=2";
+    require(!Frontend::save_settings(path,mapped),"multiline pack path accepted");
     auto invalid_pack=chosen;invalid_pack.enemy_sprite_pack=Frontend::enemy_sprite_pack_count;
     require(!Frontend::save_settings(path,invalid_pack),"invalid enemy sprite pack accepted");
     for(unsigned i=0;i<Frontend::hud_count;++i) {

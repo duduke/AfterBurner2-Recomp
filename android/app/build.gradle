@@ -43,6 +43,7 @@ tasks.named('preBuild').configure { dependsOn 'prepareNotices' }
 // Only authored replacement art and its registration manifests are bundled.
 tasks.register('prepareAircraft', Sync) {
     from('../..') {
+        include 'assets/hd.spritepack'
         include 'assets/player-aircraft/antigravity-f14-v1/*.aircraft'
         include 'assets/player-aircraft/antigravity-f14-v1/*.png'
         include 'assets/enemy-aircraft/**/*.aircraft'

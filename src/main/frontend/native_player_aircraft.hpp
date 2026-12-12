@@ -269,15 +269,15 @@ public:
             std::vector<Reflections> next_reflections;
             std::vector<unsigned> next_roots;
             std::vector<Presentation::SpriteArtSelection> next_art;
-            // Software caches four orientations. Allow the largest bundled
-            // enemy pack plus the other scene packs. The player damage pack
+            // Software caches four orientations. Allow all seven bundled
+            // enemy families plus the other scene packs. The player damage pack
             // has its own allowance for individually authored distance cels.
             std::array<size_t,2> total_pixels{};
             const size_t orientations=software_renderer?4u:1u;
             for(size_t i=0;i<paths.size()+damage_paths.size();++i) {
                 const bool damage=i>=paths.size();
                 const auto& path=damage?damage_paths[i-paths.size()]:paths[i];
-                const size_t pixel_budget=(damage?20u:58u)*1024*1024*orientations;
+                const size_t pixel_budget=(damage?20u:96u)*1024*1024*orientations;
                 for(auto& pose:AircraftPack::read(path)) {
                     if(pose.palette && !enemies)
                         throw std::invalid_argument("Sprite palette restrictions require a scene pack");

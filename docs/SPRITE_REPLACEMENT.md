@@ -1,4 +1,9 @@
-# Registered HD player-aircraft packs
+# Sprite registration reference
+
+Start with [Using and creating sprite packs](SPRITE_PACKS.md) for the menu,
+custom mapping files and a working example.
+
+## Registered HD player-aircraft packs
 
 The [Antigravity F-14 pack](../assets/player-aircraft/antigravity-f14-v1/README.md)
 supplies 22 HD flight poses, including three detailed top views for pitch 4.
@@ -20,10 +25,8 @@ and gentle-bank slots.
 Pass `assets/player-aircraft/super-tomcat-v1/super-tomcat.aircraft` to
 `--player-aircraft` to select it.
 
-Omit `--player-aircraft` to use Original. The prototype is deliberately a command
-line option while the asset format and animation coverage are being developed;
-it does not change saved preferences. An unavailable or invalid image falls
-back to Original. Normal coin/start, input and gameplay remain ROM-owned.
+Omit `--player-aircraft` to use the saved player choice. The command-line
+option overrides this category for the current launch. Normal coin/start, input and gameplay remain ROM-owned.
 
 The two-pose packs contain neutral flight and the first gentle bank at the same
 pitch. A full pack supplies all 22 unique flight roots across the five pitch
@@ -78,8 +81,8 @@ registration specifies a different palette.
 Loads are transactional: a failed image or manifest reload retains all previous
 textures, registrations and admitted roots. Bounds are 64 KiB per manifest,
 64 poses, eight nozzle annotations and 64 LOD overrides per pose, images through
-4096×4096, and 44 Mi cached texture pixels per GPU pack or 176 Mi per software
-pack. A 22-pose set at 1440×564 per image fits both budgets. Scale is finite and
+4096×4096, and 96 Mi source pixels across scene manifests and 20 Mi separately for damage.
+The player loads separately with its own 96 Mi allowance. A 22-pose set at 1440×564 per image fits both budgets. Scale is finite and
 within 1/4096..4096 pixels per reference unit. Paths cannot escape the pack
 directory, including through symlinks. Software rendering counts all four cached
 image orientations against the budget; those copies preserve HD linear sampling
@@ -139,10 +142,10 @@ cannot represent a widescreen overhang without losing underlying margin pixels.
 
 ## Sprite Replacements submenu
 
-Open **Settings → Graphics → Sprite Replacements** to choose **Original** or
-**HD F-14** for the player and select **Original** or one bundled enemy pack.
-**HD F-14** loads the detailed Antigravity artwork for all 22 intact poses.
-Enabled clouds, trails, explosions and flames blend over the HD aircraft
+Open **Settings → Graphics → Sprite Replacements → Select Sprite Pack**.
+**HD Complete** loads all seven enemy families alongside the detailed
+Antigravity F-14 and the rest of the bundled art. Use **Advanced** to
+change individual categories. Enabled clouds, trails, explosions and flames blend over the HD aircraft
 when their sprite order places them in front.
 **F-14 Damage & Crash** controls the matching damage, tumble and breakup art.
 Set **Ground Targets** to **HD** to replace the scoring ground targets.
@@ -205,7 +208,7 @@ also reports the enemy frames and orientations encountered during flight.
 
 The [ground-target pack](../assets/ground-targets/antigravity-v1/ground-targets.aircraft)
 covers the 11 scoring target families used in Stages 5, 8, 13, and 17. Enable
-it with **Ground Targets** in **Settings → Graphics → Sprite Replacements**.
+it with **Ground Targets** in **Settings → Graphics → Sprite Replacements → Advanced**.
 The detailed textures add weathered steel and concrete, stitched canvas,
 and vehicle hardware. The two shared truck families retain their distinct
 scoring and ground-service liveries.
@@ -233,7 +236,7 @@ uses the published frame, including its bank and distance record, and reads
 the live hull highlight to shade the HD art for the three alternate
 palettes. **Refueling Tanker** continues to control the tanker and boom art.
 
-In **Settings → Graphics → Sprite Replacements**, enable **Refueling Tanker**
+In **Settings → Graphics → Sprite Replacements → Advanced**, enable **Refueling Tanker**
 or **Aircraft Carrier** independently. Both default to **Original**.
 
 The [tanker pack](../assets/rearm/antigravity-v1/tanker.aircraft) uses the first
@@ -252,7 +255,7 @@ Custom-stage packages can also supply their own deck artwork.
 
 ## HD ground service
 
-Enable **Ground Service** in **Settings → Graphics → Sprite Replacements** for
+Enable **Ground Service** in **Settings → Graphics → Sprite Replacements → Advanced** for
 the walking crew, fuel and missile trucks, dispatch motorcycle and chase car.
 The [ground-service pack](../assets/ground-service/antigravity-v1/ground-service.aircraft)
 has 12 base poses and four smaller distance records per pose. The detailed
@@ -268,7 +271,7 @@ textures for the same two ROM truck families. Both toggles default to
 
 ## HD trees and buildings
 
-Enable **Scenery** under **Settings → Graphics → Sprite Replacements**. It
+Enable **Scenery** under **Settings → Graphics → Sprite Replacements → Advanced**. It
 defaults to **Original** and works alongside **Ground Targets** and
 **Ground Service**. The bundled art covers 29 tree, foliage and architectural
 families with 131 bank textures and 655 original frame registrations. The
@@ -301,7 +304,7 @@ With trees and buildings, **Scenery** covers 885 frame registrations.
 
 ## HD missiles and explosions
 
-In **Settings → Graphics → Sprite Replacements**, **Missiles** switches the
+In **Settings → Graphics → Sprite Replacements → Advanced**, **Missiles** switches the
 player and enemy projectiles and missile smoke. **Explosions** switches the
 blast, impact, and burst or crash debris art. The two saved options default to
 Original and work with the player, enemy aircraft, and ground-target packs.
@@ -325,7 +328,7 @@ placement, reflection, and sprite order.
 
 ## HD afterburner flames
 
-**Settings → Graphics → Sprite Replacements → Afterburner Flames** selects
+**Settings → Graphics → Sprite Replacements → Advanced → Afterburner Flames** selects
 **Original** or **HD**, independently of the player airframe. The two
 [exhaust manifests](../assets/projectile-effects/afterburner-v1/) ship 90 PNGs
 at six pixels per native pixel. Each physical frame ID carries its own canvas
@@ -340,7 +343,7 @@ Afterburner** setting still applies at full throttle.
 
 ## HD Vulcan tracers and targeting sprites
 
-**Settings → Graphics → Sprite Replacements** has independent **Vulcan
+**Settings → Graphics → Sprite Replacements → Advanced** has independent **Vulcan
 Tracers** and **Targeting Sprites** toggles. The
 [Vulcan and targeting pack](../assets/projectile-effects/vulcan-targeting-v1/)
 covers 32 ROM frame IDs and 55 palette registrations. The five Vulcan
@@ -356,7 +359,7 @@ descriptors.
 
 ## HD F-14 damage and crash
 
-**Settings → Graphics → Sprite Replacements → F-14 Damage & Crash** defaults
+**Settings → Graphics → Sprite Replacements → Advanced → F-14 Damage & Crash** defaults
 to **Original**. The [damage pack](../assets/projectile-effects/f14-damage-v1/)
 contains 50 intact damage and tumble poses and three fuselage breakup poses.
 Each pose has an individual PNG for each of the five ROM distance records,
@@ -378,7 +381,7 @@ fuselage while the explosion pack continues to supply fire, smoke and debris.
 
 ## Detailed rolling horizon and cast shadows
 
-**Settings → Graphics → Sprite Replacements** has separate **Rolling
+**Settings → Graphics → Sprite Replacements → Advanced** has separate **Rolling
 Horizon** and **Cast Shadows** options. Both default to **Original**.
 
 The **Detailed** Rolling Horizon setting uses the bundled

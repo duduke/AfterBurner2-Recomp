@@ -13,6 +13,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 AIRCRAFT_ASSETS = (
+    "assets/hd.spritepack",
+    "assets/flight-demo.spritepack",
+    "docs/SPRITE_PACKS.md",
     "assets/player-aircraft/level-flight-hd-v1.png",
     "assets/player-aircraft/gentle-bank-hd-v2.png",
     "assets/player-aircraft/neutral-gentle-v1.aircraft",
@@ -224,9 +227,9 @@ def main():
         "Settings > CRT and Shaders includes built-in Off / Subtle / Arcade modes.\n"
         "RetroArch Slang presets need a separately installed optional runtime\n"
         "and shader pack; neither is bundled. See CRT_DISPLAY.md online for setup.\n"
-        "Choose bundled aircraft art in Settings > Graphics > Sprite Replacements.\n"
-        "The optional neutral/gentle-bank aircraft prototype is in assets/player-aircraft/;\n"
-        "see SPRITE_REPLACEMENT.md online for its command-line option and limits.\n"
+        "Settings > Graphics > Sprite Replacements > Select Sprite Pack enables HD art.\n"
+        "Select HD Complete or browse for a .spritepack file. Use Advanced to adjust it.\n"
+        "See docs/SPRITE_PACKS.md for instructions on creating your own packs.\n"
         "Custom WAV/FLAC music belongs in soundtrack/. Preferences use SDL's\n"
         "Application Support directory and are not included in this download.\n\n"
         "The executable/libraries are ad-hoc signed, not Developer ID signed or\n"

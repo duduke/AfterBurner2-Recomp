@@ -62,6 +62,45 @@ int main(int argc,char** argv) try {
         navigate(menu,{"SETTINGS","GRAPHICS"});require(thumb()[0]<0,"short Graphics page displayed a scrollbar");
         enter(menu,"SPRITE REPLACEMENTS");
         require(menu.page()==Menu::Page::sprite_replacements,"sprite submenu unavailable");
+        require(thumb()[0]<0,"Pack chooser should fit without scrolling");
+        enter(menu,"SELECT SPRITE PACK");enter(menu,"HD COMPLETE");
+        require(menu.page()==Menu::Page::sprite_replacements && menu.settings.sprite_pack=="hd" &&
+            menu.settings.enemy_mask==0xfe,"HD pack did not select all seven air families");
+        for(const auto& group:Frontend::sprite_categories)
+            require(menu.settings.*group.enabled,"Missing HD category");
+        std::vector<std::filesystem::path> scene,damage;
+        menu.sprite_mapping.scene_paths(menu.settings,"","",scene,damage);
+        require(scene.size()==31 && damage.size()==6,"Unexpected HD manifest count");
+        require(std::count_if(scene.begin(),scene.end(),[](const auto& path){
+            return path.filename()=="target-lock.aircraft";})==1,"Combined targeting and radar lost the lock-only mapping");
+        require(Frontend::SpritePack::read("assets/flight-demo.spritepack").files.at("flames").size()==2,
+            "Example pack needs both flame phases");
+        enter(menu,"ADVANCED");enter(menu,"HELICOPTERS");enter(menu,"GAMEPLAY HUD");
+        require(menu.settings.enemy_mask==0x7e && menu.settings.hd_targeting_sprites &&
+            !menu.settings.hd_gameplay_hud,"Advanced toggle changed another family");
+        scene.clear();damage.clear();
+        menu.sprite_mapping.scene_paths(menu.settings,"","",scene,damage);
+        require(std::any_of(scene.begin(),scene.end(),[](const auto& p){return p.filename()=="targeting-flash.aircraft";}),
+            "Disabling the HUD lost standalone targeting");
+        menu.key(SDLK_ESCAPE);enter(menu,"SELECT SPRITE PACK");enter(menu,"HD COMPLETE");
+        require(menu.settings.hd_gameplay_hud && menu.settings.enemy_mask==0xfe,"Reselecting a pack did not restore defaults");
+        const auto pack=std::filesystem::path("build/menu-test.spritepack");
+        std::ofstream(pack)<<"sprite-pack 1\nplayer ../assets/invalid.aircraft\n";
+        require(!menu.select_sprite_pack(pack.string()) && menu.settings.sprite_pack=="hd","Bad mapping replaced active pack");
+        std::ofstream("build/menu test.aircraft")<<"aircraft-pack 1\n";
+        std::ofstream(pack)<<"sprite-pack 1\nplayer \"menu test.aircraft\"\n";
+        menu.apply=[](const auto&){return false;};
+        require(!menu.select_sprite_pack(pack.string()) && menu.sprite_mapping.has("ground"),"Rejected pack replaced mappings");
+        menu.apply={};
+        menu.browse_sprites=[&]{menu.select_sprite_pack(pack.string());};
+        enter(menu,"SELECT SPRITE PACK");enter(menu,"BROWSE...");
+        require(menu.settings.hd_player_sprite && !menu.settings.hd_ground_sprites && !menu.settings.enemy_mask,
+            "Partial pack enabled missing assets");
+        enter(menu,"ADVANCED");require(menu.row_count()==2,"Partial pack offered missing categories");
+        menu.key(SDLK_ESCAPE);enter(menu,"SELECT SPRITE PACK");enter(menu,"ORIGINAL");
+        require(!menu.settings.hd_player_sprite && !menu.settings.enemy_mask && menu.settings.sprite_pack.empty(),
+            "Original did not clear replacements");
+        enter(menu,"ADVANCED");
         enter(menu,"PLAYER AIRCRAFT");
         require(menu.settings.hd_player_sprite,"player sprite toggle failed");
         select(menu,"ENEMY AIRCRAFT");menu.key(SDLK_LEFT);

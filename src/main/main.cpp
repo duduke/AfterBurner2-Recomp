@@ -79,20 +79,20 @@ namespace
     constexpr int SCREEN_HEIGHT = GameSession::height;
     constexpr unsigned PRESENTATION_FRAMES_IN_FLIGHT = 3;
 
-    struct ShaderDialogReply {std::string path,error;bool cancelled{};};
-    struct ShaderDialogState {
+    struct FileDialogReply {std::string path,error;bool cancelled{};};
+    struct FileDialogState {
         std::mutex mutex;
         bool active{};
-        std::optional<ShaderDialogReply> reply;
+        std::optional<FileDialogReply> reply;
     };
-    struct ShaderDialogRequest {
-        std::weak_ptr<ShaderDialogState> state;
+    struct FileDialogRequest {
+        std::weak_ptr<FileDialogState> state;
         std::string initial_path;
     };
-    void SDLCALL shader_dialog_result(void* userdata,const char* const* files,int) {
-        std::unique_ptr<ShaderDialogRequest> request(static_cast<ShaderDialogRequest*>(userdata));
+    void SDLCALL file_dialog_result(void* userdata,const char* const* files,int) {
+        std::unique_ptr<FileDialogRequest> request(static_cast<FileDialogRequest*>(userdata));
         auto state=request->state.lock();if(!state)return;
-        ShaderDialogReply reply;
+        FileDialogReply reply;
         if(!files){reply.error=SDL_GetError();if(reply.error.empty())reply.error="File dialog unavailable";}
         else if(!files[0])reply.cancelled=true;
         else reply.path=files[0];
@@ -437,11 +437,28 @@ int main(int argc, char** argv)try
     AircraftRenderer aircraft_renderer,enemy_renderer;
     const Presentation::EnemyAircraftAssets enemy_catalog(
         std::span(roms.maincpu.rom,roms.maincpu.length),std::span(roms.subcpu.rom,roms.subcpu.length));
+    auto menu=std::make_unique<Frontend::NativeMenu>(renderer,roms,settings,Frontend::pixel_art_available());
+    auto& mapping=menu->sprite_mapping;
+    try {
+        mapping=Frontend::SpritePack::read(settings.sprite_pack);
+        if(!settings.sprite_pack.empty()){
+            auto available=settings;
+            mapping.select(available,settings.sprite_pack);
+            settings.enemy_sprite_pack=0;
+            settings.enemy_mask&=available.enemy_mask;
+            for(const auto& group:Frontend::sprite_categories)
+                if(!(available.*group.enabled))settings.*group.enabled=false;
+        }
+    } catch(const std::exception& error){
+        std::cerr<<"Saved sprite pack unavailable: "<<error.what()<<'\n';
+        Frontend::SpritePack{}.select(settings,"");
+        try {mapping=Frontend::SpritePack::read("");} catch(const std::exception&){}
+    }
     const auto build_player=[&](const Frontend::Settings& value,AircraftRenderer& result){
         try {
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
             if(!player_aircraft.empty() || value.hd_player_sprite){
-                const auto path=player_aircraft.empty()?Frontend::bundled_aircraft(Frontend::hd_player_manifest,settings_path):
+                const auto path=player_aircraft.empty()?Frontend::bundled_aircraft(mapping.first("player"),settings_path):
                     std::filesystem::path(player_aircraft);
                 if(!next->load(path))throw std::runtime_error(next->load_error());
                 std::cout<<"Player-aircraft HD pack: "<<next->supported_roots().size()<<" registered poses.\n";
@@ -453,63 +470,16 @@ int main(int argc, char** argv)try
             return false;
         }
     };
-    const auto build_enemies=[&](const Frontend::Settings& value,AircraftRenderer& result){
-        const std::string_view bundled=Frontend::enemy_sprite_packs[value.enemy_sprite_pack].manifest;
+    const auto build_enemies=[&](const Frontend::Settings& value,AircraftRenderer& result,Frontend::NativeHud& hud){
         try {
-            std::vector<std::filesystem::path> paths;
-            if(!enemy_aircraft.empty())paths.emplace_back(enemy_aircraft);
-            else if(!bundled.empty())paths.push_back(Frontend::bundled_aircraft(bundled,settings_path));
-            if(value.hd_ground_sprites)
-                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_manifest,settings_path));
-            if(value.hd_missile_sprites)
-                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_missiles_manifest,settings_path));
-            if(value.hd_explosion_sprites)
-                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_explosions_manifest,settings_path));
-            if(value.hd_afterburner_sprites)
-                for(const auto* manifest:Frontend::hd_afterburner_manifests)
-                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
-            if(value.hd_vulcan_sprites)
-                for(const auto* manifest:Frontend::hd_vulcan_manifests)
-                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
-            if(value.hd_gameplay_hud)
-                for(const auto* manifest:Frontend::hd_radar_manifests)
-                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
-            if(value.hd_targeting_sprites){
-                if(value.hd_gameplay_hud)
-                    paths.push_back(Frontend::bundled_aircraft(Frontend::hd_target_lock_manifest,settings_path));
-                else for(const auto* manifest:Frontend::hd_targeting_manifests)
-                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
-            }
-            if(value.hd_tanker_sprites)
-                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_tanker_manifest,settings_path));
-            if(value.hd_carrier_sprites)
-                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_carrier_manifest,settings_path));
-            if(value.hd_ground_service_sprites)
-                paths.push_back(Frontend::bundled_aircraft(Frontend::hd_ground_service_manifest,settings_path));
+            std::vector<std::filesystem::path> paths,damage_paths;
+            mapping.scene_paths(value,settings_path,enemy_aircraft,paths,damage_paths);
             if(value.hd_arcade_overlays){
-                const auto atlas_path=[&](const char* path)->std::filesystem::path{
-#ifdef SDL_PLATFORM_ANDROID
-                    return path;
-#else
-                    return Frontend::bundled_aircraft(path,settings_path);
-#endif
-                };
-                if(hud_renderer->arcade_overlay_tiles().none() &&
-                    !hud_renderer->load_arcade_overlays(atlas_path(Frontend::hd_arcade_text_atlas)))
-                    throw std::runtime_error(hud_renderer->custom_error());
-                if(hud_renderer->arcade_scoreboard_tiles().none() &&
-                    !hud_renderer->load_arcade_scoreboard(atlas_path(Frontend::hd_arcade_scoreboard_atlas)))
-                    throw std::runtime_error(hud_renderer->custom_error());
-                for(const auto* manifest:Frontend::hd_arcade_overlay_manifests)
-                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
+                if(hud.arcade_overlay_tiles().none() && !hud.load_arcade_overlays(mapping.first("text-atlas")))
+                    throw std::runtime_error(hud.custom_error());
+                if(hud.arcade_scoreboard_tiles().none() && !hud.load_arcade_scoreboard(mapping.first("scoreboard-atlas")))
+                    throw std::runtime_error(hud.custom_error());
             }
-            if(value.hd_scenery_sprites)
-                for(const auto* manifest:Frontend::hd_scenery_manifests)
-                    paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
-            std::vector<std::filesystem::path> damage_paths;
-            if(value.hd_player_damage_sprites)
-                for(const auto* manifest:Frontend::hd_player_damage_manifests)
-                    damage_paths.push_back(Frontend::bundled_aircraft(manifest,settings_path));
             if(paths.empty() && damage_paths.empty()){result.reset();return true;}
             auto next=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
             // All scene packs share hardware sprite order and ownership.
@@ -527,27 +497,22 @@ int main(int argc, char** argv)try
             return false;
         }
     };
-    const auto load_gameplay_hud=[&](const Frontend::Settings& value) {
-        if(!value.hd_gameplay_hud || hud_renderer->gameplay_hud_tiles().any())return true;
+    const auto load_gameplay_hud=[&](const Frontend::Settings& value,Frontend::NativeHud& hud) {
+        if(!value.hd_gameplay_hud || hud.gameplay_hud_tiles().any())return true;
         try {
-#ifdef SDL_PLATFORM_ANDROID
-            const std::filesystem::path path=Frontend::hd_gameplay_hud_atlas;
-#else
-            const auto path=Frontend::bundled_aircraft(Frontend::hd_gameplay_hud_atlas,settings_path);
-#endif
-            if(!hud_renderer->load_gameplay_hud(path))throw std::runtime_error(hud_renderer->custom_error());
+            if(!hud.load_gameplay_hud(mapping.first("hud-atlas")))throw std::runtime_error(hud.custom_error());
             return true;
         } catch(const std::exception& error) {
             std::cerr<<"Gameplay HUD atlas unavailable: "<<error.what()<<'\n';
             return false;
         }
     };
-    if(!load_gameplay_hud(settings))settings.hd_gameplay_hud=false;
+    if(!load_gameplay_hud(settings,*hud_renderer))settings.hd_gameplay_hud=false;
     if(!build_player(settings,aircraft_renderer)){
         aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
         settings.hd_player_sprite=false;
     }
-    if(!build_enemies(settings,enemy_renderer)){
+    if(!build_enemies(settings,enemy_renderer,*hud_renderer)){
         // Retry the air pack and each requested independent pack in order.
         const auto requested=settings;
         constexpr bool Frontend::Settings::* independent[]{
@@ -559,12 +524,16 @@ int main(int argc, char** argv)try
             &Frontend::Settings::hd_player_damage_sprites,&Frontend::Settings::hd_arcade_overlays,
             &Frontend::Settings::hd_gameplay_hud};
         for(auto choice:independent)settings.*choice=false;
-        if(!build_enemies(settings,enemy_renderer)){
-            settings.enemy_sprite_pack=0;enemy_aircraft.clear();
+        if(!build_enemies(settings,enemy_renderer,*hud_renderer)){
+            settings.enemy_sprite_pack=0;settings.enemy_mask=0;enemy_aircraft.clear();
+            for(unsigned i=1;i<Frontend::enemy_sprite_pack_count;++i)if(requested.enemy_mask&(1u<<i)){
+                settings.enemy_mask|=1u<<i;
+                if(!build_enemies(settings,enemy_renderer,*hud_renderer))settings.enemy_mask&=~(1u<<i);
+            }
         }
         for(auto choice:independent)if(requested.*choice){
             settings.*choice=true;
-            if(!build_enemies(settings,enemy_renderer))settings.*choice=false;
+            if(!build_enemies(settings,enemy_renderer,*hud_renderer))settings.*choice=false;
         }
     }
     const auto atlas_path=settings.hud_atlas.empty()?settings_path+".hud.png":settings.hud_atlas;
@@ -638,12 +607,12 @@ int main(int argc, char** argv)try
     auto last_sprite_filter=Frontend::SpriteFilter::none;
     const auto configure_sprite_texture=[&](const Frontend::Settings& value) {
         if(value.detailed_horizon && !environment_art_checked){
-            environment_art=Frontend::load_environment_art();
+            environment_art=Frontend::load_environment_art(mapping.first("horizon"));
             environment_art_checked=true;
             if(!environment_art)std::cerr<<"HD environment art unavailable; using detailed horizon shading.\n";
         }
         if(value.detailed_shadows && !shadow_art_checked){
-            shadow_art=Frontend::load_shadow_art(game.current_rom());
+            shadow_art=Frontend::load_shadow_art(game.current_rom(),mapping.first("shadows"));
             shadow_art_checked=true;
             if(!shadow_art)std::cerr<<"HD shadow masks unavailable; using built-in cast shadows.\n";
         }
@@ -700,7 +669,7 @@ int main(int argc, char** argv)try
     game.capture_ground_horizon(settings.ground&&native_planes);
     game.capture_sprite_scene(native_planes && (settings.clouds || settings.trails || settings.explosions || settings.afterburner));
     game.capture_sprite_presentation(native_planes && (accelerated_sprites() || settings.sprites!=Frontend::SpriteFilter::none || settings.clouds || settings.trails || settings.explosions || settings.afterburner || settings.ground));
-    auto menu=std::make_unique<Frontend::NativeMenu>(renderer,roms,settings,Frontend::pixel_art_available());
+    menu->settings=settings;
     auto custom_stage_renderer=std::make_unique<Frontend::NativeCustomStage>(renderer);
     std::shared_ptr<CustomStage::StagePackage> active_stage_package;
     std::shared_ptr<const Frontend::DecodedMusic> active_stage_music;
@@ -737,7 +706,21 @@ int main(int argc, char** argv)try
     auto accepted_settings=settings;
     std::optional<Frontend::Settings> pending_shader_settings;
     bool applying_shader_settings=false;
-    auto shader_dialog=std::make_shared<ShaderDialogState>();
+    auto shader_dialog=std::make_shared<FileDialogState>();
+    auto sprite_dialog=std::make_shared<FileDialogState>();
+#ifndef SDL_PLATFORM_ANDROID
+    menu->browse_sprites=[&]{
+        {
+            std::lock_guard lock(sprite_dialog->mutex);
+            if(sprite_dialog->active || sprite_dialog->reply)return;
+            sprite_dialog->active=true;
+        }
+        static const SDL_DialogFileFilter filter{"Sprite pack","spritepack"};
+        auto request=std::make_unique<FileDialogRequest>();
+        request->state=sprite_dialog;
+        SDL_ShowOpenFileDialog(file_dialog_result,request.release(),window,&filter,1,nullptr,false);
+    };
+#endif
     menu->choose_shader=[&] {
         {
             std::lock_guard lock(shader_dialog->mutex);
@@ -745,7 +728,7 @@ int main(int argc, char** argv)try
             shader_dialog->active=true;
         }
         static const SDL_DialogFileFilter filter{"RetroArch Slang preset","slangp"};
-        auto request=std::make_unique<ShaderDialogRequest>();
+        auto request=std::make_unique<FileDialogRequest>();
         request->state=shader_dialog;request->initial_path=menu->settings.shader_preset;
 #ifdef __APPLE__
         if(request->initial_path.empty())if(const char* user_home=std::getenv("HOME")) {
@@ -755,7 +738,7 @@ int main(int argc, char** argv)try
         }
 #endif
         auto* raw=request.release();
-        SDL_ShowOpenFileDialog(shader_dialog_result,raw,window,&filter,1,
+        SDL_ShowOpenFileDialog(file_dialog_result,raw,window,&filter,1,
             raw->initial_path.empty()?nullptr:raw->initial_path.c_str(),false);
     };
 #ifdef SDL_PLATFORM_ANDROID
@@ -816,7 +799,7 @@ int main(int argc, char** argv)try
         custom_stage_renderer->set_package(active_stage_package);
         if(!build_player(value,aircraft_renderer))
             aircraft_renderer=std::make_unique<Frontend::NativePlayerAircraft>(renderer);
-        build_enemies(value,enemy_renderer);
+        build_enemies(value,enemy_renderer,*hud_renderer);
         create_sprite_scaler();
         menu->rebind(renderer,roms);
         if(!configure_sprite_texture(value))throw std::runtime_error(SDL_GetError());
@@ -827,6 +810,7 @@ int main(int argc, char** argv)try
         const auto previous=accepted_settings;
         const bool shader_change=changed.crt!=previous.crt &&
             (changed.crt==Frontend::Crt::retroarch || previous.crt==Frontend::Crt::retroarch);
+        if(menu->selecting_sprites && pending_shader_settings){menu->setting_error="FINISH SHADER CHANGE FIRST";return false;}
         if(!applying_shader_settings && (pending_shader_settings || shader_change ||
                 changed.shader_preset!=previous.shader_preset || changed.shader_runtime!=previous.shader_runtime)) {
             if(changed.crt==Frontend::Crt::retroarch && changed.shader_preset.empty()) {
@@ -835,24 +819,33 @@ int main(int argc, char** argv)try
             pending_shader_settings=changed;return true;
         }
         if(changed.hud==Frontend::Hud::custom && !hud_renderer->custom_available())return false;
-        const bool new_player=changed.hd_player_sprite!=previous.hd_player_sprite && player_aircraft.empty();
-        const bool new_enemy=changed.hd_ground_sprites!=previous.hd_ground_sprites ||
-            changed.hd_missile_sprites!=previous.hd_missile_sprites ||
-            changed.hd_explosion_sprites!=previous.hd_explosion_sprites ||
-            changed.hd_afterburner_sprites!=previous.hd_afterburner_sprites ||
-            changed.hd_vulcan_sprites!=previous.hd_vulcan_sprites ||
-            changed.hd_targeting_sprites!=previous.hd_targeting_sprites ||
-            changed.hd_gameplay_hud!=previous.hd_gameplay_hud ||
-            changed.hd_player_damage_sprites!=previous.hd_player_damage_sprites ||
-            changed.hd_arcade_overlays!=previous.hd_arcade_overlays ||
-            changed.hd_tanker_sprites!=previous.hd_tanker_sprites ||
-            changed.hd_carrier_sprites!=previous.hd_carrier_sprites ||
-            changed.hd_ground_service_sprites!=previous.hd_ground_service_sprites ||
-            changed.hd_scenery_sprites!=previous.hd_scenery_sprites ||
-            (changed.enemy_sprite_pack!=previous.enemy_sprite_pack && enemy_aircraft.empty());
+        const bool switching=menu->selecting_sprites;
+        const bool new_player=(switching || changed.hd_player_sprite!=previous.hd_player_sprite) && player_aircraft.empty();
+        bool new_enemy=switching || (enemy_aircraft.empty() && (changed.enemy_mask!=previous.enemy_mask ||
+            changed.enemy_sprite_pack!=previous.enemy_sprite_pack));
+        for(const auto& group:Frontend::sprite_categories){
+            const auto member=group.enabled;
+            if(member!=&Frontend::Settings::hd_player_sprite && member!=&Frontend::Settings::detailed_horizon &&
+                member!=&Frontend::Settings::detailed_shadows && changed.*member!=previous.*member)new_enemy=true;
+        }
         AircraftRenderer next_player,next_enemy;
+        // Stage atlases and CPU artwork too. A rejected mapping must leave
+        // the accepted textures and the scene's borrowed pointers intact.
+        std::unique_ptr<Frontend::NativeHud> next_hud;
+        std::unique_ptr<Presentation::EnvironmentArt> next_environment;
+        std::unique_ptr<Presentation::ShadowArt> next_shadows;
+        if(switching){
+            next_hud=std::make_unique<Frontend::NativeHud>(renderer,roms);
+            if(!next_hud->load_custom(atlas_path) && changed.hud==Frontend::Hud::custom)return false;
+            if(changed.detailed_horizon)next_environment=Frontend::load_environment_art(mapping.first("horizon"));
+            if(changed.detailed_shadows)next_shadows=Frontend::load_shadow_art(game.current_rom(),mapping.first("shadows"));
+            if((changed.detailed_horizon && !next_environment) || (changed.detailed_shadows && !next_shadows)){
+                menu->setting_error="INVALID HORIZON OR SHADOW ART";return false;
+            }
+        }
+        auto& hud=switching?*next_hud:*hud_renderer;
         if((new_player && !build_player(changed,next_player)) ||
-           (new_enemy && !build_enemies(changed,next_enemy)) || !load_gameplay_hud(changed)){
+           (new_enemy && !build_enemies(changed,next_enemy,hud)) || !load_gameplay_hud(changed,hud)){
             menu->setting_error="SPRITE PACK UNAVAILABLE";
             return false;
         }
@@ -860,11 +853,21 @@ int main(int argc, char** argv)try
             std::cerr << "Presentation setting unavailable: " << SDL_GetError() << '\n';
             Frontend::apply_settings(window,renderer,texture,previous); return false;
         }
-        if(new_player)aircraft_renderer.swap(next_player);
-        if(new_enemy)enemy_renderer.swap(next_enemy);
-        if(!configure_sprite_texture(changed)) {
+        const auto swap_art=[&]{
             if(new_player)aircraft_renderer.swap(next_player);
             if(new_enemy)enemy_renderer.swap(next_enemy);
+            if(switching){
+                hud_renderer.swap(next_hud);
+                environment_art.swap(next_environment);
+                shadow_art.swap(next_shadows);
+                environment_art_checked=bool(environment_art);
+                shadow_art_checked=bool(shadow_art);
+                menu->custom_hud_available=hud_renderer->custom_available();
+            }
+        };
+        swap_art();
+        if(!configure_sprite_texture(changed)) {
+            swap_art();
             configure_sprite_texture(previous);Frontend::apply_settings(window,renderer,texture,previous);
             return false;
         }
@@ -1347,7 +1350,16 @@ int main(int argc, char** argv)try
         }
 
         if (!running) break;
-        std::optional<ShaderDialogReply> shader_reply;
+        std::optional<FileDialogReply> sprite_reply;
+        {
+            std::lock_guard lock(sprite_dialog->mutex);
+            sprite_reply=std::exchange(sprite_dialog->reply,std::nullopt);
+        }
+        if(sprite_reply && !sprite_reply->cancelled){
+            if(!sprite_reply->error.empty())menu->notice="SPRITE FILE DIALOG UNAVAILABLE";
+            else menu->select_sprite_pack(sprite_reply->path);
+        }
+        std::optional<FileDialogReply> shader_reply;
         {
             std::lock_guard lock(shader_dialog->mutex);
             shader_reply=std::move(shader_dialog->reply);shader_dialog->reply.reset();

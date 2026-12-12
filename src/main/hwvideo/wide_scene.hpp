@@ -186,8 +186,8 @@ private:
     std::vector<unsigned> player_supported_roots;
     std::function<std::optional<AircraftExhaust>(const PlayerAircraftDraw&)> exhaust_lookup;
     std::vector<SpriteShift> exhaust_shifts;
-    struct AttachedFlame { size_t slot; ExhaustPoint nozzle; };
-    std::optional<std::array<AttachedFlame,2>> hd_exhaust_pair;
+    struct AttachedFlame { size_t slot=SIZE_MAX; ExhaustPoint nozzle{}; bool reflect_x{}; };
+    std::optional<std::array<AttachedFlame,2>> hd_attachments;
     bool hd_exhaust_enabled{};
     std::vector<uint32_t> attached_exhaust;
     bool exhaust_aligned{},exhaust_detached{};
@@ -225,7 +225,7 @@ private:
         player_effect_cells.clear();
         const bool bake_hud=original_hud && !motion_enabled;
         const bool hd_scoreboard=scoreboard.active(c.mode);
-        projected.clear();anchors.clear();exhaust_shifts.clear();exhaust_detached=false;hd_exhaust_pair.reset();std::span<const uint8_t> bank=c.sprites;
+        projected.clear();anchors.clear();exhaust_shifts.clear();exhaust_detached=false;hd_attachments.reset();std::span<const uint8_t> bank=c.sprites;
         if(w>320&&extend_visibility&&!c.extended_sprites.empty()){
             projected.resize((c.extended_sprites.size()+1)*16);anchors.assign(c.extended_sprites.size()+1,INT32_MIN);
             for(unsigned i=0;i<c.extended_sprites.size();++i){std::copy(c.extended_sprites[i].bytes.begin(),c.extended_sprites[i].bytes.end(),projected.begin()+i*16);anchors[i]=c.extended_sprites[i].x;}
@@ -466,7 +466,7 @@ private:
             }
         }
         if(above)motion_blocked=true;
-        if(!above && !hd_exhaust_pair)return;
+        if(!above && !hd_attachments)return;
         // Slot indices point into this clip's draw list. Visit backwards so
         // erasing an entry cannot invalidate any remaining index.
         const auto first_above=above_player_draws.size(),first_exhaust=exhaust_draws.size();
@@ -484,7 +484,7 @@ private:
         std::reverse(exhaust_draws.begin()+first_exhaust,exhaust_draws.end());
     }
     const AttachedFlame* attached_flame(size_t slot)const{
-        if(hd_exhaust_pair)for(const auto& flame:*hd_exhaust_pair)if(flame.slot==slot)return &flame;
+        if(hd_attachments)for(const auto& flame:*hd_attachments)if(flame.slot==slot)return &flame;
         return nullptr;
     }
     std::optional<std::array<float,2>> flame_attachment(const PlayerAircraftDraw& draw)const{
@@ -559,6 +559,9 @@ private:
                 if(attached){
                     const auto mouth=flame_attachment(*draw);
                     if(!mouth)continue;
+                    // Reflect around the registered mouth before moving it to
+                    // the nozzle. The native descriptor and its mask stay put.
+                    draw->flip_x^=attached->reflect_x;
                     const float x=draw->x+(draw->flip_x?1-(*mouth)[0]:(*mouth)[0])*draw->width;
                     const float y=draw->y+(draw->flip_y?1-(*mouth)[1]:(*mouth)[1])*draw->height;
                     const int dx=std::lround(attached->nozzle.x-x),dy=std::lround(attached->nozzle.y-y);
@@ -645,7 +648,7 @@ private:
             recovery_selected=identity.owner==SpriteOwner::player_recovery;
         }
         if(!candidate)return bank;
-        const auto fallback=[&]{motion_blocked|=motion_clip;exhaust_shifts.clear();exhaust_detached=false;hd_exhaust_pair.reset();return bank;};
+        const auto fallback=[&]{motion_blocked|=motion_clip;exhaust_shifts.clear();exhaust_detached=false;hd_attachments.reset();return bank;};
         const bool authored=player_enabled && (player_supported_roots.empty()?candidate->root_frame_address==0x100a0:
             std::find(player_supported_roots.begin(),player_supported_roots.end(),candidate->root_frame_address)!=player_supported_roots.end());
         // Detached HUD alpha ownership is based on the original aircraft and
@@ -660,34 +663,48 @@ private:
         const int left=std::max(wide_mask?-int(margin):0,draw.x);
         const int right=std::min(wide_mask?int(w-margin):320,draw.x+int(draw.width));
         if(left>=right)return fallback();
-        // $9576 disables both player flame objects until recovery completes.
-        if(authored && flight && !recovery_selected && exhaust_lookup){
+        // Recovery can publish flames again before the flight pose takes over.
+        if(authored && flight && (!recovery_selected || hd_exhaust_enabled) && exhaust_lookup){
             if(const auto nozzles=exhaust_lookup(draw)){
                 std::array<size_t,2> slots{};
                 bool inside_native=false;
-                const auto aligned=align_aircraft_exhaust(bank,sprite_rom,assets,anchors,*nozzles,exhaust_shifts,slots,inside_native);
-                // Leave unmatched flames at their native position. A
-                // missing nozzle pair should only disable its own alignment.
-                if(aligned==ExhaustAlignment::unmatched)motion_blocked|=motion_clip;
-                if(aligned==ExhaustAlignment::aligned && hd_exhaust_enabled && slots[0]>selected && slots[1]>selected){
-                    std::array<AttachedFlame,2> pair{};
+                const auto aligned=align_aircraft_exhaust(bank,sprite_rom,assets,anchors,*nozzles,exhaust_shifts,slots,inside_native,hd_exhaust_enabled);
+                const bool use_selector=aligned==ExhaustAlignment::needs_selector;
+                const bool stale_pair=use_selector && slots[1]!=SIZE_MAX;
+                if((aligned==ExhaustAlignment::aligned || use_selector) && hd_exhaust_enabled &&
+                    slots[0]>selected && slots[1]>selected){
+                    // In the steep top views the HD fuselage runs from lower
+                    // left to upper right. The stock downward plume textures
+                    // lean the other way, across the second engine.
+                    const auto root=draw.root_frame_address;
+                    const bool reflect=root==0x10550 || root==0x106e0 || root==0x105a0 || root==0x10460;
+                    std::array<AttachedFlame,2> attachments{};
                     bool supported=true;
                     for(unsigned side=0;side<2;++side){
                         const auto slot=slots[side];
+                        if(slot==SIZE_MAX)continue;
                         const auto words=sprite_words(bank,slot);
                         const int anchor=anchors.empty()?INT32_MIN:anchors[slot];
+                        const auto shift=use_selector?SpriteShift{}:exhaust_shifts[slot];
                         const auto flame=enemy_assets.match(words,0,223,anchor,enemy_selections,
-                            SpriteOwner::unknown,0,exhaust_shifts[slot]);
-                        supported&=(original_hud || ((words[3]>>12)&3)<3) &&
+                            SpriteOwner::unknown,0,shift);
+                        supported=(original_hud || ((words[3]>>12)&3)<3) &&
                             flame && flame_attachment(*flame).has_value();
-                        pair[side]={slot,(*nozzles)[side].art};
+                        if(!supported)break;
+                        const auto nozzle=use_selector?player_assets.exhaust_side(draw,*flame):std::optional<unsigned>(side);
+                        if(!nozzle){supported=false;break;}
+                        if(stale_pair){
+                            const auto id=anchors.empty()?clip.sprite_identity[slot]:clip.extended_sprites[slot].identity;
+                            if(id.owner!=SpriteOwner::object || id.frame!=flame->frame_address ||
+                               attachments[*nozzle].slot!=SIZE_MAX){supported=false;break;}
+                        }
+                        attachments[*nozzle]={slot,(*nozzles)[*nozzle].art,reflect};
                     }
-                    if(supported){
-                        if(pair[0].slot>pair[1].slot)std::swap(pair[0],pair[1]);
-                        hd_exhaust_pair=pair;
-                    }
+                    if(supported)hd_attachments=attachments;
                 }
-                if(aligned==ExhaustAlignment::aligned && motion_clip && !hd_exhaust_pair){
+                if(recovery_selected && !hd_attachments)exhaust_shifts.clear();
+                if(aligned==ExhaustAlignment::unmatched || (use_selector && !hd_attachments))motion_blocked|=motion_clip;
+                if(!exhaust_shifts.empty() && motion_clip && !hd_attachments){
                     const bool translucent=boost&&(player_translucent_effects&(1u<<unsigned(Effect::afterburner)));
                     exhaust_detached=inside_native && !translucent && slots[0]>selected && slots[1]>selected;
                     motion_blocked|=!exhaust_detached;
@@ -695,7 +712,7 @@ private:
             }
         }
         if(draw.bottom<top || draw.top>bottom){
-            if(!hd_exhaust_pair)return fallback();
+            if(!hd_attachments)return fallback();
             exhaust_aligned=true;
             return bank;
         }
@@ -752,8 +769,8 @@ private:
         const bool visible_aircraft=std::any_of(visibility.begin(),visibility.end(),[](uint8_t value){return value!=0;});
         // At small LODs the paired flames can cover the entire airframe.
         // The exhaust still owns its registered positions in that frame.
-        if(unsupported_effect || (!visible_aircraft && exhaust_shifts.empty()))return fallback();
-        exhaust_aligned|=!exhaust_shifts.empty();
+        if(unsupported_effect || (!visible_aircraft && exhaust_shifts.empty() && !hd_attachments))return fallback();
+        exhaust_aligned|=!exhaust_shifts.empty() || hd_attachments.has_value();
         if(motion_clip){
             const AircraftPose next{draw.x+draw.width*.5f,draw.y+draw.height*.5f,true,clear,authored};
             if(!aircraft.present)aircraft=next;

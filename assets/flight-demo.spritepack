@@ -1,0 +1,5 @@
+sprite-pack 1
+# Small example using just the bundled F-14 and its two flame phases.
+player "player-aircraft/antigravity-f14-v1/antigravity-f14.aircraft"
+flames "projectile-effects/afterburner-v1/afterburner-phase-1.aircraft"
+flames "projectile-effects/afterburner-v1/afterburner-phase-2.aircraft"
