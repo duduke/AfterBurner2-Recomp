@@ -1,10 +1,66 @@
 # Enhancement backlog
 
-Updated **2026-12-11**. See the [roadmap](ROADMAP.md#summarized-roadmap) for
+Updated **2026-12-15**. See the [roadmap](ROADMAP.md#summarized-roadmap) for
 release and source status, and the [architecture guide](ENHANCEMENT_ARCHITECTURE.md)
-for implementation contracts. The increments below are proposals.
+for implementation contracts. See [preview milestones](ROADMAP.md#preview-milestones) for delivery status.
 
 ## Suggested next increments
+
+### Smooth Flight
+
+The proposed Preview 12 work builds on the [1440p prototype](#high-refresh-presentation).
+The board continues at **59.637 Hz**. Higher output rates only affect drawing.
+Keep input sampling for gameplay, collision decisions, animation events,
+timers and audio on the arcade clock. Preserve the original presentation option.
+
+| Order | Work | Priority / effort | Status and acceptance |
+| --- | --- | --- | --- |
+| 1 | Frame pacing | High / medium | **Partial.** Startup improved on Mac. Generalize rate selection to 60, 90 and 120 Hz independently of render size. Measure display intervals, input latency and audio stability at each rate. |
+| 2 | Aircraft and scenery | High / large | **Partial.** Player position and camera roll interpolate in the prototype. Track enemy jets and helicopters individually, then scenery and ground objects. Check mirrored banks, depth, clipping and LOD changes. |
+| 3 | Moving effects | High / medium | **Open.** Smooth missile, trail and explosion placement while retaining native animation phases and draw order. Reset history on spawn, slot reuse, cuts and discontinuities. |
+| 4 | Graphics presets | High / medium | **Open.** Implement the six profiles below. Check live previews, saving, restart and fallback on unsupported displays. |
+| 5 | HD memory and caching | High / medium | **Partial.** Advanced reuses unchanged uploads. Measure peak and steady memory across pack changes, bound reflected texture storage and verify failed reloads retain the last working selection. |
+| 6 | Sustained 4K | Medium / large | **Partial.** Short M1 Pro runs reached arcade cadence. Trace intermittent stalls during longer runs, check native scanout and compare effects on and off. |
+| 7 | Steam Deck profile | Medium / small | **Open.** Measure 1280×800 pacing, legibility, battery use and thermals on hardware. The hosted launcher check covers packaging. |
+| Done | Performance overlay | High / small | **Delivered.** F3 cycles Off, FPS and Detailed. Check simulation and draw rates separately during pacing work. |
+
+#### Proposed graphics presets
+
+HD Complete selects artwork. These profiles would also control presentation
+and effects. Keep custom mappings and individual overrides available.
+
+| Profile | Intended behavior |
+| --- | --- |
+| Arcade | Original artwork, native cadence and original presentation |
+| HD | HD Complete at standard arcade cadence |
+| HD Smooth | HD artwork with interpolated motion at a supported output rate |
+| Ultra | High-resolution rendering and enhanced effects within the measured frame budget |
+| Steam Deck | 1280×800 with settings tuned for steady delivery and battery life |
+| Custom | Individual artwork, resolution, refresh and effect choices |
+
+### Later preview proposals
+
+**Preview 13 — Living Skies.** The rolling horizon, distant clouds,
+haze and custom-stage weather already provide a starting point. Prioritize
+multiple parallax cloud layers, thunderstorms, depth-dependent haze, sunset
+and night lighting, animated water and reflections. Then evaluate engine
+heat distortion, persistent smoke trails, wing condensation, explosion
+lighting and subtle camera vibration. Make each enhancement optional.
+Check readability, horizon continuity and frame cost during steep rolls.
+
+**Preview 14 — Arcade Plus.** Use the local Time Attack and replay browser
+criteria below. Add Survival with escalating difficulty. Consider Boss Rush,
+landing and refueling training, evasive practice, seeded daily challenges
+and a campaign editor once the underlying results are reproducible.
+
+**Preview 15 — Platform optimization and compatibility.** Validate the Deck
+profile and Android graphics memory on hardware. Add movable Android controls
+with saved size and opacity. Evaluate named controller and HOTAS profiles,
+saveable graphics and control configurations, live settings previews,
+screenshot and cinematic replay modes, and multilingual menus. Extend the
+existing [spatial audio](SPATIAL_AUDIO_PLAN.md) with more enemy flybys,
+dynamic engine sound and headphone tuning. Keep original audio selectable
+if adding remastered effects.
 
 ### Enhancements
 
@@ -12,7 +68,7 @@ for implementation contracts. The increments below are proposals.
 | --- | --- | --- |
 | Refine the full F-14 flight artwork | Use the 22-pose Antigravity pack for flight review. Refine pose registration, exhaust centers and attachment points where needed. | Review continuous pitch and bank sweeps, both mirrored directions, exhaust overlap and LOD transitions. |
 | Improve the Android touch overlay | Honor display insets and add saved size and opacity controls. Keep the layout preview interactive in Settings. | Check reach, cutouts and simultaneous steering, throttle and fire on a phone and tablet. Exercise rotation and resume. |
-| Finish the bundled custom stages | Prioritize manual clears and difficulty tuning for Leviathan and Night Raid. Record the expected win, loss and retry conditions in the catalog. | Repeat full runs with ordinary player inputs and report platform, pack version and objective outcome. |
+| Finish the bundled custom stages | Review the six-mission campaign with human players and clear the five remaining unverified stages. | Repeat full runs with ordinary player inputs and report platform, pack version and objective outcome. |
 
 ### Optimizations
 
@@ -26,7 +82,7 @@ for implementation contracts. The increments below are proposals.
 | Proposal | First deliverable | Acceptance |
 | --- | --- | --- |
 | Local Time Attack | Add one fixed Practice route with a board-frame timer and saved personal bests keyed by route, settings and ruleset version. | Rerun the same input to reproduce the result. Compare competing records only within the same ruleset. |
-| Custom-stage results | Record an explicit objective result and local best score for one validated stage pack. Identify the pack and ruleset in the results. | Verify win, loss, retry and persistence; a pack edit must not combine incompatible records. |
+| Custom-stage results | The development campaign already records medals and bests per mission. Consider separate records per difficulty and ruleset. | Verify win, loss, retry and persistence; a pack edit must not combine incompatible records. |
 | Replay browser | List and play existing input recordings with their stage, ROM identity, settings and elapsed time. | Reject incompatible recordings with a clear reason. Replay compatible recordings with the original result and frame count. |
 
 ## Assessed difficulty scale
@@ -61,7 +117,7 @@ ratings apply to future work, not delivered foundations.
 | Widescreen | 16:9, 16:10 and 21:9 previews with wider road/tiles/sprites, detached scenery, horizon/water extension and render-side visibility recovery | Broader scene, performance and physical ultrawide acceptance, plus optional HUD anchoring. [Widescreen plan](WIDESCREEN_PLAN.md) |
 | Music | Six WAV/FLAC replacements, preview/fallback, separate gains and live active-song changes; all six native song contexts/fades observed | Replacement-file natural fade and listening checks; [plan](MUSIC_REPLACEMENT_PLAN.md) |
 | Spatial output | OpenAL Soft chip-rate interpolation, headphone HRTF and speaker profiles, dry stereo music, and object audio for supported sources | Physical listening, latency, device switching and remaining cue ownership. [Spatial audio plan](SPATIAL_AUDIO_PLAN.md) |
-| Distribution | ROM-free Preview 8 packages for Apple Silicon / macOS 26+, Linux x86-64 and ARM64, Android ARM64 and an unsigned experimental Windows x64 base | Trusted Windows signing, broader hardware acceptance and updated packages for source changes after Preview 8 |
+| Distribution | Preview 11 for Apple Silicon / macOS 26+, Linux x86-64 / Steam Deck, Android ARM64 and unsigned experimental Windows x64. Linux ARM64 remains on Preview 8 | Trusted Windows signing and physical device acceptance |
 
 The 2026-10-22 macOS checkpoint passed the complete `required` and supplemental
 `full` gates, including the local spatial-audio and HUD changes. The later CRT
@@ -135,8 +191,8 @@ remain open.
    presentation cost against the 8.33 ms refresh interval independently of
    native board updates, including window resize, fullscreen and monitor
    changes. Keep output-aligned CRT masks at the physical pixel grid.
-3. Prioritize completing and checking the HD aircraft poses and adding
-   authored HUD instruments where scaling alone leaves visible detail gaps.
+3. Audit the shipped HD aircraft and HUD across a whole run. Compare
+   sustained results with the [Preview 11 benchmarks](ENGINE_NOTES.md#preview-11-hd-complete-performance-pass).
 
 ### High-refresh presentation
 
@@ -148,7 +204,7 @@ board frames per second at 2560×1440, with zero CoreAudio underruns. Repeated
 submissions can reproject the world and translate the original or HD aircraft
 between completed board snapshots. [Usage](WORKFLOW.md#native-settings-menu)
 
-1. Measure native frame delivery and input latency on fixed 60, 120 and
+1. Measure native frame delivery and input latency on fixed 60, 90, 120 and
    144 Hz displays and with variable refresh enabled where supported. Report
    the display mode, app submissions and observed presentation intervals
    separately.
@@ -173,7 +229,7 @@ backlog sections; new encounter systems also require content and balance work.
 | Mission/stage selection and Time Attack | 3/5 remaining | Local [Stage Select / Practice](PRACTICE_MODE.md) adds a fresh directed session, retry and arcade return; full entry-state fidelity, stage looping and Time Attack remain |
 | Missile near-miss scoring and sound cues | 3–4/5 | Verified trajectories/collision events, explicit bonus/combo policy and spatial whoosh cues |
 | Expanded gameplay object counts and further arranged rules | 4/5 remaining | Local [Shuffle](SHUFFLE_MODE.md) provides continuous seeded stage permutations; expanded allocation/ownership, spawn sequencing, modifiers, balance, daily seeds and palette/environment choices remain |
-| Optional 60 Hz gameplay updates | 4/5 | Adapt movement, acceleration, timers, firing, spawning, rounding and collision order; preserve original logic/display cadence as default |
+| Alternative simulation rates | Deferred | Outside Smooth Flight. All planned refresh modes retain the arcade simulation clock. |
 | Extend procedural environments and formations | 4/5 | Custom stages already include weather, formations and run mutators. Tune existing missions and validate their deterministic outcomes before adding encounter families |
 | Extend special stages | 4/5 | Start with completion and balance checks for the [bundled packs](CUSTOM_STAGES.md#bundled-stages-by-completion-status). Existing scenarios include Leviathan and Carrier Recovery |
 | Validate and extend interactive landing/refueling | 4/5 | Interactive rearm is implemented on `main`. Verify the landing grades, bolter/retry and refuel outcomes with physical input across the documented sequences. [Custom stages](CUSTOM_STAGES.md#5-interactive-rearm-carrier-landings-and-bosses) |

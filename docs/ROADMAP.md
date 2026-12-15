@@ -16,6 +16,53 @@ See the [HD Complete performance pass](ENGINE_NOTES.md#preview-11-hd-complete-pe
 for the Mac resolution sweep and Android menu timings. Physical Android
 graphics memory and sustained 4K pacing remain follow-up checks.
 
+## Preview milestones
+
+Status reviewed **2026-12-15**. Preview 11 is the latest published release.
+The mission work below is a local development snapshot. Later targets are
+proposals. Arcade fidelity work continues alongside every preview.
+
+| Release | Theme | Status and next decision |
+| --- | --- | --- |
+| 11 | HD Complete and smoother startup | **Published.** [Release notes](RELEASE_NOTES.md) and [measurements](ENGINE_NOTES.md#preview-11-hd-complete-performance-pass) |
+| 12 | Custom Missions | **In development.** Review the six missions as one campaign with human players. |
+| 12 | Smooth Flight | **Proposed parallel track.** Finish [motion, pacing and presets](ENHANCEMENT_PLAN.md#smooth-flight) in that order. |
+| 13 | Living Skies | **Proposed.** Add optional atmospheric layers and measure their cost in dense scenes. |
+| 14 | Arcade Plus | **Proposed.** Start with Time Attack and replay browsing, then add Survival. |
+| 15 | Platform optimization and compatibility | **Proposed.** Tune handheld performance, controls and distribution on real devices. |
+| 1.0 | Fidelity and stability | **Open.** Close the acceptance items below and the [fidelity plan](FIDELITY_PLAN.md). |
+
+### Completed through Preview 11
+
+- [x] Make all 23 arcade stages playable and provide Practice, Shuffle and custom stage loading.
+- [x] Deliver optional widescreen and HD aircraft, scenery, horizon, effects, HUD and overlays. Preserve the original SEGA footer.
+- [x] Add HD Complete, per-group Advanced switches and desktop custom mapping files with a [sprite pack guide](SPRITE_REPLACEMENT.md).
+- [x] Revise F-14 flight, damage and tumble poses and align the flames during steep banks.
+- [x] Prepare Mac textures before playback and reuse unchanged scene uploads during Advanced edits. Measure 1080p, 1440p and 4K targets on the M1 Pro.
+- [x] Provide the optional FPS and detailed performance overlay through F3 or Settings → Diagnostics → Performance.
+- [x] Publish Apple Silicon, Android ARM64, Windows x64 and Linux x86-64 / Steam Deck builds. Windows remains unsigned.
+
+### Preview 12 mission progress
+
+Checked items here describe the **unreleased development build**. The
+[Preview 11 catalog](https://github.com/duduke/AfterBurner2-Recomp/blob/v0.1.0-preview.11/docs/CUSTOM_STAGES.md#bundled-stages-by-completion-status)
+had eight scripted sequence clears, two objective clears, one landing
+assessment and eight unverified completions. The development count is now
+**8 sequence clears + 6 objective clears + 5 unverified = 19 stages**.
+
+- [x] Implement briefings, success and failure screens, medal grades, local personal bests, retry, restart and a linked campaign.
+- [x] Clear Night Raid, Naval Assault, Storm Front, Urban Trench, Leviathan and Carrier Recovery in separate scripted Mac runs. Carrier Recovery includes a trap, rearm and launch. A missed deck also exercised failure.
+- [ ] Record an uninterrupted human campaign clear. Review deadlines, Leviathan balance, failure and retry paths, landing grades and controller feel across platforms.
+- [ ] Verify completion of Canyon Combat, Twilight Trench Run, Iron Trench, Sunset Strike and Player Runway Landing. Keep the [stage catalog](CUSTOM_STAGES.md#bundled-stages-by-completion-status) current.
+
+### Before 1.0
+
+- [ ] Record a standard single-credit clear from cold boot and complete continuous whole-game MAME comparison.
+- [ ] Close remaining collision, reset, high-score and persistence paths in the [acceptance queue](#next-acceptance-tasks).
+- [ ] Audit HD transitions over a full playthrough and complete custom-stage playtesting.
+- [ ] Measure sustained maximum-load pacing, memory, latency and audio stability, including physical 4K output.
+- [ ] Validate physical Steam Deck, Windows, Linux and Android devices. Resolve [Windows signing and distribution](WINDOWS_SIGNING.md).
+
 ## Summarized roadmap
 
 | Priority | Workstream | Next outcome |
