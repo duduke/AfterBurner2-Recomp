@@ -8,34 +8,34 @@ for implementation contracts. See [preview milestones](ROADMAP.md#preview-milest
 
 ### Smooth Flight
 
-The proposed Preview 12 work builds on the [1440p prototype](#high-refresh-presentation).
-The board continues at **59.637 Hz**. Higher output rates only affect drawing.
-Keep input sampling for gameplay, collision decisions, animation events,
-timers and audio on the arcade clock. Preserve the original presentation option.
+The Preview 12 development build extends the [1440p prototype](#high-refresh-presentation).
+The board continues at **59.637 Hz**. Input sampling, collisions, animation
+events, timers and audio remain on the arcade clock. See the
+[measurements and open checks](ENGINE_NOTES.md#preview-12-smooth-flight).
 
-| Order | Work | Priority / effort | Status and acceptance |
-| --- | --- | --- | --- |
-| 1 | Frame pacing | High / medium | **Partial.** Startup improved on Mac. Generalize rate selection to 60, 90 and 120 Hz independently of render size. Measure display intervals, input latency and audio stability at each rate. |
-| 2 | Aircraft and scenery | High / large | **Partial.** Player position and camera roll interpolate in the prototype. Track enemy jets and helicopters individually, then scenery and ground objects. Check mirrored banks, depth, clipping and LOD changes. |
-| 3 | Moving effects | High / medium | **Open.** Smooth missile, trail and explosion placement while retaining native animation phases and draw order. Reset history on spawn, slot reuse, cuts and discontinuities. |
-| 4 | Graphics presets | High / medium | **Open.** Implement the six profiles below. Check live previews, saving, restart and fallback on unsupported displays. |
-| 5 | HD memory and caching | High / medium | **Partial.** Advanced reuses unchanged uploads. Measure peak and steady memory across pack changes, bound reflected texture storage and verify failed reloads retain the last working selection. |
-| 6 | Sustained 4K | Medium / large | **Partial.** Short M1 Pro runs reached arcade cadence. Trace intermittent stalls during longer runs, check native scanout and compare effects on and off. |
-| 7 | Steam Deck profile | Medium / small | **Open.** Measure 1280×800 pacing, legibility, battery use and thermals on hardware. The hosted launcher check covers packaging. |
-| Done | Performance overlay | High / small | **Delivered.** F3 cycles Off, FPS and Detailed. Check simulation and draw rates separately during pacing work. |
+| Preview 11 carryover | Implemented locally | Remaining qualification |
+| --- | --- | --- |
+| Frame pacing | Independent 60, 90 and 120 Hz targets and fallback by display mode | Measure physical scanout and input latency. Stage 18 averaged 119.95 submissions/s at 1440p with one gap above 16.67 ms. |
+| Aircraft and scenery | Camera roll, player position and tracked HD world objects including jets and helicopters | Review extreme clipping and banks across backends. |
+| Moving effects | Interpolate tracked HD missiles, trails and explosions while preserving animation frames and draw order | Ambiguous draws retain board placement. |
+| Graphics presets | Six profiles, saved settings and manual overrides | Check device-specific window limits. |
+| HD memory and caching | Reuse compatible registrations and generate software reflections on demand within a per-layer budget | Monitor low-memory devices across pack changes. |
+| Sustained 4K | [Retested Stage 22](ENGINE_NOTES.md#mac-pacing-and-audio-follow-up) with both effects settings after parallel shading and audio buffering | Continue tracking outliers and qualify native 4K scanout. |
+| Steam Deck | 1280×800 profile and Mac sizing check | Measure battery, thermals, readability and pacing on hardware. |
+| Performance overlay | Shipped in Preview 11. F3 cycles Off, FPS and Detailed | Use separate simulation and submission counters when profiling. |
 
-#### Proposed graphics presets
+#### Graphics presets
 
-HD Complete selects artwork. These profiles would also control presentation
-and effects. Keep custom mappings and individual overrides available.
+HD Complete selects artwork. [Graphics presets](WORKFLOW.md#native-settings-menu)
+also control display and effects. Manual edits switch to Custom.
 
-| Profile | Intended behavior |
+| Profile | Behavior |
 | --- | --- |
-| Arcade | Original artwork, native cadence and original presentation |
-| HD | HD Complete at standard arcade cadence |
-| HD Smooth | HD artwork with interpolated motion at a supported output rate |
-| Ultra | High-resolution rendering and enhanced effects within the measured frame budget |
-| Steam Deck | 1280×800 with settings tuned for steady delivery and battery life |
+| Arcade | Original artwork, viewport and cadence |
+| HD | HD Complete at arcade cadence in 16:9 |
+| HD Smooth | HD Complete with interpolated motion, requesting 120 Hz |
+| Ultra | 3840×2160 window request and all four transparency effects |
+| Steam Deck | 1280×800 window request, HD artwork at native cadence, transparency off |
 | Custom | Individual artwork, resolution, refresh and effect choices |
 
 ### Later preview proposals
@@ -68,7 +68,7 @@ if adding remastered effects.
 | --- | --- | --- |
 | Refine the full F-14 flight artwork | Use the 22-pose Antigravity pack for flight review. Refine pose registration, exhaust centers and attachment points where needed. | Review continuous pitch and bank sweeps, both mirrored directions, exhaust overlap and LOD transitions. |
 | Improve the Android touch overlay | Honor display insets and add saved size and opacity controls. Keep the layout preview interactive in Settings. | Check reach, cutouts and simultaneous steering, throttle and fire on a phone and tablet. Exercise rotation and resume. |
-| Finish the bundled custom stages | Review the six-mission campaign with human players and clear the five remaining unverified stages. | Repeat full runs with ordinary player inputs and report platform, pack version and objective outcome. |
+| Finish the bundled custom stages | All 19 stages have scripted completion evidence. Review the six-mission campaign with human players. | Repeat full runs with ordinary player inputs and report platform, pack version and objective outcome. |
 
 ### Optimizations
 
@@ -152,7 +152,7 @@ Current whole-credit and platform acceptance gates are tracked in the
 | High-resolution HUD / 4K presentation | 3–4/5 | Desktop-resolution output and optional higher-resolution HUD tiles already exist. Gameplay HUD includes authored instrument tiles and moving radar art. Physical GPU and platform acceptance remain open. Details below |
 | Smoother sprite rotation | 3/5 | Stable pivots, interpolation or additional art/banks without changing native roll logic; preserve alignment and priority across rotation |
 | Additional scalers | 2–3/5 | CPU integration can reuse existing filter interfaces; GPU versions and border/readback comparisons add work; license compatibility required; xBRZ/ScaleHQ remain proposals |
-| High-refresh presentation | 4/5 | Optional 1440p prototype interpolates camera and aircraft position on the native board clock. Scanout timing, input-to-display latency and broader GPU acceptance remain open. Details below |
+| High-refresh presentation | 4/5 | Selectable 60/90/120 Hz presentation interpolates camera, aircraft and tracked HD objects on the native board clock. Scanout timing, input-to-display latency and broader GPU acceptance remain open. Details below |
 | Additional aspect acceptance, ultrawide and optional pixel-aspect correction | 2–3/5 | Preview 8 includes 16:9, 16:10 and 21:9. Additional aspect options need a width/aspect policy and independent scene, UI, GPU and performance checks |
 | Continuous ground/horizon projection | 4/5 | ROM-derived bank/pitch/altitude and layer audit across rolls/inversion; preserve the completed targeted correction and Original terrain behavior |
 
@@ -197,7 +197,7 @@ remain open.
 ### High-refresh presentation
 
 The board produces a frame every 16.768 ms (about 59.637 Hz). The current
-default draws once per board frame. The opt-in `--display-1440p120` prototype
+default draws once per board frame. The original `--display-1440p120` prototype
 schedules up to 120 submissions per second while continuing to step the board
 at its native cadence. The M1 Pro test measured 116.6 submissions and 59.635
 board frames per second at 2560×1440, with zero CoreAudio underruns. Repeated
@@ -209,13 +209,12 @@ between completed board snapshots. [Usage](WORKFLOW.md#native-settings-menu)
    the display mode, app submissions and observed presentation intervals
    separately.
 2. Review aircraft pose transitions and world edges during rolls and stage
-   changes. The prototype interpolates position and camera roll. Each native
+   changes. Smooth Flight interpolates position and camera roll. Each native
    aircraft pose still comes from its completed board frame.
 3. Check frame-time tails with common scalers and CRT settings. Compare input
    latency to the native path, since buffering two completed snapshots can
    add up to a board frame of delay. Verify native capture parity and inspect
-   bank transitions, pause and resume, and display or mode changes before
-   expanding the scope to other sprites and refresh rates.
+   bank transitions, pause and resume, and display or mode changes on each supported backend.
 
 ## Gameplay and content
 

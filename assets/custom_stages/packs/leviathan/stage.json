@@ -70,7 +70,7 @@
           44,
           34
         ],
-        "hp": 60
+        "hp": 16
       },
       {
         "name": "PORT INNER ENGINE",
@@ -85,7 +85,7 @@
           44,
           34
         ],
-        "hp": 60
+        "hp": 16
       },
       {
         "name": "STBD INNER ENGINE",
@@ -100,7 +100,7 @@
           44,
           34
         ],
-        "hp": 60
+        "hp": 16
       },
       {
         "name": "STBD OUTER ENGINE",
@@ -115,7 +115,7 @@
           44,
           34
         ],
-        "hp": 60
+        "hp": 16
       },
       {
         "name": "PORT TURRET",
@@ -160,7 +160,7 @@
           58,
           42
         ],
-        "hp": 160
+        "hp": 50
       }
     ]
   }

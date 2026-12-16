@@ -29,6 +29,20 @@ int main()try{
     require(pacing.delay()==tick,"frame pacing reset retained debt");
 
     Frontend::PresentationPacing presentation(tick);
+    require(presentation.supported_rate(120,59.94f)==60 && presentation.supported_rate(120,90)==90 &&
+            presentation.supported_rate(120,0)==120 && presentation.supported_rate(60,50)==0 &&
+            presentation.supported_rate(0,120)==0,"unsupported display fallback");
+    for(unsigned hz:{60u,90u,120u}){
+        presentation.set_rate(hz);presentation.reset(0);
+        unsigned boards=0,displays=0;
+        while(presentation.next_deadline()<9.99999){
+            const double now=presentation.next_deadline();
+            boards+=presentation.board_due(now);
+            displays+=presentation.display_due(now);
+            require(presentation.next_deadline()>now,"presentation deadline stuck");
+        }
+        require(boards==597 && displays==hz*10,"rate selection changed arcade or display cadence");
+    }
     presentation.reset(0);
     unsigned board_frames=0,display_frames=0;
     while(presentation.next_deadline()<9.999999){

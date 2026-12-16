@@ -2,9 +2,9 @@
 """Generate the "Leviathan" example stage: a boss fight against a flying carrier.
 
 LEVIATHAN is a huge airborne aircraft carrier that takes station ahead of the
-player while the stage's own fighters keep coming. Shoot out its four engine
-pods and two deck turrets, then the exposed bridge. All art here is drawn by
-this script; the pack contains no ROM data and nothing from other games.
+player while the stage's own fighters keep coming. Destroy the four engine
+pods, then the exposed bridge. The deck turrets are optional. The pack uses
+bundled illustrations and a generated sky. It contains no ROM data.
 Standard library only.
 
     python3 tools/assets/make_boss_stage_pack.py
@@ -16,6 +16,11 @@ import random
 import struct
 import zlib
 from pathlib import Path
+
+if __package__:
+    from .stage_art import stage_sprite
+else:
+    from stage_art import stage_sprite
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / 'assets/custom_stages/packs/leviathan'
@@ -221,13 +226,13 @@ def storm_sky(w=1024, h=512):
 
 PARTS = [
     # name, kind, image, broken image, position from hull center, size, hp
-    ('PORT OUTER ENGINE', 'pod', -116, 40, 44, 34, 60),
-    ('PORT INNER ENGINE', 'pod', -66, 30, 44, 34, 60),
-    ('STBD INNER ENGINE', 'pod', 66, 30, 44, 34, 60),
-    ('STBD OUTER ENGINE', 'pod', 116, 40, 44, 34, 60),
+    ('PORT OUTER ENGINE', 'pod', -116, 40, 44, 34, 16),
+    ('PORT INNER ENGINE', 'pod', -66, 30, 44, 34, 16),
+    ('STBD INNER ENGINE', 'pod', 66, 30, 44, 34, 16),
+    ('STBD OUTER ENGINE', 'pod', 116, 40, 44, 34, 16),
     ('PORT TURRET', 'turret', -40, -32, 32, 24, 50),
     ('STBD TURRET', 'turret', 40, -32, 32, 24, 50),
-    ('BRIDGE', 'core', 0, -44, 58, 42, 160),
+    ('BRIDGE', 'core', 0, -44, 58, 42, 50),
 ]
 
 
@@ -271,13 +276,13 @@ def main():
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     out = args.output
-    write_png(out / 'art/boss/hull.png', *hull())
-    write_png(out / 'art/boss/engine.png', *pod())
-    write_png(out / 'art/boss/engine-wrecked.png', *pod(True))
-    write_png(out / 'art/boss/turret.png', *turret())
-    write_png(out / 'art/boss/turret-wrecked.png', *turret(True))
-    write_png(out / 'art/boss/bridge.png', *bridge())
-    write_png(out / 'art/boss/bridge-wrecked.png', *bridge(True))
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/boss/hull.png', write_png, hull)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/boss/engine.png', write_png, pod)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/boss/engine-wrecked.png', write_png, pod, True)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/boss/turret.png', write_png, turret)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/boss/turret-wrecked.png', write_png, turret, True)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/boss/bridge.png', write_png, bridge)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/boss/bridge-wrecked.png', write_png, bridge, True)
     write_png(out / 'art/storm-sky.png', *storm_sky())
     (out / 'stage.json').write_text(json.dumps(stage(), indent=2) + '\n', encoding='utf-8')
     print(f'Wrote {out}')

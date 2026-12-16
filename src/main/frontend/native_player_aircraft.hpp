@@ -5,12 +5,14 @@
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <list>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 #include "frontend/aircraft_pack.hpp"
+#include "engine/custom_stage_assets.hpp"
 #include "frontend/native_flight_motion.hpp"
 #include "hwvideo/enemy_aircraft.hpp"
 #include "hwvideo/player_aircraft.hpp"
@@ -24,7 +26,7 @@ class NativePlayerAircraft {
     using Surface=std::unique_ptr<SDL_Surface,SurfaceDelete>;
     using Texture=std::unique_ptr<SDL_Texture,TextureDelete>;
     struct Reflections {
-        std::array<Texture,3> textures;
+        std::shared_ptr<SDL_Surface> source;
         float width{},height{};
     };
     SDL_Renderer* renderer;
@@ -43,6 +45,11 @@ class NativePlayerAircraft {
         size_t first,count,pixels;
     };
     std::vector<std::shared_ptr<Upload>> pack_textures;
+    struct StageTexture {
+        std::shared_ptr<Upload> upload;
+        bool stretch;
+    };
+    std::map<unsigned,StageTexture> stage_textures;
     std::vector<Source> sources;
     std::vector<unsigned> roots;
     std::vector<Presentation::SpriteArtSelection> art_selections;
@@ -89,19 +96,38 @@ class NativePlayerAircraft {
         return true;
     }
 
-    Reflections make_reflections(SDL_Surface* rgba) {
-        Reflections next;
-        if(!software_renderer)return next;
-        next.width=float(rgba->w);next.height=float(rgba->h);
-        for(unsigned orientation=1;orientation<=3;++orientation) {
-            Surface reflected(SDL_DuplicateSurface(rgba));
-            if(!reflected || !SDL_FlipSurface(reflected.get(),SDL_FlipMode(orientation)))throw std::runtime_error(SDL_GetError());
-            Texture uploaded(SDL_CreateTextureFromSurface(renderer,reflected.get()));
-            if(!uploaded || !SDL_SetTextureBlendMode(uploaded.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
-               !SDL_SetTextureScaleMode(uploaded.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
-            next.textures[orientation-1]=std::move(uploaded);
+    // Only the SDL software backend needs mirrored pixels. Keep the
+    // premultiplied source and materialize frequently used flips on demand.
+    struct Mirror {std::weak_ptr<SDL_Surface> source;SDL_FlipMode flip;Texture texture;size_t pixels;};
+    std::list<Mirror> mirrors;
+    size_t mirrored_pixels{};
+    static constexpr size_t mirror_budget=16*1024*1024; // 64 MiB RGBA per layer
+    Reflections make_reflections(Surface rgba) {
+        if(!software_renderer)return {};
+        const float w=float(rgba->w),h=float(rgba->h);
+        return {std::move(rgba),w,h};
+    }
+    SDL_Texture* mirror(const Reflections& variants,SDL_FlipMode flip) {
+        for(auto it=mirrors.begin();it!=mirrors.end();++it){
+            if(it->flip==flip && it->source.lock()==variants.source){
+                mirrors.splice(mirrors.begin(),mirrors,it);
+                return mirrors.front().texture.get();
+            }
         }
-        return next;
+        const auto& image=variants.source;
+        const size_t pixels=size_t(image->w)*image->h;
+        while(!mirrors.empty() && mirrored_pixels+pixels>mirror_budget){
+            mirrored_pixels-=mirrors.back().pixels;
+            mirrors.pop_back();
+        }
+        Surface reflected(SDL_DuplicateSurface(image.get()));
+        if(!reflected || !SDL_FlipSurface(reflected.get(),flip))throw std::runtime_error(SDL_GetError());
+        Texture uploaded(SDL_CreateTextureFromSurface(renderer,reflected.get()));
+        if(!uploaded || !SDL_SetTextureBlendMode(uploaded.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
+           !SDL_SetTextureScaleMode(uploaded.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
+        mirrors.push_front({image,flip,std::move(uploaded),pixels});
+        mirrored_pixels+=pixels;
+        return mirrors.front().texture.get();
     }
     bool render_orientation(SDL_Texture* original,const Reflections& variants,
             const SDL_FRect& source,const SDL_FRect& destination,SDL_FlipMode flip) {
@@ -112,7 +138,7 @@ class NativePlayerAircraft {
         if(software_renderer && flip!=SDL_FLIP_NONE) {
             if(flip&SDL_FLIP_HORIZONTAL)sampled_source.x=variants.width-source.x-source.w;
             if(flip&SDL_FLIP_VERTICAL)sampled_source.y=variants.height-source.y-source.h;
-            selected=variants.textures[unsigned(flip)-1].get();flip=SDL_FLIP_NONE;
+            selected=mirror(variants,flip);flip=SDL_FLIP_NONE;
         }
         if(software_renderer) {
             if(!quantize_axis(sampled_destination.x,sampled_destination.w,raster_x) ||
@@ -122,7 +148,7 @@ class NativePlayerAircraft {
     }
 
     void modulate(SDL_Texture* original,const Reflections& variants,SDL_FlipMode flip,uint32_t color,unsigned opacity) {
-        auto* selected=software_renderer && flip!=SDL_FLIP_NONE?variants.textures[unsigned(flip)-1].get():original;
+        auto* selected=software_renderer && flip!=SDL_FLIP_NONE?mirror(variants,flip):original;
         if(!SDL_SetTextureColorMod(selected,(((color>>16)&255)*opacity+127)/255,
             (((color>>8)&255)*opacity+127)/255,((color&255)*opacity+127)/255) ||
            !SDL_SetTextureAlphaMod(selected,opacity))throw std::runtime_error(SDL_GetError());
@@ -150,10 +176,14 @@ class NativePlayerAircraft {
             pose.registration.art_pivot.y-native_pivot.y*scale.y,base_width*scale.x,base_height*scale.y};
     }
     void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx,float dy,
-            const CameraTransform* camera_transform) {
+            const CameraTransform* camera_transform,const SpriteMotion* motion) {
         const float origin=(viewport_width-320)*0.5f;
         for(const auto& item:scene.draws) {
             const auto* camera=item.screen_space?nullptr:camera_transform;
+            const auto shift=motion?motion->offset(item,origin,camera):SDL_FPoint{};
+            auto project=[&](float x,float y){
+                auto p=camera->project(x,y);return SDL_FPoint{p.x+shift.x,p.y+shift.y};
+            };
             const auto found=std::find_if(art_selections.begin(),art_selections.end(),[&](const auto& art){
                 return art.matches(item.root_frame_address,item.palette,item.player_damage);
             });
@@ -163,8 +193,24 @@ class NativePlayerAircraft {
             if(!valid_scene_item(item,scene) || !item.source_width || !item.source_height ||
                item.source_width>4096 || item.source_height>4096)
                 throw std::invalid_argument("Invalid registered aircraft rectangle or ownership mask");
-            const auto [sample_x,sample_y,sample_width,sample_height]=sampling_rect(pose,item);
-            const auto& bounds=pose.source;
+            auto sample=sampling_rect(pose,item);
+            auto bounds=pose.source;
+            const Upload* upload=pack_textures[pose_index].get();
+            const auto custom=stage_textures.find(item.root_frame_address);
+            if(custom!=stage_textures.end() && !item.player_damage){
+                upload=custom->second.upload.get();
+                const auto* art=upload->texture.get();
+                bounds={0,0,float(art->w),float(art->h)};
+                sample={0,0,bounds.w,bounds.h};
+                if(!custom->second.stretch){
+                    const float ratio=std::max(bounds.w/item.source_width,bounds.h/item.source_height);
+                    sample.w=item.source_width*ratio;
+                    sample.h=item.source_height*ratio;
+                    sample.x=(bounds.w-sample.w)/2;
+                    sample.y=(bounds.h-sample.h)/2;
+                }
+            }
+            const auto [sample_x,sample_y,sample_width,sample_height]=sample;
             // Clip authored source bounds in normalized native coordinates.
             // Reflection is about the ROM frame, including its padding.
             float left=(bounds.x-sample_x)/sample_width,right=(bounds.x+bounds.w-sample_x)/sample_width;
@@ -174,14 +220,14 @@ class NativePlayerAircraft {
             const float art_left=item.x+left*item.width,art_right=item.x+right*item.width;
             const float art_top=item.y+top*item.height,art_bottom=item.y+bottom*item.height;
             const auto reflected=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
-            auto* texture=pack_textures[pose_index]->texture.get();
+            auto* texture=upload->texture.get();
             if(item.row_tint_offset!=SIZE_MAX && (item.row_tint_offset>scene.row_tints.size() ||
                 scene.row_tints.size()-item.row_tint_offset<item.bottom-item.top+1))
                 throw std::invalid_argument("Invalid sprite palette rows");
             const auto tint_at=[&](unsigned row){
                 return item.row_tint_offset==SIZE_MAX?item.tint:scene.row_tints[item.row_tint_offset+row-item.top];
             };
-            const auto& reflections=pack_textures[pose_index]->reflections;
+            const auto& reflections=upload->reflections;
             if(!camera && item.row_tint_offset==SIZE_MAX)modulate(texture,reflections,reflected,item.tint,item.opacity);
             float texture_width{},texture_height{};
             if(camera && !SDL_GetTextureSize(texture,&texture_width,&texture_height))
@@ -213,7 +259,7 @@ class NativePlayerAircraft {
                         if(item.flip_y){const float old=v0;v0=1-v1;v1=1-old;}
                         const SDL_FRect source{sample_x+u0*sample_width,sample_y+v0*sample_height,
                             (u1-u0)*sample_width,(v1-v0)*sample_height};
-                        const SDL_FRect destination{origin+x0+dx,y0+dy,x1-x0,y1-y0};
+                        const SDL_FRect destination{origin+x0+dx+shift.x,y0+dy+shift.y,x1-x0,y1-y0};
                         if(camera) {
                             const float u_left=(sample_x+(item.flip_x?u1:u0)*sample_width)/texture_width;
                             const float u_right=(sample_x+(item.flip_x?u0:u1)*sample_width)/texture_width;
@@ -223,10 +269,10 @@ class NativePlayerAircraft {
                             const SDL_FColor tint{((color>>16)&255)/255.f*alpha,((color>>8)&255)/255.f*alpha,
                                 (color&255)/255.f*alpha,alpha};
                             const SDL_Vertex vertices[]{
-                                {camera->project(origin+x0,y0),tint,{u_left,v_top}},
-                                {camera->project(origin+x1,y0),tint,{u_right,v_top}},
-                                {camera->project(origin+x0,y1),tint,{u_left,v_bottom}},
-                                {camera->project(origin+x1,y1),tint,{u_right,v_bottom}}
+                                {project(origin+x0,y0),tint,{u_left,v_top}},
+                                {project(origin+x1,y0),tint,{u_right,v_top}},
+                                {project(origin+x0,y1),tint,{u_left,v_bottom}},
+                                {project(origin+x1,y1),tint,{u_right,v_bottom}}
                             };
                             constexpr int triangles[]{0,1,2,1,3,2};
                             if(!SDL_RenderGeometry(renderer,texture,vertices,4,triangles,6))throw std::runtime_error(SDL_GetError());
@@ -256,9 +302,51 @@ public:
     }
     explicit NativePlayerAircraft(SDL_Renderer* renderer):renderer(renderer),
         software_renderer(SDL_GetRendererName(renderer) && std::string_view(SDL_GetRendererName(renderer))=="software"){}
+    size_t mirror_bytes()const{return mirrored_pixels*4;}
     bool available()const{return bool(texture) || !pack_textures.empty();}
     const std::string& load_error()const{return error;}
     std::span<const unsigned> supported_roots()const{return roots;}
+    // Use the existing ownership masks and native orientation flags. Keep
+    // stage uploads separate from the reusable global pack cache.
+    std::vector<unsigned> stage_art(const CustomStage::StagePackage* pack) {
+        stage_textures.clear();
+        std::vector<unsigned> installed;
+        if(!pack)return installed;
+        size_t budget=8*1024*1024;
+        const auto upload=[&](const CustomStage::DecodedImage& image)->std::shared_ptr<Upload>{
+            const size_t pixels=size_t(image.width)*image.height;
+            if(pixels>budget)return {};
+            budget-=pixels;
+            Surface rgba(SDL_CreateSurface(image.width,image.height,SDL_PIXELFORMAT_RGBA32));
+            if(!rgba || !SDL_PremultiplyAlpha(image.width,image.height,SDL_PIXELFORMAT_RGBA32,
+                image.rgba.data(),image.width*4,SDL_PIXELFORMAT_RGBA32,rgba->pixels,rgba->pitch,false))return {};
+            Texture next(SDL_CreateTextureFromSurface(renderer,rgba.get()));
+            if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
+                !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))return {};
+            return std::make_shared<Upload>(Upload{std::move(next),make_reflections(std::move(rgba))});
+        };
+        for(const auto& sprite:pack->definition.sprites){
+            if(!sprite.image || std::find(roots.begin(),roots.end(),sprite.frame)==roots.end())continue;
+            auto base=upload(*sprite.image);
+            if(!base)continue;
+            stage_textures[sprite.frame]={base,sprite.stretch};
+            installed.push_back(sprite.frame);
+            if(sprite.frame!=0x11530)continue;
+            const auto mild=pack->image(pack->pose_path(sprite.asset,"1"));
+            const auto steep=pack->image(pack->pose_path(sprite.asset,"2"));
+            if(!mild || !steep)continue;
+            auto mid=upload(*mild),high=upload(*steep);
+            if(!mid || !high)continue;
+            // Seven banks, five pitch records each in the enemy-jet pack.
+            // The final bank has a gap before its last three pitch records.
+            constexpr unsigned first[]={0x11490,0x11620,0x117b0,0x11940,0x11ad0,0x11c60,0x11df0};
+            for(unsigned bank=0;bank<7;++bank)for(unsigned pitch=0;pitch<5;++pitch){
+                const unsigned root=first[bank]+pitch*0x50+(bank==6 && pitch>=2 ? 0x80 : 0);
+                stage_textures.try_emplace(root,StageTexture{bank==0 ? base : bank==1 ? mid : high,false});
+            }
+        }
+        return installed;
+    }
     std::span<const Presentation::SpriteArtSelection> supported_art()const{return art_selections;}
     std::span<const AircraftPose> poses()const{return pack_poses;}
     std::span<const AircraftPose> registrations()const{return pack_poses;}
@@ -278,15 +366,14 @@ public:
             std::vector<Source> next_sources;
             std::vector<unsigned> next_roots;
             std::vector<Presentation::SpriteArtSelection> next_art;
-            // Software caches four orientations. Allow all seven bundled
+            // Limit source pixels independently of the mirror cache. Allow all seven bundled
             // enemy families plus the other scene packs. The player damage pack
             // has its own allowance for individually authored distance cels.
             std::array<size_t,2> total_pixels{};
-            const size_t orientations=software_renderer?4u:1u;
             for(size_t i=0;i<paths.size()+damage_paths.size();++i) {
                 const bool damage=i>=paths.size();
                 const auto& path=damage?damage_paths[i-paths.size()]:paths[i];
-                const size_t pixel_budget=(damage?20u:96u)*1024*1024*orientations;
+                const size_t pixel_budget=(damage?20u:96u)*1024*1024;
                 const size_t first=descriptions.size(),before=total_pixels[damage];
                 const Source* cached=nullptr;
                 if(reuse)for(const auto& source:reuse->sources)
@@ -332,7 +419,7 @@ public:
                     if(!loaded)throw std::invalid_argument("Cannot load aircraft image "+pose.image_path.string()+": "+SDL_GetError());
                     if(loaded->w<1 || loaded->h<1 || loaded->w>4096 || loaded->h>4096)
                         throw std::invalid_argument("Aircraft pack images must be at most 4096x4096");
-                    total_pixels[damage]+=size_t(loaded->w)*loaded->h*orientations;
+                    total_pixels[damage]+=size_t(loaded->w)*loaded->h;
                     if(total_pixels[damage]>pixel_budget)throw std::invalid_argument("Aircraft pack exceeds renderer texture pixel budget");
                     if(pose.source.x+pose.source.w>loaded->w || pose.source.y+pose.source.h>loaded->h)
                         throw std::invalid_argument("Aircraft source rectangle is outside its image");
@@ -357,11 +444,12 @@ public:
                     Texture next(SDL_CreateTextureFromSurface(renderer,rgba.get()));
                     if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
                        !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
-                    next_textures.push_back(std::make_shared<Upload>(Upload{std::move(next),make_reflections(rgba.get())}));
+                    next_textures.push_back(std::make_shared<Upload>(Upload{std::move(next),make_reflections(std::move(rgba))}));
                     descriptions.push_back(std::move(pose));
                 }
                 next_sources.push_back({path,damage,first,descriptions.size()-first,total_pixels[damage]-before});
             }
+            mirrors.clear();mirrored_pixels=0;
             pack_poses=std::move(descriptions);pack_textures=std::move(next_textures);sources=std::move(next_sources);
             roots=std::move(next_roots);art_selections=std::move(next_art);texture.reset();texture_reflections={};
             return true;
@@ -394,22 +482,21 @@ public:
         if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
            !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR)){error=SDL_GetError();return false;}
         Reflections next_reflections;std::vector<unsigned> next_roots;
-        try {next_reflections=make_reflections(rgba.get());next_roots={0x100a0};}
+        try {next_reflections=make_reflections(std::move(rgba));next_roots={0x100a0};}
         catch(const std::exception& e){error=e.what();return false;}
         extent={float(left),float(top),float(right-left+1),float(bottom-top+1)};
-        // The legacy 4096x4096 allowance implies at most 64 million cached
-        // texels on software (four orientations); packs share a 32M total cap.
+        mirrors.clear();mirrored_pixels=0;
         texture=std::move(next);texture_reflections=std::move(next_reflections);
         pack_poses.clear();pack_textures.clear();sources.clear();art_selections.clear();roots=std::move(next_roots);return true;
     }
 
     void draw(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx=0,float dy=0,
-            const CameraTransform* camera=nullptr) {
+            const CameraTransform* camera=nullptr,const SpriteMotion* motion=nullptr) {
         if(!available())return;
         if(viewport_width<320 || viewport_width>640 || viewport_width%2)
             throw std::invalid_argument("Invalid aircraft viewport");
         if(software_renderer)read_raster_transform();
-        if(!texture){draw_pack(scene,viewport_width,dx,dy,camera);return;}
+        if(!texture){draw_pack(scene,viewport_width,dx,dy,camera,motion);return;}
         const float origin=float(viewport_width-320)/2;
         for(const auto& item:scene.draws){
             if(!valid_scene_item(item,scene))

@@ -121,7 +121,10 @@ inline WavPcm load_openal_wav(const std::string& path,bool music,int rate=0){
 
 // An idle resampler tail may finish a finite producer, but a tail observed
 // before a starvation transition cannot bypass the new recovery reserve.
-inline bool sdl_recovery_ready(int bytes,bool tail,bool starved){return bytes>=15360 || (tail&&!starved);}
+inline constexpr int sdl_pcm_bytes_per_ms=48*2*sizeof(int16_t);
+inline bool sdl_recovery_ready(int bytes,bool tail,bool starved,bool large_output=false){
+    return bytes>=(large_output?120:80)*sdl_pcm_bytes_per_ms || (tail&&!starved);
+}
 
 class AudioOutput {
 public:
@@ -137,6 +140,9 @@ public:
     explicit AudioOutput(const std::string& path,bool loopback=false):settings(load_output_settings(path)),path(path),loopback(loopback){audio_initialized=SDL_InitSubSystem(SDL_INIT_AUDIO);worker=std::thread([this]{run();});configure(settings);}
     ~AudioOutput(){ {std::lock_guard lock(mutex);stopping=true;}wake.notify_all();worker.join();if(audio_initialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);}
     AudioOutput(const AudioOutput&)=delete;
+    // Only affects the next start or recovery. Never refill by pausing a
+    // running stream, and never change the rate of the board or the device.
+    void large_display(bool value){large_output.store(value,std::memory_order_relaxed);}
     OutputSettings settings;
     Status status()const{std::lock_guard lock(mutex);auto state=report;state.queued_packets=packets.size();for(const auto& packet:packets)state.pending+=packet_seconds(packet);return state;}
     bool drained()const{std::lock_guard lock(mutex);return packets.empty()&&report.buffered<.0001;}
@@ -171,6 +177,7 @@ private:
     OutputSettings desired;Status report;std::deque<AudioPacket> packets;
     bool stopping{},reconfigure{},clear_requested{},paused{},previewing{},test_requested{};
     SDL_AudioStream* sdl{};
+    std::atomic<bool> large_output{false};
     bool sdl_priming=true,sdl_playing{},sdl_has_packet{};
     std::atomic<bool> sdl_unsupplied{false};
     static void SDLCALL sdl_demand(void* userdata,SDL_AudioStream*,int additional,int){
@@ -198,10 +205,11 @@ private:
             {std::lock_guard lock(mutex);++report.underruns;++report.reprimes;}
             SDL_Log("SDL playback request lacked source data; re-priming output");
         }
-        // Build an 80 ms buffer for startup/recovery. Keep native samples in
+        // Two extra 20 ms packets on large Mac outputs cover a late drawable
+        // followed by a second slow submission. Keep native samples in
         // order; neither the emulated clocks nor playback sample rate changes.
         // A finite short tail can still play after the producer becomes idle.
-        const bool play=!suspended&&(!sdl_priming||preview||testing||sdl_recovery_ready(bytes,tail,starved));
+        const bool play=!suspended&&(!sdl_priming||preview||testing||sdl_recovery_ready(bytes,tail,starved,large_output.load(std::memory_order_relaxed)));
         if(play)sdl_priming=false;
         sdl_play(play);
         return bytes;
@@ -396,7 +404,7 @@ private:
                 }
             }
 #endif
-            if(sdl){const auto n=update_sdl(is_paused&&!is_preview&&!testing,is_preview,testing);full=n>48000*4/10;}
+            if(sdl){const auto n=update_sdl(is_paused&&!is_preview&&!testing,is_preview,testing);full=!sdl_priming && n>100*sdl_pcm_bytes_per_ms;}
             double buffered=0;
 #ifdef AB2_OPENAL
             if(context)buffered=latency();

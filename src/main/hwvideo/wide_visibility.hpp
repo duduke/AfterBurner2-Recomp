@@ -17,7 +17,7 @@ class WideVisibility {
     using Host=XBoardGame::Host;
     using Request=std::array<uint8_t,16>;
     struct Ghost {uint32_t object{};std::array<uint8_t,64> data{};unsigned size{},effect{},trail{};bool fresh=true,explosion=false,visible=true;};
-    struct Extra {Request request;unsigned kind;SpriteOwner owner{};};
+    struct Extra {Request request;unsigned kind;SpriteOwner owner{};uint64_t motion_key{};};
     struct Submission {Request request;unsigned index;bool rejected;uint32_t object;std::array<uint8_t,64> data;};
     struct Bank {std::vector<WideDescriptor> full,half;std::vector<Extra> extras;std::vector<Submission> submitted;};
     struct WaterPosition {uint16_t x,y,depth;};
@@ -179,7 +179,7 @@ class WideVisibility {
             g.fresh=false;
             auto r=request(bus,g.object);if(g.visible)out.push_back({r,g.trail?9u+g.trail:g.effect?7u+g.effect:g.explosion?7u:2u,
                 g.trail==TrailEffectProjection::player || g.trail==TrailEffectProjection::enemy
-                    ?SpriteOwner::missile_trail:SpriteOwner::object});
+                    ?SpriteOwner::missile_trail:SpriteOwner::object,(uint64_t(1)<<63)|i->first});
             auto projected=projector.project(r,std::span(scratch_memory.bytes).subspan(MainBus::SHARED,0x8000),{rom.subcpu.rom,rom.subcpu.length},margin);g.size=projected.width;
             for(unsigned n=0;n<64;++n)g.data[n]=bus.read8(g.object+n);
             restore_scratch(h,g.object,64);restore_scratch(h,width_addr,2);
@@ -250,6 +250,11 @@ class WideVisibility {
         b.half[slot]={half.descriptor,half.x,q[2],true,1,
             {identity.owner,frame,half.uncropped_left,half.uncropped_bottom}};
     }
+    static uint64_t motion_key(const Submission& s){
+        // Object memory offset survives depth sorting, pose and LOD changes.
+        // A different update handler starts a new track in the same slot.
+        return (uint64_t(s.object)<<24)|(longword(s.data,16)&0xffffff);
+    }
     static SpriteOwner owner(const Submission& s){
         const auto handler=longword(s.data,16)&0xffffff;
         if(handler==0x1500c || handler==0x15026)return SpriteOwner::missile_shadow;
@@ -277,7 +282,10 @@ class WideVisibility {
                 const unsigned index=word(bank.full[i].bytes,14)/16;
                 if(index<represented.size()){
                     identities[i]=projected[i].recovered?projected[i].identity:bank.full[i].identity;
-                    if(sources[index])identities[i].owner=owner(*sources[index]);
+                    if(sources[index]){
+                        identities[i].owner=owner(*sources[index]);
+                        identities[i].motion_key=motion_key(*sources[index]);
+                    }
                     if(represented[index])continue;
                     represented[index]=true;
                 }
@@ -292,10 +300,10 @@ class WideVisibility {
             // the native 30-entry depth bucket. Keep native order untouched;
             // add missing requests in stable depth order in presentation only.
             const bool present=s.index<represented.size()&&represented[s.index];
-            if(s.rejected||!present)extras.push_back({s.request,s.rejected?4u:5u,owner(s)});
+            if(s.rejected||!present)extras.push_back({s.request,s.rejected?4u:5u,owner(s),motion_key(s)});
         }
         for(auto& extra:extras){auto& q=extra.request;auto p=projector.project(q,shared,{rom.subcpu.rom,rom.subcpu.length},margin);if(interpolated)p=WideSpriteProjection::halfway(p,q);if(p.descriptor[0]&0x50)continue;
-            WideDescriptor d{p.descriptor,p.x,q[2],true,extra.kind,{extra.owner,distance_frame(q)}};auto where=std::find_if(current.begin(),current.end(),[&](auto& x){return x.depth>d.depth;});current.insert(where,d);}
+            WideDescriptor d{p.descriptor,p.x,q[2],true,extra.kind,{extra.owner,distance_frame(q)}};d.identity.motion_key=extra.motion_key;auto where=std::find_if(current.begin(),current.end(),[&](auto& x){return x.depth>d.depth;});current.insert(where,d);}
     }
 public:
     explicit WideVisibility(Roms& r,unsigned m=39):rom(r),margin(m),scratch_bus(r.maincpu.rom,r.maincpu.length,r.subcpu.rom,r.subcpu.length,scratch_memory){

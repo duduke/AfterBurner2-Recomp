@@ -1,10 +1,17 @@
 # Roadmap
 
-Updated **2026-12-12**. After Burner II is playable through all 23 stages.
+Updated **2026-12-15**. After Burner II is playable through all 23 stages.
 A manual Normal / three-ship clear and a separate Easy / 99-credit recording
 cover natural progression. A recorded standard single-credit clear and
 continuous whole-credit MAME comparison remain the primary fidelity gates.
 See the [fidelity plan](FIDELITY_PLAN.md).
+
+**Preview 12 in development** adds [six custom missions](CUSTOM_STAGES.md#custom-missions-and-campaign)
+with briefings, results, medals, local records and a linked campaign.
+[Smooth Flight](ENHANCEMENT_PLAN.md#smooth-flight) adds graphics profiles, selectable rates and interpolation for tracked HD objects.
+Eight packs now use [updated object artwork](CUSTOM_STAGES.md#custom-object-artwork).
+Manual balance review and platform playtesting remain open.
+The pitch 4 HD poses now match the pitch 3 [palette](ENGINE_NOTES.md#pitch-4-flight-colors) and [wing sweep](ENGINE_NOTES.md#pitch-4-wing-sweep).
 
 [Preview 11](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.11)
 adds HD Complete selection, custom sprite mappings, updated F-14 art and
@@ -19,14 +26,14 @@ graphics memory and sustained 4K pacing remain follow-up checks.
 ## Preview milestones
 
 Status reviewed **2026-12-15**. Preview 11 is the latest published release.
-The mission work below is a local development snapshot. Later targets are
+The Preview 12 work below is a local development snapshot. Later targets are
 proposals. Arcade fidelity work continues alongside every preview.
 
 | Release | Theme | Status and next decision |
 | --- | --- | --- |
 | 11 | HD Complete and smoother startup | **Published.** [Release notes](RELEASE_NOTES.md) and [measurements](ENGINE_NOTES.md#preview-11-hd-complete-performance-pass) |
-| 12 | Custom Missions | **In development.** Review the six missions as one campaign with human players. |
-| 12 | Smooth Flight | **Proposed parallel track.** Finish [motion, pacing and presets](ENHANCEMENT_PLAN.md#smooth-flight) in that order. |
+| 12 | Custom Missions | **Scripted coverage complete.** Review the six missions as one campaign with human players. |
+| 12 | Smooth Flight | **Implemented locally.** [Motion, pacing and presets](ENHANCEMENT_PLAN.md#smooth-flight) need hardware qualification. |
 | 13 | Living Skies | **Proposed.** Add optional atmospheric layers and measure their cost in dense scenes. |
 | 14 | Arcade Plus | **Proposed.** Start with Time Attack and replay browsing, then add Survival. |
 | 15 | Platform optimization and compatibility | **Proposed.** Tune handheld performance, controls and distribution on real devices. |
@@ -48,12 +55,22 @@ Checked items here describe the **unreleased development build**. The
 [Preview 11 catalog](https://github.com/duduke/AfterBurner2-Recomp/blob/v0.1.0-preview.11/docs/CUSTOM_STAGES.md#bundled-stages-by-completion-status)
 had eight scripted sequence clears, two objective clears, one landing
 assessment and eight unverified completions. The development count is now
-**8 sequence clears + 6 objective clears + 5 unverified = 19 stages**.
+**8 sequence clears + 6 objective clears + 5 standalone exits = 19 stages**.
 
 - [x] Implement briefings, success and failure screens, medal grades, local personal bests, retry, restart and a linked campaign.
 - [x] Clear Night Raid, Naval Assault, Storm Front, Urban Trench, Leviathan and Carrier Recovery in separate scripted Mac runs. Carrier Recovery includes a trap, rearm and launch. A missed deck also exercised failure.
 - [ ] Record an uninterrupted human campaign clear. Review deadlines, Leviathan balance, failure and retry paths, landing grades and controller feel across platforms.
-- [ ] Verify completion of Canyon Combat, Twilight Trench Run, Iron Trench, Sunset Strike and Player Runway Landing. Keep the [stage catalog](CUSTOM_STAGES.md#bundled-stages-by-completion-status) current.
+- [x] Verify completion of Canyon Combat, Twilight Trench Run, Iron Trench, Sunset Strike and Player Runway Landing. Keep the [stage catalog](CUSTOM_STAGES.md#bundled-stages-by-completion-status) current.
+
+### Preview 12 Smooth Flight
+
+- [x] Carry forward the Preview 11 FPS and detailed performance views.
+- [x] Separate 60, 90 and 120 Hz presentation requests from resolution and arcade timing.
+- [x] Track HD aircraft, scenery and moving effects across completed frames.
+- [x] Add Arcade, HD, HD Smooth, Ultra, Steam Deck and Custom graphics presets.
+- [x] Bound software reflection caching and reuse HD uploads across compatible presets.
+- [x] Recheck 1440p pacing and 4K audio on the M1 Pro after parallel shading and large-display buffering. [Follow-up measurements](ENGINE_NOTES.md#mac-pacing-and-audio-follow-up)
+- [ ] Qualify sustained 4K scanout, physical input latency, Steam Deck thermals and battery use. See [Mac results](ENGINE_NOTES.md#preview-12-smooth-flight).
 
 ### Before 1.0
 
@@ -72,7 +89,7 @@ assessment and eight unverified completions. The development count is now
 | 3 | [Controls/feedback](HAPTICS_PLAN.md) and [audio](SPATIAL_AUDIO_PLAN.md) | Windows/Linux hardware acceptance, HOTAS calibration, physical speaker/HRTF tests and remaining sound classification; [object-based HRTF](SPATIAL_AUDIO_PLAN.md#object-based-hrtf-planned), with rendering implemented for supported sources; positive natural flybys, additional families and listening remain |
 | 4 | Performance and distribution | Measure peak-load pacing/latency; establish additional GPU/platform and macOS packaging compatibility; [Android / Android TV port and real-device ADB testing](#android--android-tv-port-initial-implementation); [Linux x86-64 / ARM64 builds and remote testing](#linux-x86-64--arm64-builds-and-remote-testing) |
 | 5 | [Display and assets](ENHANCEMENT_PLAN.md#display-and-assets) | Review registration and transitions for the [22-pose HD flight pack](SPRITE_REPLACEMENT.md) and measure 120 Hz scanout and latency on physical displays |
-| 6 | [Gameplay extensions](ENHANCEMENT_PLAN.md#gameplay-and-content) | Finish and playtest the bundled [custom stages](CUSTOM_STAGES.md#bundled-stages-by-completion-status). Evaluate local Time Attack and custom-stage results |
+| 6 | [Gameplay extensions](ENHANCEMENT_PLAN.md#gameplay-and-content) | Playtest the six-mission campaign and remaining [custom stages](CUSTOM_STAGES.md#bundled-stages-by-completion-status). Evaluate local Time Attack |
 
 This is a work order, not a schedule. Enhancements can proceed alongside fidelity
 work; a feature release does not close whole-game or platform acceptance.
@@ -242,7 +259,7 @@ the decoder needs extending; in a data table it's expected.
 | Source | Rolling Horizon adds palette-aware haze and distant clouds. Cast Shadows uses 15 HD ground-projected masks. [Sprite replacements](SPRITE_REPLACEMENT.md#detailed-rolling-horizon-and-cast-shadows) |
 | Source | Arcade Overlays covers 123 sprite frames, 218 text tiles, and 98 attract-scoreboard tiles plus the blank spacer. [Sprite replacements](SPRITE_REPLACEMENT.md#hd-arcade-overlays) |
 | Source | Gameplay HUD covers 55 instrument tiles, including the four STAGE label tiles, and all 18 moving radar marker frames in both flash palettes. [Gameplay HUD](SPRITE_REPLACEMENT.md#hd-gameplay-hud) |
-| Source | The optional `--display-1440p120` prototype interpolates camera and aircraft presentation on the fixed arcade clock. Physical scanout and latency remain open. [Mac validation](ENGINE_NOTES.md#camera-and-aircraft-interpolation-at-1440p-2026-11-30) |
+| Source | Optional 60/90/120 Hz presentation interpolates the camera, player and tracked HD objects on the fixed arcade clock. Physical scanout and latency remain open. [Mac validation](ENGINE_NOTES.md#camera-and-aircraft-interpolation-at-1440p-2026-11-30) |
 | Platform acceptance | Sustained peak-load work remains open across platforms. The Android touch change passed host checks and ARM64 APK packaging; physical review of the new layout remains open. Linux VM checks remain bounded and Windows signed-package acceptance is pending. [Android](ANDROID.md) · [Linux](LINUX.md) · [Windows performance](WINDOWS_PERFORMANCE.md) |
 
 Dated implementation details, including layered haptics, object audio and the

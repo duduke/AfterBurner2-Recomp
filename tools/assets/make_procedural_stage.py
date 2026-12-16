@@ -19,7 +19,7 @@ plus an entry maneuver and optional run mutators.
     python3 tools/assets/make_procedural_stage.py storm-front --seed 3 --mutators swarm,ace_pilots
     python3 tools/assets/make_procedural_stage.py all
 
-All art is drawn here: packs contain no ROM data and nothing from other games.
+Packs use bundled object illustrations and generated water, with no ROM data.
 Standard library only.
 """
 import argparse
@@ -29,6 +29,11 @@ import random
 import struct
 import zlib
 from pathlib import Path
+
+if __package__:
+    from .stage_art import stage_sprite
+else:
+    from stage_art import stage_sprite
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKS = ROOT / 'assets/custom_stages/packs'
@@ -226,7 +231,7 @@ def stage_for(theme, seed, mutators, entry):
                      sprites=[{'frame': '0x1d270', 'asset': 'art/facade.png', 'own_colors': True, 'fit': 'stretch'}],
                      palette_patches=palette([8, 10, 26], [34, 34, 40], [26, 28, 56]),
                      mission={'type': 'survive', 'briefing': 'URBAN TRENCH', 'detail': 'STAY BETWEEN THE TOWERS',
-                              'time_limit': 75, 'bonus': 70000},
+                              'time_limit': 75, 'hold_tick': 16000, 'bonus': 70000},
                      conditions={'night': 0.55, 'searchlights': 2, 'flak': 0.3, 'art': art},
                      formations={'seed': seed, 'waves': 9, 'start_tick': 2200, 'spacing': 7.0,
                                  'patterns': ['line', 'echelon'], 'entries': ['rear', 'dive', 'front'],
@@ -235,7 +240,7 @@ def stage_for(theme, seed, mutators, entry):
         stage = dict(base, name='STORM FRONT', slot=10, source_stage=10, music='red_out',
                      palette_patches=palette([60, 66, 80], [52, 58, 50], [86, 92, 104]),
                      mission={'type': 'survive', 'briefing': 'STORM FRONT', 'detail': 'HOLD TOGETHER THROUGH THE CELL',
-                              'time_limit': 80, 'bonus': 60000},
+                              'time_limit': 80, 'hold_tick': 16000, 'bonus': 60000},
                      conditions={'rain': 0.85, 'lightning': 0.75, 'fog': 0.35, 'turbulence': 0.6,
                                  'wind': round(rng.uniform(-0.4, 0.4), 2), 'flak': 0.15, 'art': art},
                      formations={'seed': seed, 'waves': 8, 'start_tick': 1800, 'spacing': 8.0,
@@ -251,11 +256,11 @@ def stage_for(theme, seed, mutators, entry):
 
 def build(theme, seed, mutators, entry, out):
     stage = stage_for(theme, seed, mutators, entry)
-    write_png(out / 'art/fighter.png', *fighter())
-    write_png(out / 'art/ship.png', *ship())
+    stage_sprite(PACKS / theme, out, 'art/fighter.png', write_png, fighter)
+    stage_sprite(PACKS / theme, out, 'art/ship.png', write_png, ship)
     write_png(out / 'art/water.png', *water())
     if theme == 'urban-trench':
-        write_png(out / 'art/facade.png', *facade(seed=seed))
+        stage_sprite(PACKS / theme, out, 'art/facade.png', write_png, facade, seed=seed)
     out.mkdir(parents=True, exist_ok=True)
     (out / 'stage.json').write_text(json.dumps(stage, indent=2) + '\n', encoding='utf-8')
     print(f'Wrote {out} ({stage["name"]}, seed {seed})')

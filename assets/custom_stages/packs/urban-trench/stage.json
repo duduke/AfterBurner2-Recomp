@@ -673,6 +673,7 @@
     "briefing": "URBAN TRENCH",
     "detail": "STAY BETWEEN THE TOWERS",
     "time_limit": 75,
+    "hold_tick": 16000,
     "bonus": 70000
   },
   "conditions": {

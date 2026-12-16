@@ -17,6 +17,13 @@ int main() try {
         require(Frontend::load_settings(path,true).ground==corrected,"explicit ground choice was overwritten by the default");
     }
     Frontend::Settings chosen;chosen.scaling=Frontend::Scaling::integer;chosen.fullscreen=true;chosen.stats=Frontend::Stats::detailed;
+    for(unsigned rate:Frontend::display_rates)for(unsigned h:Frontend::window_heights){
+        auto value=chosen;value.display_hz=rate;value.window_height=h;
+        value.profile=Frontend::GraphicsProfile::smooth;
+        require(Frontend::save_settings(path,value) && Frontend::load_settings(path,true)==value,"smooth settings round trip");
+    }
+    auto bad_rate=chosen;bad_rate.display_hz=75;
+    require(!Frontend::save_settings(path,bad_rate),"bad_rate display rate accepted");
     require(Frontend::save_settings(path,chosen),"cannot save settings");
     require(Frontend::load_settings(path,true)==chosen,"persistent settings round-trip changed");
     auto wide=chosen;wide.viewport=Frontend::Viewport::wide16_9;require(Frontend::viewport_width(wide)==398,"wide logical width");

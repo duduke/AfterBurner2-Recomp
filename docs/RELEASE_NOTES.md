@@ -1,5 +1,35 @@
 # Release notes
 
+## Preview 12 — Custom missions and Smooth Flight (in development)
+
+Choose **Settings → Graphics → Graphics Preset**. Try **HD Smooth** for
+interpolated motion, **Ultra** for a 4K window with transparency effects,
+or **Steam Deck** for a 1280×800 window at arcade cadence. The requested
+resolution and refresh depend on the display. **Settings → Display** lets
+you adjust them independently. F3 shows separate simulation and draw rates.
+
+HD aircraft, scenery and moving effects can now move between completed
+frames. Pose changes, collisions and audio still follow arcade time. Compatible
+presets reuse HD uploads. The software renderer caches mirrored images on
+demand. See [presentation settings](WORKFLOW.md#native-settings-menu).
+
+On Mac, HD ground and sky shading now uses multiple CPU cores. Large
+displays above 2560×1440 by pixel count get an additional 40 ms of SDL
+audio buffering at startup and recovery to cover slow frames.
+
+Open **Custom Stage → Missions and Campaign** to fly a single mission or
+start a six-mission campaign. Each sortie has a briefing, a result screen
+and a retry option. Earn medals and keep local personal bests. The last
+mission requires a carrier landing, rearm and launch.
+
+Leviathan has less armor on its pods and bridge. Storm Front and Urban
+Trench now wait for their survival timers. See the
+[objectives and medal rules](CUSTOM_STAGES.md#custom-missions-and-campaign).
+
+HD Complete now shows custom scenery and higher-resolution mission objects.
+Formation fighters, ships, Leviathan, parked jets and Sunset Strike’s flying
+wing have [additional views](CUSTOM_STAGES.md#custom-object-artwork).
+
 ## v0.1.0-preview.11 — HD Complete and smoother startup (2026-12-12)
 
 - Under **Settings → Graphics → Sprite Replacements → Select Sprite Pack**,

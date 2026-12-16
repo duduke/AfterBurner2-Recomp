@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the "Iron Trench" example stage: a high-speed run down a metal trench.
 
-Everything is drawn and composed here, so the pack contains no ROM data and no art
-or music from elsewhere. The walls are the arcade's own canyon wall objects, laid out
+The pack uses bundled illustrations, generated layers and original music.
+It contains no ROM data. The walls are the arcade's own canyon wall objects, laid out
 by scenery patterns and reskinned. Standard library only.
 
     python3 tools/assets/make_trench_stage_pack.py
@@ -15,6 +15,11 @@ import struct
 import wave
 import zlib
 from pathlib import Path
+
+if __package__:
+    from .stage_art import stage_sprite
+else:
+    from stage_art import stage_sprite
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / 'assets/custom_stages/packs/iron-trench'
@@ -335,8 +340,8 @@ def main():
     args = parser.parse_args()
     out = args.output
     write_png(out / 'art/starfield.png', *starfield())
-    write_png(out / 'art/sprites/wall-panel.png', *wall_panel())
-    write_png(out / 'art/sprites/gun-block.png', *gun_block())
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/sprites/wall-panel.png', write_png, wall_panel)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/sprites/gun-block.png', write_png, gun_block)
     write_png(out / 'art/title.png', *text_card('IRON TRENCH', 900, 300, 6, (3, 3, 10, 255), (250, 190, 70, 255), (250, 190, 70, 255)))
     write_png(out / 'art/target-text.png', *text_card('TARGET AHEAD', 480, 48, 4, (0, 0, 0, 0), (250, 190, 70, 255)))
     write_png(out / 'art/reticle.png', *reticle())

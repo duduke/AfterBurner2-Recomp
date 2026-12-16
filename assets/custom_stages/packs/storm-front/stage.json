@@ -99,6 +99,7 @@
     "briefing": "STORM FRONT",
     "detail": "HOLD TOGETHER THROUGH THE CELL",
     "time_limit": 80,
+    "hold_tick": 16000,
     "bonus": 60000
   },
   "conditions": {

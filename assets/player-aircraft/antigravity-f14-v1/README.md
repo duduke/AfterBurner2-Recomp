@@ -10,6 +10,7 @@ The pack keeps 18 original 1440×564 RGBA PNGs from `unique_22/` in the
 user-supplied `afterburner_f14_sprites_1440x564.zip`. ImageGen produced the
 pitch 2 rear bank using the adjacent shallow bank as a color reference, and
 the three pitch 4 views using the detailed pitch 3 bank as a style reference.
+The pitch 4 airframes use the blue-gray paint and projected main-wing sweep of pitch 3.
 
 | Root | View | Texture size |
 | --- | --- | --- |

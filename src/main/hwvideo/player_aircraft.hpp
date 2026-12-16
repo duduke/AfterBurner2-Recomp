@@ -33,6 +33,7 @@ struct PlayerAircraftDraw {
     size_t row_tint_offset{SIZE_MAX};
     OverlayPalette overlay_palette{};
     bool screen_space{};
+    uint64_t motion_key{};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;

@@ -8,8 +8,8 @@ art in perspective (deck, wires, wake and island) while you fly the approach
 under carrier rules: touch down short of the stern and it is a ramp strike, in
 the wires a trap, past them a bolter.
 
-Everything is drawn here: the pack contains no ROM data and no art from
-elsewhere. Standard library only.
+The deck and water are generated. The island and parked jets use bundled
+illustrations. The pack contains no ROM data. Standard library only.
 
     python3 tools/assets/make_carrier_landing_pack.py
 """
@@ -20,6 +20,11 @@ import random
 import struct
 import zlib
 from pathlib import Path
+
+if __package__:
+    from .stage_art import stage_sprite
+else:
+    from stage_art import stage_sprite
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / 'assets/custom_stages/packs/carrier-recovery'
@@ -277,8 +282,8 @@ def main():
     args = parser.parse_args()
     out = args.output
     write_png(out / 'art/carrier/deck.png', *deck_plan())
-    write_png(out / 'art/carrier/island.png', *island())
-    write_png(out / 'art/carrier/parked-jet.png', *parked_jet())
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/carrier/island.png', write_png, island)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/carrier/parked-jet.png', write_png, parked_jet)
     write_png(out / 'art/carrier/water.png', *water())
     (out / 'stage.json').write_text(json.dumps(stage(random.Random(41)), indent=2) + '\n', encoding='utf-8')
     print(f'Wrote {out}')

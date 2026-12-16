@@ -46,6 +46,18 @@ int main(int argc,char** argv) try {
         Frontend::NativeInput input("");Frontend::NativeHaptics feedback(input,"");
         Frontend::NativeMusic music("","build/oracle/music-fixtures");
         GameSession game(roms);Frontend::NativeMenu menu(renderer,roms,{},Frontend::pixel_art_available());menu.input=&input;menu.feedback=&feedback;menu.music=&music;
+        {
+            using Profile=Frontend::GraphicsProfile;
+            Frontend::NativeMenu profiles(renderer,roms,{},Frontend::pixel_art_available());
+            for(auto type:{Profile::arcade,Profile::hd,Profile::smooth,Profile::ultra,Profile::deck,Profile::custom}){
+                require(profiles.select_profile(type) && profiles.settings.profile==type,"profile unavailable");
+                const auto& s=profiles.settings;
+                require((type==Profile::arcade)==!s.hd_player_sprite && s.difficulty==1 && !s.lives,"preset changed gameplay or art");
+                require(s.display_hz==(type==Profile::smooth?120u:0u),"profile pacing mismatch");
+                if(type==Profile::deck)require(s.window_height==800 && s.viewport==Frontend::Viewport::wide16_10,"Deck sizing lost");
+                if(type==Profile::ultra)require(s.window_height==2160 && s.explosions && s.clouds,"Ultra effects lost");
+            }
+        }
         auto thumb=[&](const char* capture=nullptr){
             menu.draw();auto* raw=SDL_RenderReadPixels(renderer,nullptr);require(raw,"scrollbar readback failed");
             auto* image=SDL_ConvertSurface(raw,SDL_PIXELFORMAT_ARGB8888);SDL_DestroySurface(raw);require(image,"scrollbar conversion failed");
@@ -437,7 +449,41 @@ int main(int argc,char** argv) try {
         require(menu.row_label(0)=="ARCADE" && menu.row_label(1)=="PRACTICE" && menu.row_label(2)=="SHUFFLE" && menu.row_label(3)=="CUSTOM STAGE" && menu.row_label(4)=="SETTINGS","startup mode/settings order wrong");
         menu.pointer(60,123,true);require(menu.in_practice(),"startup Practice pointer entry failed");menu.key(SDLK_ESCAPE);
         menu.pointer(60,140,true);require(menu.in_shuffle(),"startup Shuffle pointer entry failed");menu.key(SDLK_ESCAPE);
-        menu.close(cold);menu.open(game);
+        navigate(menu,{"CUSTOM STAGE","MISSIONS AND CAMPAIGN","CARRIER RECOVERY"});
+        require(!menu.linked && menu.briefing_index==5 && menu.key(SDLK_RETURN)==Menu::Action::launch_mission,"single briefing");
+        menu.key(SDLK_ESCAPE);enter(menu,"START CAMPAIGN");
+        require(menu.linked && menu.briefing_index==0,"campaign order");
+        menu.draw();auto briefing=readback(renderer,"build/oracle/mission-briefing.bmp");
+        menu.close(cold);
+        const std::filesystem::path folder="build/oracle/mission-record-test";
+        std::filesystem::create_directories(folder);
+        std::filesystem::remove(folder/"mission-bests.txt");
+        menu.records.load((folder/"settings.cfg").string());
+        require(Frontend::Missions::points(0x01234567)==12345670,"mission score conversion");
+        for(unsigned i=0;i<Frontend::Missions::count;++i){
+            menu.mission.begin(i,true,3);
+            menu.mission.finished=true;
+            menu.mission.result={3,123450};
+            menu.mission.detail="OBJECTIVE ACHIEVED";
+            menu.show_results(cold);menu.draw();
+            require(cold.paused() && menu.record_notice=="NEW PERSONAL BEST","mission result save and pause");
+            if(i==0)require(briefing!=readback(renderer,"build/oracle/mission-result.bmp"),"identical mission screens");
+            if(i+1<Frontend::Missions::count){
+                enter(menu,"NEXT MISSION");
+                require(menu.linked && menu.briefing_index==i+1 && menu.key(SDLK_RETURN)==Menu::Action::launch_mission,"next briefing");
+                menu.key(SDLK_ESCAPE);
+            }else require(menu.row_label(0)=="RETRY MISSION","campaign wrapped");
+            require(menu.key(SDLK_ESCAPE)==Menu::Action::exit_mission,"escaped result resumed completed flight");
+            menu.close(cold);
+        }
+        Frontend::Missions::Records restored;
+        restored.load((folder/"settings.cfg").string());
+        for(auto item:restored.best)require(item.rank==3 && item.points==123450,"best lost on reload");
+        require(!restored.save(0,{2,999990}) && !restored.save(0,{3,100}) && restored.save(0,{3,123460}),"medal or points ordering");
+        menu.mission.begin(0,true,3);menu.mission.finished=true;
+        menu.show_results(cold);menu.draw();
+        require(menu.row_count()==2 && menu.key(SDLK_RETURN)==Menu::Action::retry_mission && menu.record_notice.empty(),"failure advanced campaign");
+        menu.close(cold);menu.mission={};menu.open(game);
         require(menu.row_label(0)=="RESUME" && menu.row_label(1)=="RESTART RUN" && menu.row_label(2)=="CHANGE MODE...","pause actions missing");
         select(menu,"RESTART RUN");require(menu.key(SDLK_RETURN)==Menu::Action::restart,"pause Restart Run action failed");
         enter(menu,"CHANGE MODE...");require(menu.key(SDLK_RETURN)==Menu::Action::arcade,"Change Mode Arcade action failed");

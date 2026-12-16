@@ -60,6 +60,12 @@ void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativeP
         const std::vector<uint8_t> mask(draw.width*(draw.bottom-draw.top+1),1);
         const Presentation::PlayerAircraftScene scene{{&draw,1},mask};
         require(SDL_RenderClear(renderer),SDL_GetError());
+        // The non-rotated software path uses the lazy reflected texture.
+        if(!distance){
+            pack.draw(scene,398);
+            require(SDL_FlushRenderer(renderer),SDL_GetError());
+            require(SDL_RenderClear(renderer),SDL_GetError());
+        }
         // Exercise the transformed world path with a mirrored HD texture.
         const Presentation::FlightMotion motion{7,4,0.5f};
         const Frontend::CameraTransform camera(398,{},motion);
@@ -75,6 +81,36 @@ void check_textures(SDL_Renderer* renderer,SDL_Surface* screen,Frontend::NativeP
             throw std::runtime_error("registered HD art rendered no pixels at this ROM distance");
         }
     }
+}
+
+void check_surface_bands(const Roms& rom){
+    // Compare a full clip against serial clips whose boundaries do not
+    // coincide with the parallel bands. Keep the road and palette identical.
+    auto clip=std::make_unique<Presentation::SceneClip>();
+    clip->display=true;clip->mode=0x10;clip->road_control=4;
+    clip->sprites[0]=0x80;clip->bottom=223;clip->palette.fill(0x7777);
+    clip->roll=23;clip->camera_x=31;
+    auto art=std::make_unique<Presentation::EnvironmentArt>();
+    for(size_t i=0;i<art->ground.values.size();++i){
+        art->ground.values[i]=uint8_t(i*13+i/512);
+        art->sky.values[i]=uint8_t(i*7);
+    }
+    std::vector<Presentation::SceneClip> strips;
+    for(unsigned y=0;y<224;y+=19){
+        auto& section=strips.emplace_back(*clip);
+        section.top=y;section.bottom=std::min(y+18,223u);section.ns=y;
+    }
+    Presentation::WideScene full(rom,398),serial(rom,398);
+    full.environment_detail(true,true,art.get());
+    serial.environment_detail(true,true,art.get());
+    full.render({clip.get(),1},37,false);
+    serial.render(strips,37,false);
+    const auto a=full.view(),b=serial.view();
+    require(a.ready && b.ready && std::ranges::equal(a.background,b.background) &&
+        std::ranges::equal(a.sprites,b.sprites) && std::ranges::equal(a.protection,b.protection) &&
+        std::ranges::equal(a.ground_indices,b.ground_indices),"HD surface band mismatch");
+    require(std::ranges::any_of(a.background,[&](auto c){return c!=a.background.front();}),
+            "HD material fixture has no visible shading");
 }
 
 void check_composition(const Roms& rom,std::span<const Presentation::SpriteArtSelection> selections,unsigned neutral) {
@@ -532,6 +568,7 @@ void check_arcade_overlays(SDL_Renderer* renderer,SDL_Surface* screen,const Roms
 int main() try {
     Roms rom;
     require(rom.load_aburner2(),"real ROM set is required");
+    check_surface_bands(rom);
     const Presentation::EnemyAircraftAssets catalog(
         std::span(rom.maincpu.rom,rom.maincpu.length),std::span(rom.subcpu.rom,rom.subcpu.length));
     require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
@@ -595,6 +632,7 @@ int main() try {
     std::vector<std::filesystem::path> scene,damage;
     mapping.scene_paths(selected,"","",scene,damage);
     if(!combined.load_packs(scene,&catalog,damage))throw std::runtime_error(combined.load_error());
+    require(!combined.mirror_bytes(),"Mirrors must not be allocated at pack load");
     require(combined.supported_art().size()==972 && combined.supported_roots().size()==940,
         "HD Complete lost a family, palette or damage registration");
     std::cout<<"HD Complete loaded all seven enemy families and 972 scene registrations.\n";
@@ -623,6 +661,7 @@ int main() try {
     require(retained.load_packs(jets,&catalog,{},&restored),"Could not isolate the retained jets");
     for(auto* prior:{&combined,&edited,&restored})require(prior->load_packs({},&catalog),"Could not clear old art");
     check_textures(renderer.get(),screen.get(),retained,rom,catalog);
+    require(retained.mirror_bytes()>0 && retained.mirror_bytes()<=64*1024*1024,"Software reflection cache budget");
     return 0;
 } catch(const std::exception& error) {
     std::cerr<<error.what()<<'\n';

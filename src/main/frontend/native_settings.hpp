@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <iterator>
 #include <cstdio>
 #include <array>
 #include <charconv>
@@ -97,7 +99,13 @@ inline constexpr const char* hd_player_damage_manifests[]{
     "assets/projectile-effects/f14-damage-v1/damage-lod-4.aircraft",
     "assets/projectile-effects/f14-damage-v1/debris.aircraft",
 };
+enum class GraphicsProfile { custom, arcade, hd, smooth, ultra, deck };
+inline constexpr const char* profile_labels[]{"CUSTOM","ARCADE","HD","HD SMOOTH","ULTRA","STEAM DECK"};
+inline constexpr unsigned display_rates[]{0,60,90,120};
+inline constexpr unsigned window_heights[]{0,800,1080,1440,2160};
 struct Settings {
+    GraphicsProfile profile{};
+    unsigned display_hz{},window_height{};
     Scaling scaling{Scaling::nearest};
     bool fullscreen{};
     Stats stats{Stats::off};
@@ -173,6 +181,10 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         if(line=="hd-scenery-sprites=0")result.hd_scenery_sprites=false;
         if(line=="hd-ground-service-sprites=1")result.hd_ground_service_sprites=true;
         if(line=="hd-ground-service-sprites=0")result.hd_ground_service_sprites=false;
+        for(unsigned hz:display_rates)if(line=="display-hz="+std::to_string(hz))result.display_hz=hz;
+        for(unsigned h:window_heights)if(line=="window-height="+std::to_string(h))result.window_height=h;
+        for(unsigned i=0;i<std::size(profile_labels);++i)
+            if(line=="graphics-profile="+std::to_string(i))result.profile=GraphicsProfile(i);
         if(line=="hd-tanker-sprites=1")result.hd_tanker_sprites=true;
         if(line=="hd-tanker-sprites=0")result.hd_tanker_sprites=false;
         if(line=="hd-carrier-sprites=1")result.hd_carrier_sprites=true;
@@ -230,7 +242,10 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
     return result;
 }
 inline bool save_settings(const std::string& path, const Settings& settings) {
-    if (path.empty() || settings.enemy_sprite_pack>=enemy_sprite_pack_count || settings.lives>3 || settings.difficulty>3 || static_cast<unsigned>(settings.scaling)>3 ||
+    if (static_cast<unsigned>(settings.profile)>=std::size(profile_labels) ||
+        std::find(std::begin(display_rates),std::end(display_rates),settings.display_hz)==std::end(display_rates) ||
+        std::find(std::begin(window_heights),std::end(window_heights),settings.window_height)==std::end(window_heights) ||
+        path.empty() || settings.enemy_sprite_pack>=enemy_sprite_pack_count || settings.lives>3 || settings.difficulty>3 || static_cast<unsigned>(settings.scaling)>3 ||
         static_cast<unsigned>(settings.stats)>2 || static_cast<unsigned>(settings.sprites)>=sprite_filter_count ||
         static_cast<unsigned>(settings.viewport)>=viewport_count || static_cast<unsigned>(settings.hud)>=hud_count ||
         static_cast<unsigned>(settings.crt)>=crt_count || settings.crt_scanlines>100 || settings.crt_mask>100 ||
@@ -269,7 +284,8 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\ncrt=" << crt_keys[static_cast<unsigned>(settings.crt)] << "\ncrt-scanlines=" << settings.crt_scanlines << "\ncrt-mask=" << settings.crt_mask
          << "\nshader-preset=" << settings.shader_preset << "\nshader-runtime=" << settings.shader_runtime
          << "\nlives=" << settings.lives << "\ndifficulty=" << settings.difficulty
-         << "\nfullscreen=" << settings.fullscreen << "\nstats=" << static_cast<int>(settings.stats) << "\nsprites=" << sprite_filter_keys[static_cast<int>(settings.sprites)] << '\n';
+         << "\ngraphics-profile=" << int(settings.profile) << "\ndisplay-hz=" << settings.display_hz
+         << "\nwindow-height=" << settings.window_height << "\nfullscreen=" << settings.fullscreen << "\nstats=" << static_cast<int>(settings.stats) << "\nsprites=" << sprite_filter_keys[static_cast<int>(settings.sprites)] << '\n';
     file.close();
     std::error_code ec;
     if (file) std::filesystem::rename(temporary, path, ec);

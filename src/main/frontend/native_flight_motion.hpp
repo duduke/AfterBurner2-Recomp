@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 #include <array>
+#include <unordered_map>
+#include "hwvideo/player_aircraft.hpp"
 #include <cmath>
 #include <memory>
 #include <numbers>
@@ -25,6 +27,46 @@ public:
     }
 };
 
+
+// Follow completed screen-space centers, including the part of their
+// travel already supplied by the camera. Never interpolate the cel itself.
+class SpriteMotion {
+    struct Center {float x,y;bool ambiguous{};};
+    std::unordered_map<uint64_t,Center> prior,latest;
+    uint64_t number=UINT64_MAX;
+    float remaining{};
+    static Center center(const Presentation::PlayerAircraftDraw& d){
+        return {d.x+d.width*.5f,d.y+d.height*.5f};
+    }
+public:
+    void reset(){prior.clear();latest.clear();number=UINT64_MAX;remaining=0;}
+    void publish(uint64_t frame,float fraction,const Presentation::PlayerAircraftScene& below,
+                 const Presentation::PlayerAircraftScene& above){
+        remaining=fraction;
+        if(frame==number)return;
+        prior.swap(latest);latest.clear();
+        if(number==UINT64_MAX || frame!=number+1)prior.clear();
+        number=frame;
+        for(auto scene:{below,above})for(const auto& d:scene.draws){
+            if(!d.motion_key || d.screen_space)continue;
+            auto c=center(d);
+            auto [it,added]=latest.try_emplace(d.motion_key,c);
+            // Repeated raster clips can refer to the same descriptor.
+            if(!added && (it->second.x!=c.x || it->second.y!=c.y))it->second.ambiguous=true;
+        }
+    }
+    SDL_FPoint offset(const Presentation::PlayerAircraftDraw& d,float origin,const CameraTransform* camera)const{
+        if(!remaining || !d.motion_key || d.screen_space)return {};
+        const auto a=prior.find(d.motion_key),b=latest.find(d.motion_key);
+        if(a==prior.end() || b==latest.end() || a->second.ambiguous || b->second.ambiguous)return {};
+        const auto from=a->second,to=b->second;
+        const float x=from.x-to.x,y=from.y-to.y;
+        if(std::abs(x)>48 || std::abs(y)>40)return {};
+        const SDL_FPoint now{origin+to.x,to.y};
+        const auto projected=camera?camera->project(now.x,now.y):now;
+        return {now.x-projected.x+x*remaining,now.y-projected.y+y*remaining};
+    }
+};
 
 // Reproject the completed world plane around the observed arcade camera.
 // Clamped edge strips cover the exposed margins without changing the scale.

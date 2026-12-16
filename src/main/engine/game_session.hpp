@@ -179,6 +179,10 @@ public:
     const CustomStage::ConditionsDirector::View* conditions_view() const {
         return conditions_ && custom_stage_in_slot() && conditions_->view().active ? &conditions_->view() : nullptr;
     }
+    // The drawing view can still show the preceding animation phase.
+    CustomStage::BossFight::Phase boss_phase() const {
+        return boss_ ? boss_->phase() : CustomStage::BossFight::Phase::waiting;
+    }
     const CustomStage::BossFight::View* boss_view() const {
         return boss_ && custom_stage_in_slot() && boss_->view().active ? &boss_->view() : nullptr;
     }

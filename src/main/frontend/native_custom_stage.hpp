@@ -12,11 +12,26 @@
 #include <vector>
 #include "engine/custom_stage_assets.hpp"
 #include "engine/game_session.hpp"
+#include "hwvideo/enemy_aircraft.hpp"
 #include "frontend/music_decoder.hpp"
 #include "frontend/native_boss.hpp"
 #include "frontend/native_conditions.hpp"
 
 namespace Frontend {
+
+// A stage replaces the underlying frame graphics for every palette. Leave
+// unsupported roots in the native layer so the global HD pack cannot cover them.
+inline void configure_stage_art(auto& scene, std::span<const Presentation::SpriteArtSelection> art,
+                                const CustomStage::Definition* stage, std::span<const unsigned> installed={}) {
+    if (!stage || stage->sprites.empty()) return scene.enemy_aircraft(art);
+    std::vector<Presentation::SpriteArtSelection> remaining(art.begin(), art.end());
+    std::erase_if(remaining, [&](const auto& selection) {
+        if (std::find(installed.begin(),installed.end(),selection.root)!=installed.end()) return false;
+        return std::any_of(stage->sprites.begin(), stage->sprites.end(),
+                           [&](const auto& sprite) { return sprite.frame == selection.root; });
+    });
+    scene.enemy_aircraft(remaining);
+}
 
 // PNG and BMP, through SDL so the engine stays independent of it. Used for every
 // image a stage loads, from a folder or from inside a ZIP.
@@ -86,7 +101,8 @@ public:
 
     // Returns true when `planes` was redirected to composited copies. Key-colored
     // sprite pixels (the horizon strips) are removed so the image shows through.
-    bool composite_sky(const GameSession& game, Planes& planes, unsigned width, unsigned height) {
+    bool composite_sky(const GameSession& game, Planes& planes, unsigned width, unsigned height, bool hd=false) {
+        objects_ready=false;
         const bool sky = composite_keyed_sky(game, planes, width, height);
         const auto* boss = package ? game.boss_view() : nullptr;
         const auto* conditions = package ? game.conditions_view() : nullptr;
@@ -95,9 +111,46 @@ public:
         // Painted into the background plane so sprites stay in front.
         if (planes.background.data() != out_background.data())
             out_background.assign(planes.background.begin(), planes.background.end());
-        if (deck) paint_carrier(game.rearm_hud().deck, out_background, width, height);
-        if (conditions) ConditionsPainter::paint(*package, *conditions, out_background, width, height);
-        if (boss) BossPainter::paint(*package, *boss, out_background, width, height);
+        StageCanvas layer{};
+        const bool has_objects=deck || (boss && (!boss->sprites.empty() || !boss->disks.empty())) ||
+            (conditions && (!conditions->units.empty() || !conditions->disks.empty()));
+        if (hd && renderer && has_objects) {
+            // Match the display through 1080p, with a bounded upload for 4K.
+            int output_height=0;
+            SDL_GetRenderOutputSize(renderer,nullptr,&output_height);
+            const int scale=std::clamp((output_height+int(height)-1)/int(height),2,5);
+            const int w=int(width)*scale,h=int(height)*scale;
+            if (objects && (objects->w!=w || objects->h!=h)) {
+                SDL_DestroyTexture(objects);
+                objects=nullptr;
+            }
+            if (!objects) {
+                objects=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,w,h);
+                if (!objects || !SDL_SetTextureBlendMode(objects,SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
+                    !SDL_SetTextureScaleMode(objects,SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
+            }
+            object_pixels.assign(size_t(w)*h,0);
+            layer={object_pixels,w,h,scale};
+        }
+        const auto* target=layer.pixels.empty() ? nullptr : &layer;
+        if (deck) paint_carrier(game.rearm_hud().deck,out_background,width,height,target);
+        if (conditions) ConditionsPainter::paint(*package,*conditions,out_background,width,height,target);
+        if (boss) BossPainter::paint(*package,*boss,out_background,width,height,target);
+        if (target) {
+            // Retain foreground ownership, including native effects and HUD.
+            for (size_t i=0;i<planes.sprites.size();++i) {
+                bool covered=planes.sprites[i]>>24;
+                if (i<planes.heads.size() && planes.heads[i]<planes.fragments.size())
+                    covered=planes.fragments[planes.heads[i]].kind!=uint32_t(Presentation::Effect::background);
+                if (!covered) continue;
+                const size_t start=(i/width*layer.width+i%width)*layer.scale;
+                for(int y=0;y<layer.scale;++y)
+                    std::fill_n(object_pixels.begin()+start+y*layer.width,layer.scale,0);
+            }
+            if (!SDL_UpdateTexture(objects,nullptr,object_pixels.data(),layer.width*4))
+                throw std::runtime_error(SDL_GetError());
+            objects_ready=true;
+        }
         planes.background = out_background;
         if (conditions && conditions->night > 0.01) {
             // Night dims the arcade's sprites as well, a little less than the ground.
@@ -108,6 +161,8 @@ public:
         }
         return true;
     }
+
+    SDL_Texture* object_layer() const { return objects_ready ? objects : nullptr; }
 
     bool composite_keyed_sky(const GameSession& game, Planes& planes, unsigned width, unsigned height) {
         const auto sky_state = game.custom_stage_sky();
@@ -197,6 +252,9 @@ public:
 
 private:
     SDL_Renderer* renderer;
+    SDL_Texture* objects{};
+    bool objects_ready{};
+    std::vector<uint32_t> object_pixels;
     std::shared_ptr<const CustomStage::StagePackage> package;
     std::map<std::string, SDL_Texture*> textures;
     std::vector<uint32_t> sky_pixels, out_background, out_sprites;
@@ -217,7 +275,8 @@ private:
     // (transom and sides) between deck and waterline, and the sea below it.
     // The horizon is the first row of the board's own sea, so everything sits
     // under the arcade's sky; the runway underneath is painted out by the stage.
-    void paint_carrier(const Rearm::Hud::Deck& d, std::span<uint32_t> px, unsigned width, unsigned height) {
+    void paint_carrier(const Rearm::Hud::Deck& d, std::span<uint32_t> px, unsigned width, unsigned height,
+                       const StageCanvas* target=nullptr) {
         const auto& art = *package->definition.carrier_art;
         const auto deck = package->image(art.deck);
         if (!deck || width < 8 || height < 8) return;
@@ -364,20 +423,17 @@ private:
             const double base_y = horizon + f * hd / z;
             const double sx = cx + (s.lateral - d.lateral) * f / z;
             const double h = s.height * f / z, w = h * s.image->width / s.image->height;
-            const int x0 = std::max(0, int(sx - w / 2)), x1 = std::min(int(width), int(sx + w / 2));
-            const int y0 = std::max(0, int(base_y - h)), y1 = std::min(int(height), int(base_y));
-            for (int y = y0; y < y1; ++y)
-                for (int x = x0; x < x1; ++x) {
-                    unsigned u = std::min(s.image->width - 1u, unsigned((x - (sx - w / 2)) / w * s.image->width));
-                    if (s.flip) u = s.image->width - 1u - u;
-                    const unsigned vv = std::min(s.image->height - 1u, unsigned((y - (base_y - h)) / h * s.image->height));
-                    const uint8_t* p = s.image->rgba.data() + (size_t(vv) * s.image->width + u) * 4u;
-                    if (p[3] >= 128) px[size_t(y) * width + x] = rgb(p[0], p[1], p[2]);
-                }
+            const auto pose=s.image==island.get() ? StagePose{s.image}
+                : StagePose::parked(*package,(s.lateral-d.lateral)/z,s.flip);
+            const auto canvas=target ? *target : StageCanvas{px,int(width),int(height)};
+            canvas.sprite(pose,sx,base_y-h/2,w,h,0);
         }
     }
 
     void release_textures() {
+        SDL_DestroyTexture(objects);
+        objects=nullptr;
+        objects_ready=false;
         for (auto& [name, texture] : textures) SDL_DestroyTexture(texture);
         textures.clear();
     }

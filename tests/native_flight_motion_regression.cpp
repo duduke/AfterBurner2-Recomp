@@ -8,6 +8,28 @@ void require(bool ok,const char* message){if(!ok)throw std::runtime_error(messag
 
 void interpolation(){
     using namespace Presentation;
+    Frontend::SpriteMotion sprites;
+    PlayerAircraftDraw a{},b{};
+    a.motion_key=42;a.x=10;a.y=20;a.width=a.height=10;
+    b=a;b.x=18;b.y=22;b.width=14;b.frame_address=15;
+    auto scene=[](const PlayerAircraftDraw& d){return PlayerAircraftScene{{&d,1},{}};};
+    sprites.publish(0,.5,scene(a),{});
+    sprites.publish(1,.5,{},scene(b));
+    const auto middle_sprite=sprites.offset(b,0,nullptr);
+    require(middle_sprite.x==-5 && middle_sprite.y==-1,"LOD center or priority change lost track");
+    Frontend::CameraTransform camera(320,{},FlightMotion{-3,1});
+    const auto corrected=sprites.offset(b,0,&camera);
+    require(corrected.x==-2 && corrected.y==-2,"camera motion counted twice");
+    sprites.publish(1,.25,{},scene(b));
+    require(sprites.offset(b,0,nullptr).x==-2.5f,"repeat consumed motion history");
+    sprites.publish(2,.5,{},{});sprites.publish(3,.5,scene(a),{});
+    require(!sprites.offset(a,0,nullptr).x,"respawn interpolated");
+    sprites.publish(5,.5,scene(b),{});
+    require(!sprites.offset(b,0,nullptr).x,"skipped frame interpolated");
+    a.x=250;sprites.publish(6,.5,scene(a),{});
+    require(!sprites.offset(a,0,nullptr).x,"teleport interpolated");
+    sprites.reset();sprites.publish(7,.5,scene(b),{});
+    require(!sprites.offset(b,0,nullptr).x,"reset retained sprite motion");
     FlightInterpolation motion;
     FlightPose before{{2,4,255,0x10},{100,90,true,true,false}};
     FlightPose after{{6,2,1,0x10},{104,82,true,true,true}};

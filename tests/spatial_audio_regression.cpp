@@ -138,6 +138,10 @@ int main()try{
     require(Frontend::sdl_recovery_ready(1000,true,false),"SDL finite short tail cannot drain");
     require(!Frontend::sdl_recovery_ready(3840,false,false),"SDL playback started before recovery buffer filled");
     require(Frontend::sdl_recovery_ready(15360,false,false),"SDL primed output did not start");
+    require(!Frontend::sdl_recovery_ready(23039,false,false,true) &&
+            Frontend::sdl_recovery_ready(23040,false,false,true),"Large display SDL reserve incorrect");
+    require(Frontend::sdl_recovery_ready(3840,true,false,true) &&
+            !Frontend::sdl_recovery_ready(3840,true,true,true),"Large display short tail or starvation");
     SDL_SetHint(SDL_HINT_AUDIO_DRIVER,"dummy");
     // Keep the physical dummy device at a different rate, so empty-input
     // telemetry cannot accidentally pass by avoiding the SDL resampler.
@@ -179,6 +183,18 @@ int main()try{
     output.pause(false);SDL_Delay(20);require(output.status().underruns==starved.underruns,"SDL clear counted intentional silence as starvation");
     sdl_packet();wait_for([&]{return output.status().underruns==starved.underruns+1;},"SDL finite short tail did not play and drain");
     require(output.status().reprimes==starved.reprimes+1,"SDL finite tail recovery not reported");
+    output.large_display(true);
+    output.clear();
+    wait_for([&]{return output.status().buffered==0&&output.status().sdl_priming;},"SDL large display reset failed");
+    const auto large=output.status();
+    for(int i=0;i<5;++i)sdl_packet();
+    wait_for([&]{return output.status().packets==large.packets+5;},"SDL large display queue blocked");
+    require(output.status().sdl_priming,"SDL large display started before sixth packet");
+    sdl_packet();
+    wait_for([&]{return !output.status().sdl_priming;},"SDL large display startup blocked by backpressure");
+    SDL_Delay(70);
+    require(output.status().underruns==large.underruns,"SDL large display reserve failed to cover presentation stall");
+    output.large_display(false);
     std::cout<<"SDL recovery: startup priming, counted starvation, buffered restart, empty stability, pause/clear and finite tail passed\n";
     output.clear();std::cout<<"SDL-only playback: truthful HRTF fallback, queued pause/resume, native PCM and original profile switch passed\n";
 #endif

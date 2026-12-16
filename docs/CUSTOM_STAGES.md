@@ -58,22 +58,58 @@ Rendered as a non-intrusive SDL3 overlay inside `afterburner2`'s safe viewport w
 
 ## 3. Loading Custom Stages
 
+### Custom missions and campaign
+
+In the Preview 12 development build, open **Custom Stage → Missions and Campaign**.
+Choose a single mission or start the campaign. Read the briefing and select
+**Launch Mission**. The campaign runs in the order below. Each leg starts
+fresh with the current arcade difficulty and life settings.
+
+| Mission | Objective | Flight tip |
+| --- | --- | --- |
+| Night Raid | Destroy 12 formation targets in 100 seconds | Break out of searchlight beams to avoid extra flak. |
+| Naval Assault | Destroy 14 formation targets in 110 seconds | Both ships and fighters count. |
+| Storm Front | Survive 80 seconds | Adjust for wind and turbulence. |
+| Urban Trench | Survive 75 seconds | Follow the low route between towers. The timer determines success. |
+| Leviathan | Destroy the bridge within 120 seconds of battle | Destroy all four engine pods to expose the bridge. Turrets are optional. |
+| Carrier Recovery | Catch a wire, rearm and take off | Aim for the third wire at 126 to 146 on final. Apply full throttle when cleared. This mission enables interactive landing for the sortie. |
+
+Running out of aircraft, leaving the stage before the objective, missing a
+target deadline, a bolter or a crash on the deck fails the sortie. **Retry
+Mission** repeats the same leg. During flight use **Restart Run** or F5.
+**Next Mission** opens the following briefing after a campaign success.
+**End Run** returns to the main menu. Campaign position lasts for this run.
+
+A clear without losing an aircraft earns Gold (A), one loss earns Silver (B),
+and additional losses earn Bronze (C). Carrier Recovery uses the perfect,
+good or rough trap grade instead. The best medal wins, with score breaking
+ties. The game saves a single best per mission across difficulty settings
+and single or linked play in `mission-bests.txt` beside the settings file.
+Failures earn no medal. The original **Start Custom Stage** and
+`--custom-stage` paths still allow open-ended play and external assets.
+
 ### Bundled stages by completion status
 
 Status reflects the strongest recorded check for each stage. The scripted
-checks use the [custom-stage regression](../tests/custom_stage_rom_regression.cpp)
-or the Windows runs reported in [PR #30](https://github.com/duduke/AfterBurner2-Recomp/pull/30).
+checks use the [custom-stage regression](../tests/custom_stage_rom_regression.cpp) and
+the [mission replays](../tests/mission_integration.cpp) including five standalone stage exits.
 Manual start-to-finish play and difficulty tuning remain open for the catalog.
 
 | Status | Stages | Recorded evidence |
 | --- | --- | --- |
 | Scripted sequence completed | [Tanker rendezvous](../assets/custom_stages/refuel.json), [carrier landing](../assets/custom_stages/carrier-landing.json), [carrier takeoff](../assets/custom_stages/carrier-takeoff.json), [runway landing](../assets/custom_stages/runway-landing.json), [runway takeoff](../assets/custom_stages/runway-takeoff.json), [jungle landing](../assets/custom_stages/jungle-landing.json), [jungle takeoff](../assets/custom_stages/jungle-takeoff.json), [layered runway](../assets/custom_stages/layered-runway.json) | The regression drives the interactive controller to success. The first seven also have built-in presets. |
-| Scripted objective achieved | [Leviathan](../assets/custom_stages/packs/leviathan/stage.json) | A Windows run reached boss destruction, bonus and stage advance using temporary invulnerability. |
-| Scripted objective achieved | [Night Raid](../assets/custom_stages/packs/night-raid/stage.json) | A Windows run met the kill target and awarded the mission bonus. |
-| Landing outcomes exercised | [Carrier Recovery](../assets/custom_stages/packs/carrier-recovery/stage.json) | Windows runs recorded a three-wire trap, a short touchdown and a bolter. Full sortie completion remains open. |
-| Completion unverified | [Canyon Combat](../assets/custom_stages/canyon-combat.json), [Twilight Trench Run](../assets/custom_stages/twilight-trench-run.json) | The real-ROM live-session regression ran 960 frames per stage. |
-| Completion unverified | [Iron Trench](../assets/custom_stages/packs/iron-trench/stage.json), [Sunset Strike](../assets/custom_stages/packs/sunset-strike/stage.json), [Player Runway Landing](../assets/custom_stages/player-runway-landing.json) | Windows load-and-run smoke coverage. |
-| Completion unverified | [Naval Assault](../assets/custom_stages/packs/naval-assault/stage.json), [Storm Front](../assets/custom_stages/packs/storm-front/stage.json), [Urban Trench](../assets/custom_stages/packs/urban-trench/stage.json) | Windows runs exercised each pack's encounters or weather. |
+| Scripted objective achieved | [Night Raid](../assets/custom_stages/packs/night-raid/stage.json), [Naval Assault](../assets/custom_stages/packs/naval-assault/stage.json) | Reached 12 and 14 targets within their deadlines. |
+| Scripted objective achieved | [Storm Front](../assets/custom_stages/packs/storm-front/stage.json), [Urban Trench](../assets/custom_stages/packs/urban-trench/stage.json) | Survived 80 and 75 seconds with the stage held through completion. |
+| Scripted objective achieved | [Leviathan](../assets/custom_stages/packs/leviathan/stage.json) | Destroyed all four engine pods and the bridge with normal damage enabled. |
+| Scripted objective achieved | [Carrier Recovery](../assets/custom_stages/packs/carrier-recovery/stage.json) | Perfect trap, rearm and launch through stage exit. A separate missed deck failed the mission. |
+| Scripted stage exit | [Canyon Combat](../assets/custom_stages/canyon-combat.json), [Twilight Trench Run](../assets/custom_stages/twilight-trench-run.json) | Exited in active play with three and two lives respectively. |
+| Scripted stage exit | [Iron Trench](../assets/custom_stages/packs/iron-trench/stage.json), [Sunset Strike](../assets/custom_stages/packs/sunset-strike/stage.json), [Player Runway Landing](../assets/custom_stages/player-runway-landing.json) | Exited with two, two and three lives respectively. The landing reached rollout. |
+
+See [mission results and coverage](ENGINE_NOTES.md#preview-12-custom-missions).
+Run `python3 tools/workflow.py run verify-missions -j 4` with local ROMs to
+replay all six sorties and the missed deck. Run
+`python3 tools/workflow.py run check-mission-mutations -j 2` to exercise
+the shortened Night Raid deadline and missing Urban Trench hold.
 
 > **Authoring with Claude Code:** the project skill
 > [`.claude/skills/custom-stage-author`](../.claude/skills/custom-stage-author/SKILL.md)
@@ -89,6 +125,7 @@ menu. The page has one row per job:
 | Row | What it does |
 | --- | --- |
 | **Stage** | Left/Right picks a stage: the built-in presets plus anything found in the folders listed below |
+| **Missions and Campaign** | Choose one of the six missions or start the campaign |
 | **Open Stage File** | File dialog for a stage `.json` or a stage pack `.zip` |
 | **Open Stage Folder** | Folder dialog for a folder holding `stage.json` |
 | **Add Assets Folder / Zip** | Adds extra art and audio for the stage to use. Add as many as you like; the newest one wins when two contain the same file |
@@ -140,6 +177,38 @@ a run down a metal trench. Their files come from
 [`make_example_stage_pack.py`](../tools/assets/make_example_stage_pack.py) and
 [`make_trench_stage_pack.py`](../tools/assets/make_trench_stage_pack.py), so they
 contain no ROM data.
+
+### Custom object artwork
+
+The six missions plus Iron Trench and Sunset Strike use 16 base object
+illustrations and 12 additional pose illustrations. Night Raid, Storm Front, Naval Assault and Urban Trench share
+the fighter and ship designs. Other illustrations include the city facade,
+carrier island and parked aircraft, Leviathan and its intact and wrecked
+parts, the trench panels and gun blocks, crystals and flying wing.
+
+The PNGs in each pack are the source art. Rebuilding a pack preserves them
+in place or copies them to a separate output folder. If an illustration is
+missing, the generator falls back to its procedural drawing.
+For frames listed in `sprites`, the custom graphics take priority over
+global HD replacements with the same root. HD Complete samples the custom
+art directly for supported frames. Formation aircraft, ships, Leviathan and
+objects standing on the carrier use a separate higher-resolution layer.
+Original mode keeps the native raster.
+
+Optional PNG companions sit beside each base illustration. For example,
+`fighter-0-bank.png` belongs beside `fighter.png`. Missing views fall back
+to the base sprite. Opposite banks use horizontal reflection.
+
+| Object | Companion suffixes | Views | Selection |
+|---|---|---:|---|
+| Formation fighter | `-0`, `-2`, `-0-bank`, `-1-bank`, `-2-bank` | 9 | Vertical position and bank |
+| Ship | `-1`, `-2` | 3 | Horizontal position |
+| Leviathan hull | `-1`, `-2` | 5 | Hull bank, independent of camera roll |
+| Parked jet | `-1` | 3 | Viewing angle from the approach |
+| Sunset Strike flying wing | `-1`, `-2` | 5 | HD tail-view jet bank and reflection |
+
+For the flying wing, both companion images enable the HD family replacement
+on the `0x11530` override. Other enemy families keep their own artwork.
 
 ### Stage packs
 

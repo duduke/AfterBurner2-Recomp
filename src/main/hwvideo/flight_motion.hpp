@@ -26,6 +26,7 @@ struct FlightPose {
 struct FlightMotion {
     float camera_x{}, camera_y{}, camera_angle{};
     float aircraft_x{}, aircraft_y{};
+    float remaining{};
     bool camera_moving() const {return camera_x || camera_y || camera_angle;}
     bool aircraft_moving() const {return aircraft_x || aircraft_y;}
 };
@@ -51,6 +52,7 @@ public:
         if(std::abs(dx)>24 || std::abs(dy)>24 || std::abs(roll)>16 ||
            std::abs(current.camera.x)>320 || std::abs(current.camera.y)>224)return {};
         FlightMotion result{dx*remaining,dy*remaining,-roll*(360.f/256.f)*remaining};
+        result.remaining=remaining;
         const float ax=previous.aircraft.x-current.aircraft.x,ay=previous.aircraft.y-current.aircraft.y;
         if(current.aircraft.clear && previous.aircraft.clear &&
            std::abs(ax)<=Presentation::FlightPose::aircraft_margin && std::abs(ay)<=Presentation::FlightPose::aircraft_margin){

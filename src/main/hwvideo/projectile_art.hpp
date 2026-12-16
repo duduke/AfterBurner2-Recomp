@@ -17,6 +17,7 @@ struct SpriteIdentity {
     SpriteOwner owner{};
     unsigned frame{};
     int uncropped_left=INT32_MIN, uncropped_bottom=INT32_MIN;
+    uint64_t motion_key{}; // Passive producer identity, independent of depth sort.
 };
 
 inline bool player_crash_art(SpriteOwner owner) {

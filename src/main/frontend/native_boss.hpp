@@ -15,6 +15,7 @@
 #include <type_traits>
 #include "engine/custom_stage_assets.hpp"
 #include "engine/custom_stage_boss.hpp"
+#include "frontend/stage_poses.hpp"
 
 namespace Frontend {
 
@@ -28,48 +29,19 @@ struct BossPainter {
     }
 
     static void paint(const CustomStage::StagePackage& package, const View& v, std::span<uint32_t> px,
-                      unsigned width, unsigned height) {
+                      unsigned width, unsigned height, const StageCanvas* hd=nullptr) {
         const double origin = (double(width) - 320.0) / 2.0;
-        const double c = std::cos(v.roll), s = std::sin(v.roll);
+        const auto canvas=hd ? *hd : StageCanvas{px,int(width),int(height)};
         for (const auto& sprite : v.sprites) {
-            const auto image = sprite.asset ? package.image(*sprite.asset) : nullptr;
-            if (!image || sprite.width < 1 || sprite.height < 1 || sprite.alpha <= 0) continue;
-            const auto [cx, cy] = to_screen(v, sprite.x, sprite.y, origin);
-            const double hw = sprite.width / 2, hh = sprite.height / 2, reach = std::hypot(hw, hh);
-            const int x0 = std::max(0, int(cx - reach)), x1 = std::min(int(width) - 1, int(cx + reach));
-            const int y0 = std::max(0, int(cy - reach)), y1 = std::min(int(height) - 1, int(cy + reach));
-            const unsigned flash = unsigned(std::clamp(sprite.flash, 0.f, 1.f) * 150.f);
-            const double cb = std::cos(sprite.angle), sb = std::sin(sprite.angle);
-            for (int y = y0; y <= y1; ++y) {
-                for (int x = x0; x <= x1; ++x) {
-                    const double ox = x + 0.5 - cx, oy = y + 0.5 - cy;
-                    const double rx = ox * c - oy * s, ry = ox * s + oy * c;   // undo the horizon roll
-                    const double lx = rx * cb + ry * sb, ly = -rx * sb + ry * cb; // and the sprite's own bank
-                    if (std::abs(lx) >= hw || std::abs(ly) >= hh) continue;
-                    const unsigned sx = std::min(image->width - 1u, unsigned((lx + hw) / sprite.width * image->width));
-                    const unsigned sy = std::min(image->height - 1u, unsigned((ly + hh) / sprite.height * image->height));
-                    const uint8_t* p = image->rgba.data() + (size_t(sy) * image->width + sx) * 4u;
-                    const unsigned a = unsigned(p[3] * sprite.alpha);
-                    if (!a) continue;
-                    unsigned r = p[0], g = p[1], b = p[2];
-                    if (flash) { r += (255 - r) * flash / 255; g += (255 - g) * flash / 255; b += (255 - b) * flash / 255; }
-                    blend(px[size_t(y) * width + size_t(x)], r, g, b, a);
-                }
-            }
+            if (!sprite.asset) continue;
+            auto pose=package.definition.boss && *sprite.asset==package.definition.boss->hull_asset
+                ? StagePose::hull(package,sprite.angle) : StagePose{package.image(*sprite.asset).get()};
+            const auto [cx,cy]=to_screen(v,sprite.x,sprite.y,origin);
+            canvas.sprite(pose,cx,cy,sprite.width,sprite.height,sprite.angle-v.roll,sprite.alpha,sprite.flash);
         }
         for (const auto& d : v.disks) {
-            if (d.alpha <= 0 || d.radius <= 0) continue;
-            const auto [cx, cy] = to_screen(v, d.x, d.y, origin);
-            const int x0 = std::max(0, int(cx - d.radius)), x1 = std::min(int(width) - 1, int(cx + d.radius));
-            const int y0 = std::max(0, int(cy - d.radius)), y1 = std::min(int(height) - 1, int(cy + d.radius));
-            const double r2 = d.radius * d.radius;
-            for (int y = y0; y <= y1; ++y)
-                for (int x = x0; x <= x1; ++x) {
-                    const double ox = x + 0.5 - cx, oy = y + 0.5 - cy, q = (ox * ox + oy * oy) / r2;
-                    if (q > 1) continue;
-                    const unsigned a = unsigned(255.0 * std::clamp(double(d.alpha), 0.0, 1.0) * (q > 0.6 ? (1 - q) / 0.4 : 1.0));
-                    blend(px[size_t(y) * width + size_t(x)], d.r, d.g, d.b, a);
-                }
+            const auto [cx,cy]=to_screen(v,d.x,d.y,origin);
+            canvas.disk(cx,cy,d.radius,d.r,d.g,d.b,d.alpha);
         }
     }
 

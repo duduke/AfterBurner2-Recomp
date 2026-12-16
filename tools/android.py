@@ -91,6 +91,11 @@ def check_apk(apk):
         art = ROOT / 'assets'
         replacements = set((art / 'player-aircraft/antigravity-f14-v1').glob('*.aircraft'))
         replacements.add(art / 'hd.spritepack')
+        replacements.add(art / 'custom_stages/missions.txt')
+        for folder in ('night-raid', 'naval-assault', 'storm-front', 'urban-trench', 'leviathan', 'carrier-recovery'):
+            stage = art / 'custom_stages/packs' / folder
+            replacements.add(stage / 'stage.json')
+            replacements.update((stage / 'art').rglob('*.png'))
         replacements.update((art / 'player-aircraft/antigravity-f14-v1').glob('*.png'))
         for directory in ('enemy-aircraft', 'ground-targets', 'projectile-effects', 'rearm', 'ground-service', 'scenery'):
             replacements.update((art / directory).rglob('*.aircraft'))

@@ -38,7 +38,8 @@ struct ConditionsPainter {
     }
 
     // The background plane: sea, night, beams, bolt, squadrons, fire.
-    static void paint(const CustomStage::StagePackage& package, const View& v, std::span<uint32_t> px, unsigned width, unsigned height) {
+    static void paint(const CustomStage::StagePackage& package, const View& v, std::span<uint32_t> px, unsigned width, unsigned height,
+                      const StageCanvas* hd=nullptr) {
         const auto& c = package.definition.conditions;
         const double origin = (double(width) - 320.0) / 2.0;
         if (v.sea && !c.water_art.empty()) sea(package, v, px, width, height);
@@ -74,67 +75,28 @@ struct ConditionsPainter {
             }
         }
         // Squadrons and ships, far to near, dimmed with the night but showing their lights.
-        const auto fighter = c.fighter_art.empty() ? nullptr : package.image(c.fighter_art);
-        const auto ship = c.ship_art.empty() ? nullptr : package.image(c.ship_art);
+        const auto canvas=hd ? *hd : StageCanvas{px,int(width),int(height)};
         for (const auto& u : v.units) {
-            const auto image = u.kind == CustomStage::ConditionsDirector::UnitKind::ship ? ship : fighter;
-            if (!image) continue;
-            const double w = (u.kind == CustomStage::ConditionsDirector::UnitKind::ship ? 90.0 : 46.0) * u.scale;
-            const double h = w * image->height / image->width;
-            const auto [cx, cy] = to_screen(v, u.x, u.y, origin);
-            sprite(*image, px, width, height, cx, cy, w, h, u.angle - v.roll, v.night, u.flash);
+            const bool ship=u.kind==CustomStage::ConditionsDirector::UnitKind::ship;
+            const auto pose=ship ? StagePose::ship(package,u.x) : StagePose::fighter(package,u.y,u.angle);
+            if (!pose.image) continue;
+            const double w=(ship ? 90.0 : 46.0)*u.scale;
+            const double h=w*pose.image->height/pose.image->width;
+            const auto [cx,cy]=to_screen(v,u.x,u.y,origin);
+            canvas.sprite(pose,cx,cy,w,h,u.angle-v.roll,1,u.flash,v.night);
             if (v.night > 0.2 && int(v.time * 2.0 + u.x) % 2 == 0) {
-                light(px, width, height, cx - w * 0.45, cy, 255, 60, 50);
-                light(px, width, height, cx + w * 0.45, cy, 80, 255, 120);
+                const double dx=w*.45*std::cos(u.angle-v.roll),dy=w*.45*std::sin(u.angle-v.roll);
+                canvas.disk(cx-dx,cy-dy,1.5,255,60,50,1);
+                canvas.disk(cx+dx,cy+dy,1.5,80,255,120,1);
             }
         }
         for (const auto& d : v.disks) {
-            if (d.alpha <= 0 || d.radius <= 0) continue;
-            const auto [cx, cy] = to_screen(v, d.x, d.y, origin);
-            const int x0 = std::max(0, int(cx - d.radius)), x1 = std::min(int(width) - 1, int(cx + d.radius));
-            const int y0 = std::max(0, int(cy - d.radius)), y1 = std::min(int(height) - 1, int(cy + d.radius));
-            const double r2 = d.radius * d.radius;
-            for (int y = y0; y <= y1; ++y)
-                for (int x = x0; x <= x1; ++x) {
-                    const double q = ((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy)) / r2;
-                    if (q <= 1) BossPainter::blend(px[size_t(y) * width + x], d.r, d.g, d.b, unsigned(255.0 * d.alpha * (q > 0.6 ? (1 - q) / 0.4 : 1.0)));
-                }
+            const auto [cx,cy]=to_screen(v,d.x,d.y,origin);
+            canvas.disk(cx,cy,d.radius,d.r,d.g,d.b,d.alpha);
         }
     }
 
 private:
-    static void light(std::span<uint32_t> px, unsigned width, unsigned height, double x, double y, unsigned r, unsigned g, unsigned b) {
-        for (int dy = -1; dy <= 1; ++dy)
-            for (int dx = -1; dx <= 1; ++dx) {
-                const int xx = int(x) + dx, yy = int(y) + dy;
-                if (xx >= 0 && yy >= 0 && xx < int(width) && yy < int(height))
-                    BossPainter::blend(px[size_t(yy) * width + size_t(xx)], r, g, b, dx || dy ? 140u : 255u);
-            }
-    }
-
-    static void sprite(const CustomStage::DecodedImage& image, std::span<uint32_t> px, unsigned width, unsigned height,
-                       double cx, double cy, double w, double h, double angle, double night, float flash) {
-        if (w < 1 || h < 1) return;
-        const double c = std::cos(angle), s = std::sin(angle), reach = std::hypot(w, h) / 2;
-        const int x0 = std::max(0, int(cx - reach)), x1 = std::min(int(width) - 1, int(cx + reach));
-        const int y0 = std::max(0, int(cy - reach)), y1 = std::min(int(height) - 1, int(cy + reach));
-        const double dim = std::clamp(1.0 - 0.75 * night, 0.2, 1.0);
-        const unsigned lit = unsigned(std::clamp(double(flash), 0.0, 1.0) * 150.0);
-        for (int y = y0; y <= y1; ++y)
-            for (int x = x0; x <= x1; ++x) {
-                const double ox = x + 0.5 - cx, oy = y + 0.5 - cy;
-                const double lx = ox * c + oy * s, ly = -ox * s + oy * c;
-                if (std::abs(lx) >= w / 2 || std::abs(ly) >= h / 2) continue;
-                const unsigned u = std::min(image.width - 1u, unsigned((lx + w / 2) / w * image.width));
-                const unsigned v = std::min(image.height - 1u, unsigned((ly + h / 2) / h * image.height));
-                const uint8_t* p = image.rgba.data() + (size_t(v) * image.width + u) * 4u;
-                if (p[3] < 100) continue;
-                unsigned r = unsigned(p[0] * dim), g = unsigned(p[1] * dim), b = unsigned(p[2] * dim);
-                if (lit) { r += (255 - r) * lit / 255; g += (255 - g) * lit / 255; b += (255 - b) * lit / 255; }
-                px[size_t(y) * width + x] = 0xff000000u | r << 16 | g << 8 | b;
-            }
-    }
-
     // Animated water over the board's ground, from the first ground row down.
     static void sea(const CustomStage::StagePackage& package, const View& v, std::span<uint32_t> px, unsigned width, unsigned height) {
         const auto water = package.image(package.definition.conditions.water_art);

@@ -16,6 +16,9 @@
 #include <chrono>
 #include <functional>
 #include <vector>
+#ifdef __APPLE__
+#include <dispatch/dispatch.h>
+#endif
 
 namespace Presentation {
 // Separate read-only presentation renderer. Never invokes HWSprites or changes
@@ -407,21 +410,40 @@ private:
                     translucent(Effect::explosion)?explosion_opacity:255,translucent(Effect::afterburner)?afterburner_opacity:255);
         }
         if(hd_enemies)order_player_effects(bank,boost);
-        for(unsigned i=c.top*w;i<(c.bottom+1)*w;++i){
-            background[i]=colors[indices[i]];const auto word=raw[i];
-            if(surface_art)background[i]=environment.surface_color(background[i],i,indices[i],priority[i],last_frame,c.camera_x);
-            if(grounded_shadows)background[i]=environment.ground_color(background[i],i,indices[i],priority[i]);
-            const bool visible=word!=0xffff&&(1<<((word>>12)&3))>priority[i];
-            const bool shadow=visible&&(word&0x400f)==0x400a;
-            protection[i]=(!visible&&priority[i])||shadow;
-            sprites[i]=visible&&!shadow?
-                ((horizon_detail||grounded_shadows)?row_fragments[i/w][row_heads[i]].color:colors[word&0xfff]):0;
-            if(shadow){
-                indices[i]+=palette.num_entries();
-                background[i]=(grounded_shadows||surface_art)?row_fragments[i/w][row_heads[i]].color:colors[indices[i]];
+        // All sprite lists and masks are final. Each row writes only its
+        // own pixels, and the clip must finish before the next raster change.
+        auto compose=[&](unsigned first,unsigned end){
+            for(unsigned i=first*w;i<end*w;++i){
+                background[i]=colors[indices[i]];const auto word=raw[i];
+                if(surface_art)background[i]=environment.surface_color(background[i],i,indices[i],priority[i],last_frame,c.camera_x);
+                if(grounded_shadows)background[i]=environment.ground_color(background[i],i,indices[i],priority[i]);
+                const bool visible=word!=0xffff&&(1<<((word>>12)&3))>priority[i];
+                const bool shadow=visible&&(word&0x400f)==0x400a;
+                protection[i]=(!visible&&priority[i])||shadow;
+                sprites[i]=visible&&!shadow?
+                    ((horizon_detail||grounded_shadows)?row_fragments[i/w][row_heads[i]].color:colors[word&0xfff]):0;
+                if(shadow){
+                    indices[i]+=palette.num_entries();
+                    background[i]=(grounded_shadows||surface_art)?row_fragments[i/w][row_heads[i]].color:colors[indices[i]];
+                }
+                else if(visible)indices[i]=word&0xfff;
             }
-            else if(visible)indices[i]=word&0xfff;
-        }
+        };
+#ifdef __APPLE__
+        const unsigned rows=c.bottom+1-c.top;
+        if(surface_art && rows>=32){
+            // Keep narrow raster clips serial. Split the expensive bilinear
+            // surface sampling into contiguous bands with a synchronous join.
+            const unsigned bands=std::min(16u,rows/8);
+            auto band=[&](size_t n){
+                compose(c.top+rows*n/bands,c.top+rows*(n+1)/bands);
+            };
+            dispatch_apply_f(bands,DISPATCH_APPLY_AUTO,&band,[](void* context,size_t n){
+                (*static_cast<decltype(band)*>(context))(n);
+            });
+        }else
+#endif
+            compose(c.top,c.bottom+1);
         profile_charge(2,phase_started);
     }
     std::array<uint16_t,8> sprite_words(std::span<const uint8_t> bank,size_t slot)const{
@@ -574,6 +596,10 @@ private:
                     if(clip_top>clip_bottom)continue;
                     draw->top=unsigned(clip_top);draw->bottom=unsigned(clip_bottom);
                 }
+                if(!attached && !draw->screen_space && !draw->player_damage &&
+                   draw->overlay_palette==OverlayPalette::none &&
+                   (identity.owner==SpriteOwner::object || identity.owner==SpriteOwner::missile_trail))
+                    draw->motion_key=identity.motion_key;
                 enemy_slots[slot]=append_draw(*draw,left,right);
             }
             if(identity.owner==SpriteOwner::player_debris){

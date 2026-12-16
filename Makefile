@@ -2362,3 +2362,16 @@ test-enemy-aircraft: build/enemy_aircraft_presentation
 	SDL_VIDEODRIVER=dummy ./build/enemy_aircraft_presentation
 -include build/check_obj/tests/enemy_aircraft_presentation.d
 .PHONY: test-enemy-aircraft
+
+# Authored missions use normal gameplay controls and the local ROM set.
+build/mission_integration: $(call check_objs,tests/mission_integration.cpp $(filter-out src/main/main.cpp,$(SRCS)))
+	$(CXX) $(CXXFLAGS) -pthread $^ -o $@ $(LIBS)
+-include build/check_obj/tests/mission_integration.d
+MISSION_CHECKS := $(addprefix verify-mission-,night-raid naval-assault storm-front urban-trench leviathan carrier-recovery miss-deck canyon-combat iron-trench twilight-trench-run sunset-strike player-runway-landing)
+$(MISSION_CHECKS): verify-mission-%: build/mission_integration
+	./build/mission_integration $*
+verify-missions: $(MISSION_CHECKS)
+.PHONY: verify-missions $(MISSION_CHECKS)
+check-mission-mutations: verify-mission-night-raid verify-mission-urban-trench
+	python3 tools/check_mission_mutations.py
+.PHONY: check-mission-mutations

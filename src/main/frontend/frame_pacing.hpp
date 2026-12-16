@@ -22,7 +22,13 @@ private:
 // drops stale slots, while board debt is repaid one step at a time.
 class PresentationPacing {
 public:
-    static constexpr double rate=120;
+    static unsigned supported_rate(unsigned requested,float refresh){
+        // SDL reports zero when the display rate is unknown. Allow fractional
+        // modes such as 59.94 Hz to use their nominal setting.
+        if(!requested || refresh<=0 || requested<=refresh+.5f)return requested;
+        return refresh>=89.5f?90u:refresh>=59.5f?60u:0u;
+    }
+    void set_rate(unsigned hz){rate=hz==60 || hz==90 ? hz : 120;}
     explicit PresentationPacing(double board_period):board_period(board_period){}
     void reset(double now){next_board=next_display=now;}
     bool board_due(double now){
@@ -37,9 +43,10 @@ public:
         if(next_display<=now)next_display+=1/rate;
         return true;
     }
+    double display_deadline() const {return next_display;}
     double next_deadline() const {return std::min(next_board,next_display);}
     double board_phase(double now) const {return std::clamp(1+(now-next_board)/board_period,0.0,1.0);}
 private:
-    double board_period,next_board{},next_display{};
+    double rate=120,board_period,next_board{},next_display{};
 };
 }

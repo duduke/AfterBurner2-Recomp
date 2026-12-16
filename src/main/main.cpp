@@ -115,7 +115,7 @@ int main(int argc, char** argv)try
     std::string stage_sprite_log_path;
     std::string sprite_log_path;
     bool boot_to_flight = false, profile = false,integrated_scene=true;
-    bool presentation_120hz=false;
+    bool legacy_1440=false;int rate_override=-1;
     std::string recording_path, rom_source;
     std::string settings_path, menu_preview, frame_preview, hud_atlas, player_aircraft,enemy_aircraft,shader_preset,shader_runtime;
     for (int i=1;i<argc;++i)
@@ -123,7 +123,13 @@ int main(int argc, char** argv)try
         const std::string_view option(argv[i]);
         if (option == "--boot-to-flight") { boot_to_flight=true; continue; }
         if (option == "--profile") { profile=true; continue; }
-        if (option == "--display-1440p120") { presentation_120hz=true; continue; }
+        if (option == "--display-1440p120") { legacy_1440=true;rate_override=120;continue; }
+        if(option=="--presentation-hz" && i+1<argc){
+            const std::string_view value(argv[++i]);
+            if(value!="0" && value!="60" && value!="90" && value!="120")
+                throw std::runtime_error("Presentation rate must be 0, 60, 90 or 120");
+            rate_override=std::stoi(std::string(value));continue;
+        }
         if(option=="--scene-renderer" && i+1<argc){
             const std::string_view value(argv[++i]);
             if(value!="snapshot"&&value!="integrated")throw std::runtime_error("Scene renderer must be snapshot or integrated");
@@ -157,7 +163,7 @@ int main(int argc, char** argv)try
         if (option == "--shader-runtime" && i+1<argc) { shader_runtime=argv[++i]; continue; }
         if (option == "--menu-preview" && i+1<argc) { menu_preview=argv[++i]; continue; }
         if ((option != "--frames" && option != "--stage" && option != "--practice-stage") || i+1>=argc)
-        { std::cerr << "Usage: afterburner2 [--roms directory|set.zip] [--frames positive-count] [--stage number | --practice-stage number | --shuffle [--shuffle-seed number] | --custom-stage stage.json|folder|pack.zip|preset [--stage-assets folder|pack.zip]... [--stage-mutators night,fog,storm,turbulence,flak_alley,ace_pilots,swarm,afterburner]] [--boot-to-flight] [--record path] [--sprite-log path | --stage-sprite-log path] [--profile] [--display-1440p120] [--scene-renderer snapshot|integrated] [--settings-file path] [--hud-atlas image.png] [--player-aircraft image.png|pack.aircraft] [--enemy-aircraft pack.aircraft] [--shader-preset preset.slangp] [--shader-runtime library-path] [--menu-preview image.bmp] [--frame-preview image.bmp --frames count]\n"; return 1; }
+        { std::cerr << "Usage: afterburner2 [--roms directory|set.zip] [--frames positive-count] [--stage number | --practice-stage number | --shuffle [--shuffle-seed number] | --custom-stage stage.json|folder|pack.zip|preset [--stage-assets folder|pack.zip]... [--stage-mutators night,fog,storm,turbulence,flak_alley,ace_pilots,swarm,afterburner]] [--boot-to-flight] [--record path] [--sprite-log path | --stage-sprite-log path] [--profile] [--display-1440p120] [--presentation-hz 0|60|90|120] [--scene-renderer snapshot|integrated] [--settings-file path] [--hud-atlas image.png] [--player-aircraft image.png|pack.aircraft] [--enemy-aircraft pack.aircraft] [--shader-preset preset.slangp] [--shader-runtime library-path] [--menu-preview image.bmp] [--frame-preview image.bmp --frames count]\n"; return 1; }
         const std::string_view value(argv[++i]);
         auto& count = option == "--stage" ? start_stage : option == "--practice-stage" ? practice_start_stage : frame_limit;
         const auto result = std::from_chars(value.data(), value.data() + value.size(), count);
@@ -309,7 +315,22 @@ int main(int argc, char** argv)try
         SDL_Quit();
         return 1;
     }
-    if(presentation_120hz && !settings.fullscreen) {
+    const auto requested_rate=[&](const Frontend::Settings& value){
+        return rate_override>=0?unsigned(rate_override):value.display_hz;
+    };
+    const auto size_window=[&](const Frontend::Settings& value){
+        if(value.fullscreen)return;
+        const float density=SDL_GetWindowPixelDensity(window);
+        if(density<=0)return;
+        const unsigned h=value.window_height;
+        const float height=h?h/density:float(SCREEN_HEIGHT*SCALE);
+        const float ratio=value.viewport==Frontend::Viewport::wide16_10?1.6f:
+            value.viewport==Frontend::Viewport::wide16_9?16.f/9:Frontend::viewport_width(value)/224.f;
+        if(!SDL_SetWindowSize(window,int(std::lround(height*ratio)),int(std::lround(height))))
+            std::cerr<<"Window size unavailable: "<<SDL_GetError()<<'\n';
+    };
+    if(settings.window_height)size_window(settings);
+    if(legacy_1440 && !settings.fullscreen) {
         const float density=SDL_GetWindowPixelDensity(window);
         if(density<=0 || !SDL_SetWindowSize(window,int(std::lround(2560/density)),int(std::lround(1440/density))) ||
             !SDL_SyncWindow(window))std::cerr<<"1440p window size unavailable: "<<SDL_GetError()<<'\n';
@@ -318,7 +339,8 @@ int main(int argc, char** argv)try
     SDL_GPUDevice* gpu_device=nullptr;
     SDL_Renderer* renderer=nullptr;
     bool native_shader_backend=false;
-    const auto create_renderer=[&](bool native_shader) {
+    int native_vsync=1;
+    const auto create_renderer=[&](bool native_shader,const Frontend::Settings& config) {
         native_shader_backend=false;
 #ifdef __APPLE__
         if(native_shader) {
@@ -347,26 +369,26 @@ int main(int argc, char** argv)try
         const bool win_vulkan=(gpu_device && SDL_GetGPUDeviceDriver(gpu_device) &&
             std::string_view(SDL_GetGPUDeviceDriver(gpu_device))=="vulkan") ||
             std::string_view(SDL_GetRendererName(renderer))=="vulkan";
-        const int native_vsync=win_vulkan?0:1;
+        native_vsync=win_vulkan?0:1;
 #else
-        constexpr int native_vsync=1;
+        native_vsync=1;
 #endif
-        if(!SDL_SetRenderVSync(renderer,presentation_120hz?0:native_vsync) && presentation_120hz)
-            std::cerr<<"120 Hz prototype could not disable renderer VSync: "<<SDL_GetError()<<'\n';
+        if(!SDL_SetRenderVSync(renderer,requested_rate(config)?0:native_vsync) && requested_rate(config))
+            std::cerr<<"Presentation could not disable renderer VSync: "<<SDL_GetError()<<'\n';
         return true;
     };
     std::string shader_status;
     std::unique_ptr<Frontend::NativeSlang> slang_renderer;
     const bool requested_shader=settings.crt==Frontend::Crt::retroarch;
     const bool requested_shader_backend=requested_shader && !settings.shader_preset.empty();
-    if(!create_renderer(requested_shader_backend)) {
+    if(!create_renderer(requested_shader_backend,settings)) {
         if(!requested_shader_backend)throw std::runtime_error(std::string("SDL renderer unavailable: ")+SDL_GetError());
         shader_status="Shader display backend unavailable: "+std::string(SDL_GetError());
         std::cerr<<shader_status<<"; trying the normal game display.\n";
         settings.crt=Frontend::Crt::off;
         if(!shader_preset.empty())settings.shader_preset=stored_shader_preset;
         if(!shader_runtime.empty())settings.shader_runtime=stored_shader_runtime;
-        if(!create_renderer(false))throw std::runtime_error(std::string("SDL renderer unavailable: ")+SDL_GetError());
+        if(!create_renderer(false,settings))throw std::runtime_error(std::string("SDL renderer unavailable: ")+SDL_GetError());
     }
     if(settings.crt==Frontend::Crt::retroarch) {
         slang_renderer=std::make_unique<Frontend::NativeSlang>(renderer,window);
@@ -378,7 +400,7 @@ int main(int argc, char** argv)try
             if(!shader_runtime.empty())settings.shader_runtime=stored_shader_runtime;
             if(native_shader_backend) {
                 SDL_DestroyRenderer(renderer);renderer=nullptr;
-                if(!create_renderer(false))throw std::runtime_error(SDL_GetError());
+                if(!create_renderer(false,settings))throw std::runtime_error(SDL_GetError());
             }
         } else shader_status="ACTIVE: "+std::filesystem::path(settings.shader_preset).filename().string();
     }
@@ -452,6 +474,7 @@ int main(int argc, char** argv)try
     } catch(const std::exception& error){
         std::cerr<<"Saved sprite pack unavailable: "<<error.what()<<'\n';
         Frontend::SpritePack{}.select(settings,"");
+        settings.profile=Frontend::GraphicsProfile::custom;
         try {mapping=Frontend::SpritePack::read("");} catch(const std::exception&){}
     }
     const auto build_player=[&](const Frontend::Settings& value,AircraftRenderer& result){
@@ -599,16 +622,25 @@ int main(int argc, char** argv)try
     bool shadow_art_checked=false;
     std::unique_ptr<Presentation::WideScene> wide_renderer;
     Presentation::FlightInterpolation flight_interpolation;
+    Frontend::SpriteMotion sprite_motion;
     Frontend::OriginalAircraftLayer original_aircraft;
     Frontend::OriginalAircraftLayer aircraft_exhaust_layer,aircraft_effects_layer;
     const auto motion_capture=[&](const Frontend::Settings& value){
-        return presentation_120hz && value.crt!=Frontend::Crt::retroarch;
+        return requested_rate(value) && value.crt!=Frontend::Crt::retroarch;
     };
     double primary_scene_ms=0;
     SDL_Texture* sprite_texture=nullptr;
     unsigned sprite_texture_factor=0;
     uint64_t last_sprite_frame=UINT64_MAX;
     auto last_sprite_filter=Frontend::SpriteFilter::none;
+    std::shared_ptr<CustomStage::StagePackage> active_stage_package;
+    const auto configure_scene_art=[&](const CustomStage::StagePackage* package){
+        if(!wide_renderer)return;
+        const auto installed=enemy_renderer ? enemy_renderer->stage_art(package) : std::vector<unsigned>{};
+        Frontend::configure_stage_art(*wide_renderer,
+            enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{},
+            game.custom_stage_definition(),installed);
+    };
     const auto configure_sprite_texture=[&](const Frontend::Settings& value) {
         if(value.detailed_horizon && !environment_art_checked){
             environment_art=Frontend::load_environment_art(mapping.first("horizon"));
@@ -622,7 +654,7 @@ int main(int argc, char** argv)try
         }
         const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||
             enemy_renderer||motion_capture(value)||value.detailed_horizon||value.detailed_shadows||value.hd_gameplay_hud;
-        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
+        flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         if(detached && (!wide_renderer || wide_renderer->view().width!=Frontend::viewport_width(value)))
             wide_renderer=std::make_unique<Presentation::WideScene>(game.current_rom(),Frontend::viewport_width(value));
         if(!detached)wide_renderer.reset();
@@ -647,7 +679,7 @@ int main(int argc, char** argv)try
                 (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
             wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
             wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
-            wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
+            configure_scene_art(active_stage_package.get());
             wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
             wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
             wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
@@ -675,12 +707,11 @@ int main(int argc, char** argv)try
     game.capture_sprite_presentation(native_planes && (accelerated_sprites() || settings.sprites!=Frontend::SpriteFilter::none || settings.clouds || settings.trails || settings.explosions || settings.afterburner || settings.ground));
     menu->settings=settings;
     auto custom_stage_renderer=std::make_unique<Frontend::NativeCustomStage>(renderer);
-    std::shared_ptr<CustomStage::StagePackage> active_stage_package;
     std::shared_ptr<const Frontend::DecodedMusic> active_stage_music;
     // Scene presentation reads sprite pixels directly, and a custom stage's ROM
     // view can differ from the canonical set. Rebuild it against the new view.
     game.rom_changed=[&](const Roms& active){
-        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
+        flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         if(!wide_renderer)return;
         const auto& value=menu->settings;
         wide_renderer=std::make_unique<Presentation::WideScene>(active,Frontend::viewport_width(value));
@@ -690,7 +721,7 @@ int main(int argc, char** argv)try
             (value.afterburner?(1u<<unsigned(Presentation::Effect::afterburner)):0);
         wide_renderer->player_aircraft(aircraft_renderer->available(),translucent,aircraft_renderer->supported_roots());
         wide_renderer->aircraft_exhaust([&](const auto& draw){return aircraft_renderer->exhaust(draw);});
-        wide_renderer->enemy_aircraft(enemy_renderer?enemy_renderer->supported_art():std::span<const Presentation::SpriteArtSelection>{});
+        configure_scene_art(nullptr);
         wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
         wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
         wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
@@ -702,6 +733,7 @@ int main(int argc, char** argv)try
     menu->practice_allowed=recording_path.empty();
     menu->shuffle_allowed=recording_path.empty();
     menu->custom_stage_allowed=recording_path.empty();
+    menu->records.load(settings_path);
     menu->custom_hud_available=hud_renderer->custom_available();
     menu->player_sprite_override=!player_aircraft.empty();
     menu->enemy_sprite_override=!enemy_aircraft.empty();
@@ -795,7 +827,7 @@ int main(int argc, char** argv)try
         SDL_DestroyTexture(texture);texture=nullptr;
         SDL_DestroyRenderer(renderer);renderer=nullptr;
         if(gpu_device)SDL_DestroyGPUDevice(gpu_device);gpu_device=nullptr;
-        if(!create_renderer(native_shader))throw std::runtime_error(std::string("Display backend unavailable: ")+SDL_GetError());
+        if(!create_renderer(native_shader,value))throw std::runtime_error(std::string("Display backend unavailable: ")+SDL_GetError());
         texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,SCREEN_WIDTH,SCREEN_HEIGHT);
         if(!texture || !Frontend::apply_settings(window,renderer,texture,value))throw std::runtime_error(SDL_GetError());
         hud_renderer->rebind(renderer);crt_renderer=std::make_unique<Frontend::NativeCrt>(renderer);
@@ -879,7 +911,11 @@ int main(int argc, char** argv)try
         game.capture_ground_horizon(changed.ground&&native_planes);
         game.capture_sprite_scene(native_planes && (changed.clouds || changed.trails || changed.explosions || changed.afterburner));
         game.capture_sprite_presentation(native_planes && (accelerated_sprites() || changed.sprites!=Frontend::SpriteFilter::none || changed.clouds || changed.trails || changed.explosions || changed.afterburner || changed.ground));
-        if(changed.viewport!=previous.viewport&&!changed.fullscreen){
+        if(requested_rate(changed)!=requested_rate(previous))
+            SDL_SetRenderVSync(renderer,requested_rate(changed)?0:native_vsync);
+        if(!changed.fullscreen && (changed.window_height!=previous.window_height ||
+            (changed.window_height && (previous.fullscreen || changed.viewport!=previous.viewport))))size_window(changed);
+        else if(changed.viewport!=previous.viewport&&!changed.fullscreen){
             int ww,wh;SDL_GetWindowSize(window,&ww,&wh);
             SDL_SetWindowSize(window,int(std::lround(wh*Frontend::viewport_width(changed)/224.0)),wh);
             // Refresh the resized GPU swapchain before submitting the new menu.
@@ -931,6 +967,14 @@ int main(int argc, char** argv)try
 #endif
 
     auto audio_output=std::make_unique<Frontend::AudioOutput>(settings_path.empty()?"":settings_path+".output");
+    const auto update_display_audio=[&]{
+#ifdef SDL_PLATFORM_MACOS
+        int w{},h{};
+        if(SDL_GetRenderOutputSize(renderer,&w,&h))
+            audio_output->large_display(int64_t(w)*h>int64_t(2560)*1440);
+#endif
+    };
+    update_display_audio();
     menu->audio=audio_output.get();
     bool cockpit_enabled=audio_output->settings.profile!=Frontend::AudioProfile::original;
     game.capture_cockpit(cockpit_enabled);
@@ -942,12 +986,13 @@ int main(int argc, char** argv)try
     uint64_t previous_counter = SDL_GetPerformanceCounter();
     uint64_t profile_start = previous_counter;
     unsigned profile_frames=0, profile_displays=0;
+    std::set<unsigned> moving_roots;
     std::set<std::tuple<unsigned,unsigned,bool,bool>> enemy_draws_seen;
     unsigned profile_camera_motion=0,profile_aircraft_motion=0,profile_authored_motion=0,profile_aligned_exhaust=0;
     double profile_core=0, profile_present=0, profile_filter=0, profile_scene=0, profile_crt=0, profile_audio=0;
     unsigned filter_frames=0;
     Frontend::Performance performance;
-    Frontend::FrameTimings frame_timings(SDL_getenv("AB2_FRAME_TIMINGS"),presentation_120hz?0:frame_limit);
+    Frontend::FrameTimings frame_timings(SDL_getenv("AB2_FRAME_TIMINGS"),requested_rate(settings)?0:frame_limit);
     const auto timing_phases=[&] {
         Frontend::FrameTimings::Phases phases{profile_core,profile_scene,profile_filter,profile_crt,profile_present};
         if(wide_renderer)std::copy(wide_renderer->profile_counters().begin(),wide_renderer->profile_counters().end(),phases.begin()+5);
@@ -958,11 +1003,20 @@ int main(int argc, char** argv)try
     Frontend::PresentationPacing presentation_pacing(tick_seconds);
     const auto clock_origin=previous_counter;
     const auto host_seconds=[&](uint64_t counter){return (counter-clock_origin)/counter_frequency;};
-    if(presentation_120hz) {
+    const auto refresh_rate=[&] {
+        const unsigned wanted=requested_rate(menu->settings);
+        const auto* mode=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+        const float limit=mode?mode->refresh_rate:0;
+        return Frontend::PresentationPacing::supported_rate(wanted,limit);
+    };
+    unsigned active_rate=refresh_rate();
+    presentation_pacing.set_rate(active_rate);
+    if(requested_rate(menu->settings) && !active_rate)SDL_SetRenderVSync(renderer,native_vsync);
+    if(active_rate || profile) {
         int width{},height{};
         SDL_GetRenderOutputSize(renderer,&width,&height);
         const auto* mode=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
-        std::cout<<"120 Hz presentation prototype: "<<width<<'x'<<height<<" drawable, display mode "
+        std::cout<<(active_rate?std::to_string(active_rate)+" Hz":"Arcade")<<" presentation: "<<width<<'x'<<height<<" drawable, display mode "
                  <<(mode?mode->refresh_rate:0)<<" Hz\n";
     }
 #ifdef _WIN32
@@ -987,8 +1041,13 @@ int main(int argc, char** argv)try
     bool running = true;
     auto reset_pacing=[&] {
         pacing.reset(); previous_counter=SDL_GetPerformanceCounter();
+        const unsigned next_rate=refresh_rate();
+        if(requested_rate(menu->settings) && (!next_rate || !active_rate))
+            SDL_SetRenderVSync(renderer,next_rate?0:native_vsync);
+        active_rate=next_rate;
+        presentation_pacing.set_rate(active_rate);
         presentation_pacing.reset(host_seconds(previous_counter));
-        flight_interpolation.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
+        flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         profile_camera_motion=profile_aircraft_motion=profile_authored_motion=profile_aligned_exhaust=0;
         profile_start=previous_counter;profile_frames=profile_displays=0;profile_core=profile_present=0;
         performance={};last_sprite_frame=UINT64_MAX;profile_filter=0;profile_scene=0;profile_crt=0;profile_audio=0;filter_frames=0;
@@ -1049,6 +1108,7 @@ int main(int argc, char** argv)try
     };
     auto restart_board=[&](unsigned selected_practice=0,bool return_arcade=false,const Shuffle::Plan* new_shuffle=nullptr,std::shared_ptr<CustomStage::StagePackage> new_custom=nullptr) {
         bool retry_custom=game.custom_stage_active() && !selected_practice && !return_arcade && !new_shuffle && !new_custom;
+        const bool retry_mission=retry_custom && menu->mission.active;
         const bool retry_shuffle=game.shuffled() && !selected_practice && !return_arcade && !new_shuffle && !new_custom;
         if(retry_custom && active_stage_package) {
             // Retrying re-reads the stage and its assets, so edits show up on F5.
@@ -1087,6 +1147,7 @@ int main(int argc, char** argv)try
                     active_stage_package=new_custom;
                     custom_stage_renderer->set_package(active_stage_package);
                 } else game.retry_custom_stage();
+                configure_scene_art(active_stage_package.get());
                 game.set_dip_switches(switches);practice={};start_stage=0;
                 std::cout<<"Custom stage compiled: "<<game.custom_stage_definition()->name
                          <<" (slot "<<game.custom_stage_definition()->slot<<")"<<std::endl;
@@ -1110,6 +1171,8 @@ int main(int argc, char** argv)try
             }
         } catch(...) {music_player->output=playback;throw;}
         music_player->output=playback;
+        if(retry_mission)menu->mission.begin(menu->mission.index,menu->mission.campaign,game.run_status().lives);
+        else menu->mission={};
         menu->active_practice_stage=practice.stage();
         menu->shuffle_active=game.shuffled();
         menu->custom_stage_label=game.custom_stage_active()?"CUSTOM: "+game.custom_stage_definition()->name.substr(0,18):"";
@@ -1195,16 +1258,38 @@ int main(int argc, char** argv)try
 #endif
         return picked;
     };
-    auto start_selected_stage=[&] {
+    auto start_selected_stage=[&](bool mission=false) {
         if(recording){menu->notice="UNAVAILABLE WHILE RECORDING";return;}
-        if(stage_sources.empty())return;
-        const auto source=stage_sources[menu->custom_stage_index%stage_sources.size()];
+        if(!mission && stage_sources.empty())return;
+        auto source=mission?std::string("assets/custom_stages/packs/")+Frontend::Missions::routes[menu->briefing_index].folder:
+                                  stage_sources[menu->custom_stage_index%stage_sources.size()];
         // Validate everything before touching the current run, so a bad stage
         // leaves it intact and reports the problem in the menu.
         std::shared_ptr<CustomStage::StagePackage> package;
         std::shared_ptr<const Frontend::DecodedMusic> music;
         try {
-            package=Frontend::load_stage_package(source,stage_assets);
+            if(mission){
+#ifdef SDL_PLATFORM_ANDROID
+                // The package loader needs ordinary paths for relative artwork.
+                const auto root=private_content_root/"bundled-missions";
+                const auto manifest=root/"missions.txt";
+                std::filesystem::create_directories(root);
+                Frontend::copy_import("assets/custom_stages/missions.txt",manifest,65536);
+                std::ifstream entries(manifest);
+                const std::string prefix=std::string(Frontend::Missions::routes[menu->briefing_index].folder)+"/";
+                for(std::string entry;std::getline(entries,entry);){
+                    if(!entry.starts_with(prefix))continue;
+                    const auto relative=CustomStage::normalize_asset_path(entry);
+                    std::filesystem::create_directories((root/relative).parent_path());
+                    Frontend::copy_import("assets/custom_stages/packs/"+relative,root/relative,16*1024*1024);
+                }
+                source=CustomStage::path_utf8(root/Frontend::Missions::routes[menu->briefing_index].folder);
+#else
+                if(!std::filesystem::is_directory(source))
+                    if(const char* base=SDL_GetBasePath())source=CustomStage::path_utf8(std::filesystem::path(base)/source);
+#endif
+            }
+            package=Frontend::load_stage_package(source,mission?std::vector<std::string>{}:stage_assets);
             CustomStage::RomView check(roms,package->definition);
             music=Frontend::decode_stage_music(*package);
         } catch(const std::exception& error) {
@@ -1215,8 +1300,13 @@ int main(int argc, char** argv)try
         active_stage_music=std::move(music);
         menu->close(game);
         restart_board(0,false,nullptr,package);
+        if(mission)menu->mission.begin(menu->briefing_index,menu->linked,game.run_status().lives);
     };
     auto menu_action=[&](Frontend::NativeMenu::Action action) {
+        if(action==Frontend::NativeMenu::Action::launch_mission){start_selected_stage(true);return;}
+        if(action==Frontend::NativeMenu::Action::exit_mission){
+            menu->close(game);restart_board(0,true);menu->open(game);sync_audio();return;
+        }
         if(action==Frontend::NativeMenu::Action::custom_stage){start_selected_stage();return;}
         if(action==Frontend::NativeMenu::Action::shuffle) {
             if(recording){menu->notice="UNAVAILABLE WHILE RECORDING";return;}
@@ -1228,7 +1318,7 @@ int main(int argc, char** argv)try
             menu->close(game);
             restart_board(menu->practice_stage,action==Frontend::NativeMenu::Action::arcade);return;
         }
-        if(action==Frontend::NativeMenu::Action::restart) {menu->close(game);restart_board();return;}
+        if(action==Frontend::NativeMenu::Action::restart || action==Frontend::NativeMenu::Action::retry_mission) {menu->close(game);restart_board();return;}
         if(action==Frontend::NativeMenu::Action::quit) {running=false;return;}
         if(action==Frontend::NativeMenu::Action::close || action==Frontend::NativeMenu::Action::start) {
             menu->close(game);
@@ -1282,8 +1372,13 @@ int main(int argc, char** argv)try
                 touch.clear();menu->open(game);reset_pacing();sync_audio();continue;
             }
             if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){music_player->stop_preview();audio_output->clear();}
-            if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST || event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
-                event.type==SDL_EVENT_WINDOW_DISPLAY_CHANGED)flight_interpolation.reset();
+            if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST || event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+                flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();
+                aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
+            }
+            if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || event.type==SDL_EVENT_WINDOW_DISPLAY_CHANGED)
+                update_display_audio();
+            if(event.type==SDL_EVENT_WINDOW_DISPLAY_CHANGED)reset_pacing();
             feedback->event(event);
             if(input_manager->event(event))continue;
             if (event.type == SDL_EVENT_QUIT)
@@ -1424,13 +1519,16 @@ int main(int argc, char** argv)try
         if(wants_cockpit!=cockpit_enabled){game.capture_cockpit(wants_cockpit);cockpit_enabled=wants_cockpit;}
         game.capture_feedback(feedback->settings.enabled);
         feedback->update(game.paused() || menu->is_open());
-        game.set_interactive_rearm(menu->settings.interactive_rearm);
+        const bool recovery=menu->mission.active && menu->mission.index==Frontend::Missions::carrier;
+        game.set_interactive_rearm(recovery || menu->settings.interactive_rearm);
 
-        // In the prototype, presentation can run between complete board
+        // Presentation can run between complete board
         // frames. Only a board deadline may latch input or advance devices.
-        const bool separate_presentation=presentation_120hz && !game.paused();
+        const bool separate_presentation=active_rate && !game.paused();
+        const double sample_time=host_seconds(SDL_GetPerformanceCounter());
+        const bool display_slot=separate_presentation && presentation_pacing.display_due(sample_time);
         const bool board_due=!game.paused() && (!separate_presentation ||
-            presentation_pacing.board_due(host_seconds(SDL_GetPerformanceCounter())));
+            presentation_pacing.board_due(sample_time));
         GameControls input;
         if(board_due || game.paused())input=input_manager->read(menu->is_open());
         if(board_due && !menu->is_open() && input_manager->focused)touch.merge(input,touch_aspect());
@@ -1463,13 +1561,16 @@ int main(int argc, char** argv)try
             const auto audio_start=measure ? SDL_GetPerformanceCounter() : 0;
             take_audio();
             if(measure)profile_audio+=(SDL_GetPerformanceCounter()-audio_start)*1000.0/counter_frequency;
+            if(menu->mission.observe(game)){
+                menu->show_results(game);
+                input_manager->block();touch.clear();reset_pacing();sync_audio();
+            }
             ++simulated_frames;
             if (frame_limit && simulated_frames >= frame_limit)
                 running = false;
         }
 
-        const bool draw_frame=!separate_presentation ||
-            presentation_pacing.display_due(host_seconds(SDL_GetPerformanceCounter())) || !running;
+        const bool draw_frame=!separate_presentation || display_slot || !running;
         bool shader_active=false,shader_cached=false;
         uint64_t present_end{};
         if(draw_frame) {
@@ -1486,13 +1587,15 @@ int main(int argc, char** argv)try
             Presentation::FlightMotion motion;
             if(separate_presentation && motion_capture(menu->settings) && wide_ready){
                 flight_interpolation.publish(game.info().number,wide.flight);
-                motion=flight_interpolation.sample(presentation_pacing.board_phase(host_seconds(SDL_GetPerformanceCounter())));
-            } else flight_interpolation.reset();
+                motion=flight_interpolation.sample(presentation_pacing.board_phase(sample_time));
+                sprite_motion.publish(game.info().number,motion.remaining,wide.enemies,wide.enemies_above_player);
+            } else {flight_interpolation.reset();sprite_motion.reset();}
 
             const bool composed=(accelerated_sprites() || menu->settings.sprites!=Frontend::SpriteFilter::none || menu->settings.clouds || menu->settings.trails || menu->settings.explosions || menu->settings.afterburner || menu->settings.ground || wide_ready) && planes.ready && !menu->is_open();
             if(composed) {
                 Frontend::NativeCustomStage::Planes sky_planes{planes.background,planes.sprites,scene.heads,scene.fragments};
-                if(custom_stage_renderer->composite_sky(game,sky_planes,render_width,SCREEN_HEIGHT)) {
+                if(custom_stage_renderer->composite_sky(game,sky_planes,render_width,SCREEN_HEIGHT,
+                        wide_ready && (enemy_renderer || aircraft_renderer->available()))) {
                     planes.background=sky_planes.background;planes.sprites=sky_planes.sprites;
                     scene.heads=sky_planes.heads;scene.fragments=sky_planes.fragments;
                 }
@@ -1564,9 +1667,14 @@ int main(int argc, char** argv)try
                 } else {SDL_FRect center{float((Frontend::viewport_width(menu->settings)-SCREEN_WIDTH)/2),0,float(SCREEN_WIDTH),float(SCREEN_HEIGHT)};SDL_RenderTexture(renderer, texture, nullptr, &center);}
                 if(composed && wide_ready){
                     const unsigned viewport=Frontend::viewport_width(menu->settings);
+                    if(auto* layer=custom_stage_renderer->object_layer())
+                        if(!Frontend::draw_camera(renderer,layer,render_width,wide.flight.camera,motion))
+                            throw std::runtime_error(SDL_GetError());
                     hud_renderer->draw_scoreboard(wide.scoreboard);
                     const auto profile_hd_draws=[&](const auto& scene){
                         if(profile)for(const auto& draw:scene.draws){
+                            const auto shift=sprite_motion.offset(draw,0,nullptr);
+                            if(shift.x || shift.y)moving_roots.insert(draw.root_frame_address);
                             const auto mask=scene.visibility.subspan(draw.mask_offset,(draw.bottom-draw.top+1)*draw.mask_width);
                             if(std::any_of(mask.begin(),mask.end(),[](uint8_t value){return value!=0;}))
                                 enemy_draws_seen.emplace(draw.root_frame_address,draw.frame_address,draw.flip_x,draw.flip_y);
@@ -1574,7 +1682,7 @@ int main(int argc, char** argv)try
                     };
                     if(enemy_renderer && !wide.enemies.draws.empty()){
                         const Frontend::CameraTransform camera(viewport,wide.flight.camera,motion);
-                        enemy_renderer->draw(wide.enemies,viewport,0,0,motion.camera_moving()?&camera:nullptr);
+                        enemy_renderer->draw(wide.enemies,viewport,0,0,motion.camera_moving()?&camera:nullptr,motion.remaining?&sprite_motion:nullptr);
                         profile_hd_draws(wide.enemies);
                     }
                     original_aircraft.draw(renderer,wide.original_aircraft,viewport,game.info().number,motion);
@@ -1582,7 +1690,7 @@ int main(int argc, char** argv)try
                     aircraft_effects_layer.draw_effects(renderer,wide.player_effects,viewport,game.info().number,wide.flight.camera,motion);
                     if(enemy_renderer && !wide.enemies_above_player.draws.empty()){
                         const Frontend::CameraTransform camera(viewport,wide.flight.camera,motion);
-                        enemy_renderer->draw(wide.enemies_above_player,viewport,0,0,motion.camera_moving()?&camera:nullptr);
+                        enemy_renderer->draw(wide.enemies_above_player,viewport,0,0,motion.camera_moving()?&camera:nullptr,motion.remaining?&sprite_motion:nullptr);
                         profile_hd_draws(wide.enemies_above_player);
                     }
                     if(enemy_renderer && !wide.hd_exhaust.draws.empty()){
@@ -1627,6 +1735,12 @@ int main(int argc, char** argv)try
                 auto* preview=SDL_RenderReadPixels(renderer,nullptr);
                 if(!preview || !SDL_SaveBMP(preview,frame_preview.c_str())) throw std::runtime_error(SDL_GetError());
                 SDL_DestroySurface(preview);frame_preview.clear();
+            }
+            // Submit on evenly spaced boundaries. Board work varies considerably
+            // between slots, especially when only every second slot advances it.
+            if(display_slot && running && !game.paused()){
+                const double wait=presentation_pacing.display_deadline()-host_seconds(SDL_GetPerformanceCounter());
+                if(wait>0)SDL_DelayPrecise(Uint64(wait*1e9));
             }
             const auto present_start=SDL_GetPerformanceCounter();
             SDL_RenderPresent(renderer);
@@ -1717,6 +1831,8 @@ int main(int argc, char** argv)try
     }
 
     if(profile && enemy_renderer) {
+        for(unsigned root:moving_roots)
+            std::cout<<"Interpolated HD root=0x"<<std::hex<<root<<std::dec<<'\n';
         for(const auto& [root,frame,flip_x,flip_y]:enemy_draws_seen)
             std::cout<<"Enemy HD draw root=0x"<<std::hex<<root<<" frame=0x"<<frame<<std::dec
                      <<" flip_x="<<flip_x<<" flip_y="<<flip_y<<'\n';

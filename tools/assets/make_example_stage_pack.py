@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the example custom stage pack's art and music.
 
-Everything is drawn procedurally by this script, so the pack contains no ROM
-data and can be redistributed with the source. Standard library only.
+The script combines bundled object illustrations with generated layers and
+music. The pack contains no ROM data. Standard library only.
 
     python3 tools/assets/make_example_stage_pack.py
 """
@@ -13,6 +13,11 @@ import struct
 import wave
 import zlib
 from pathlib import Path
+
+if __package__:
+    from .stage_art import stage_sprite
+else:
+    from stage_art import stage_sprite
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / 'assets/custom_stages/packs/sunset-strike'
@@ -211,8 +216,8 @@ def main():
     args = parser.parse_args()
     out = args.output
     write_png(out / 'art/sunset-sky.png', *sunset_sky())
-    write_png(out / 'art/sprites/flying-wing.png', *drone())
-    write_png(out / 'art/sprites/crystals.png', *crystal())
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/sprites/flying-wing.png', write_png, drone)
+    stage_sprite(DEFAULT_OUTPUT, out, 'art/sprites/crystals.png', write_png, crystal)
     write_png(out / 'art/title-banner.png', *banner())
     write_png(out / 'art/sun-glow.png', *glow())
     theme(out / 'audio/sunset-theme.wav')

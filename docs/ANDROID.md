@@ -43,8 +43,10 @@ Do not disable TLS verification.
 
 The helper checks the APK for its ARM64 libraries, notices, source identity and
 asset allowlist, launcher manifest, signature, native entrypoint and 16 KiB
-ZIP/ELF alignment, and prints its SHA-256. Assets contain licenses and build
-identity only. ROMs, oracle captures, soundtrack and private settings are never
+ZIP/ELF alignment, and prints its SHA-256. The APK includes notices, build identity, HD
+replacement art and the six campaign packs. On launch of a mission, the game
+copies that pack from the APK to private storage using the
+[mission file list](../assets/custom_stages/missions.txt). ROMs, oracle captures, soundtrack and private settings are never
 packaged. `assets/build-identity.json` identifies the Git revision and a digest
 of the working diff and untracked source files; a dirty development build is
 not a published source revision. A public release still requires matching source

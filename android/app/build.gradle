@@ -8,8 +8,8 @@ android {
         applicationId 'org.afterburner2.app'
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName '0.1.0-preview.11'
+        versionCode 8
+        versionName '0.1.0-preview.12'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {
             cmake {
@@ -40,9 +40,13 @@ tasks.register('prepareNotices', Copy) {
 tasks.named('preBuild').configure { dependsOn 'prepareNotices' }
 
 
-// Only authored replacement art and its registration manifests are bundled.
+// Bundle authored art and the six curated missions.
 tasks.register('prepareAircraft', Sync) {
     from('../..') {
+        include 'assets/custom_stages/missions.txt'
+        file('../../assets/custom_stages/missions.txt').readLines().each { entry ->
+            include "assets/custom_stages/packs/${entry}"
+        }
         include 'assets/hd.spritepack'
         include 'assets/player-aircraft/antigravity-f14-v1/*.aircraft'
         include 'assets/player-aircraft/antigravity-f14-v1/*.png'

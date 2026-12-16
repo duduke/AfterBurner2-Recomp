@@ -213,6 +213,10 @@ struct StagePackage {
         return found == images.end() ? nullptr : found->second;
     }
 
+    static std::string pose_path(const std::string& asset, const std::string& suffix) {
+        return asset.substr(0, asset.rfind('.')) + "-" + suffix + ".png";
+    }
+
     static std::shared_ptr<StagePackage> load(const std::string& source,
                                               const std::vector<std::string>& extra_assets,
                                               const ImageDecoder& decode_image) {
@@ -401,6 +405,21 @@ private:
         }
         for (auto& sprite : definition.sprites)
             sprite.image = decode(sprite.asset, decode_image);
+        // Optional companion illustrations follow the same mount priority as base art.
+        const auto poses = [&](const std::string& asset, std::initializer_list<const char*> suffixes) {
+            if (asset.empty()) return;
+            for (auto suffix : suffixes) {
+                auto path = pose_path(asset, suffix);
+                if (mounts.read(path) || (!zip_prefix.empty() && mounts.read(zip_prefix + path)))
+                    decode(path, decode_image);
+            }
+        };
+        poses(definition.conditions.fighter_art, {"0", "0-bank", "1-bank", "2", "2-bank"});
+        poses(definition.conditions.ship_art, {"1", "2"});
+        if (definition.carrier_art) poses(definition.carrier_art->jet, {"1"});
+        if (definition.boss) poses(definition.boss->hull_asset, {"1", "2"});
+        for (const auto& sprite : definition.sprites)
+            if (sprite.frame == 0x11530) poses(sprite.asset, {"1", "2"});
         for (auto& patch : definition.rom_patches)
             patch.data = std::make_shared<const std::vector<uint8_t>>(fetch(patch.asset));
         if (definition.music_file)

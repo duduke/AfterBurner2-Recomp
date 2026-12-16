@@ -12,6 +12,7 @@
 #include "roms.hpp"
 #include "engine/game_session.hpp"
 #include "frontend/native_settings.hpp"
+#include "frontend/missions.hpp"
 #include "frontend/sprite_pack.hpp"
 #include "frontend/native_input.hpp"
 #include "frontend/native_music.hpp"
@@ -25,7 +26,7 @@ struct Performance {
 // board's RAM, palette, frame pixels, registers or device clocks.
 class NativeMenu {
 public:
-    enum class Action { none, close, start, restart, practice, shuffle, custom_stage, arcade, quit };
+    enum class Action { none, close, start, restart, practice, shuffle, custom_stage, launch_mission, retry_mission, exit_mission, arcade, quit };
     NativeMenu(SDL_Renderer* renderer, const Roms& rom, Settings settings, bool pixel_art)
         : settings(settings), renderer(nullptr), scale_count(pixel_art?4:3), practice_stages(StageCatalog::count(rom)) {
         rebind(renderer,rom);
@@ -74,15 +75,38 @@ public:
     std::function<void()> browse_sprites;
     SpritePack sprite_mapping;
     bool selecting_sprites{};
-    bool select_sprite_pack(const std::string& source){
+    bool select_profile(GraphicsProfile profile){
+        if(profile==GraphicsProfile::custom){
+            auto value=settings;value.profile=profile;return change(value);
+        }
+        if(settings.crt==Crt::retroarch){notice="TURN OFF RETROARCH FIRST";return false;}
+        return select_sprite_pack(profile==GraphicsProfile::arcade?"":"hd",profile);
+    }
+    bool select_sprite_pack(const std::string& source,GraphicsProfile profile=GraphicsProfile::custom){
         SpritePack next;
         try {next=SpritePack::read(source);}
         catch(const std::exception& e){notice="INVALID SPRITE PACK";SDL_Log("Sprite mapping: %s",e.what());return false;}
         auto changed=settings;
         if(source.empty())SpritePack{}.select(changed,source);
         else next.select(changed,source);
+        changed.profile=profile;
+        if(profile!=GraphicsProfile::custom){
+            const bool arcade=profile==GraphicsProfile::arcade,deck=profile==GraphicsProfile::deck;
+            const bool ultra=profile==GraphicsProfile::ultra;
+            changed.viewport=arcade?Viewport::original:deck?Viewport::wide16_10:Viewport::wide16_9;
+            changed.ground=!arcade;
+            changed.hud=Hud::original;changed.crt=Crt::off;
+            changed.scaling=Scaling::nearest;changed.sprites=SpriteFilter::none;
+            changed.clouds=changed.trails=changed.explosions=changed.afterburner=ultra;
+            changed.display_hz=profile==GraphicsProfile::smooth?120:0;
+#ifndef SDL_PLATFORM_ANDROID
+            changed.window_height=deck?800:ultra?2160:0;
+#endif
+        }
         std::swap(sprite_mapping,next);
-        selecting_sprites=true;
+        // Built-in profiles share one immutable mapping. Keep uploaded
+        // families when only the output or effects have changed.
+        selecting_sprites=profile==GraphicsProfile::custom || source!=settings.sprite_pack;
         const bool accepted=change(changed);
         selecting_sprites=false;
         if(!accepted)std::swap(sprite_mapping,next);
@@ -94,6 +118,11 @@ public:
     unsigned practice_stage{1},active_practice_stage{};
     bool practice_allowed{true};
     bool shuffle_active{},shuffle_allowed{true};
+    Missions::Records records;
+    Missions::Run mission;
+    unsigned briefing_index{};
+    bool linked{};
+    std::string record_notice;
     std::string custom_stage_label;
     // Custom stage loading. The list holds presets and stages found on disk; the
     // frontend owns the file dialogs and runs them only on explicit selection.
@@ -106,7 +135,7 @@ public:
     std::function<bool(const Settings&)> apply;
     enum class Page { root, modes, settings, display, graphics, effects, crt, diagnostics,
         controls, bindings, analog, monitor, feedback, cues, feedback_tests,
-        audio, music, volumes, output, arcade, practice, shuffle, shader_library, custom_stage, sprite_replacements, sprite_picker, sprite_advanced };
+        audio, music, volumes, output, arcade, practice, shuffle, shader_library, custom_stage, missions, briefing, results, sprite_replacements, sprite_picker, sprite_advanced };
     Page page() const {return current;}
     int row_count() const {return int(rows().size());}
     std::string row_label(int row) const {return rows().at(row).label;}
@@ -115,6 +144,14 @@ public:
         if(feedback)feedback->stop();
         was_paused=game.paused();initial=game.info().number==0;
         game.set_paused(true);opened=true;current=Page::root;selected=0;history.clear();scroll=0;
+    }
+    void show_results(GameSession& game) {
+        open(game);
+        current=Page::results;
+        notice.clear();
+        record_notice.clear();
+        if(mission.result.rank && mission.result.beats(records.best[mission.index]))
+            record_notice=records.save(mission.index,mission.result)?"NEW PERSONAL BEST":"COULD NOT SAVE BEST";
     }
     void close(GameSession& game) {
         if(!opened)return;
@@ -154,6 +191,10 @@ public:
         if(!enter && key!=SDLK_LEFT && key!=SDLK_RIGHT)return Action::none;
         if(!row.enabled){notice=row.help;return Action::none;}
         if(row.kind==Kind::back)return enter?back():Action::none;
+        if(enter && row.destination==Page::briefing){
+            linked=current==Page::results || selected==0;
+            briefing_index=current==Page::results?mission.index+1:linked?0:unsigned(selected-1);
+        }
         if(row.kind==Kind::page){if(enter)visit(row.destination);return Action::none;}
         if(row.kind==Kind::action)return enter?row.action:Action::none;
         const int direction=key==SDLK_LEFT?-1:1;
@@ -169,7 +210,7 @@ public:
                 const auto member=sprite_categories[row.id].enabled;
                 changed.*member=!(changed.*member);
             }
-            change(changed);
+            changed.profile=GraphicsProfile::custom;change(changed);
         } else if(in_video() || current==Page::diagnostics){
             if(row.id==14){if(enter){if(choose_shader)choose_shader();else notice="SHADER PICKER UNAVAILABLE";}}
             else adjust(row.id,direction);
@@ -238,7 +279,32 @@ public:
         SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
         if(current==Page::monitor){draw_monitor();return;}
         const bool root=current==Page::root;
-        if(root && initial){title("AFTER",16,{240,244,255,255});title("BURNER II",51,{240,244,255,255});}
+        if(current==Page::briefing || current==Page::results){
+            const bool briefing=current==Page::briefing;
+            const unsigned index=briefing?briefing_index:mission.index;
+            const auto& route=Missions::routes[index];
+            const bool campaign=briefing?linked:mission.campaign;
+            const std::string number=campaign?"CAMPAIGN "+std::to_string(index+1)+" OF "+std::to_string(Missions::count):"SINGLE MISSION";
+            const char* title_text=briefing?"MISSION BRIEFING":!mission.result.rank?"MISSION FAILED":
+                campaign && !mission.next()?"CAMPAIGN COMPLETE":"MISSION COMPLETE";
+            if(campaign){
+                for(unsigned leg=0;leg<Missions::count;++leg){
+                    SDL_FRect bar{53.f+36.f*leg,21.f,34.f,2.f};
+                    const auto ink=leg<index?SDL_Color{45,185,149,255}:leg==index?
+                        SDL_Color{255,198,76,255}:SDL_Color{43,65,91,255};
+                    SDL_SetRenderDrawColor(renderer,ink.r,ink.g,ink.b,255);
+                    SDL_RenderFillRect(renderer,&bar);
+                }
+            }
+            centered(number,8,{126,164,198,255});
+            centered(title_text,30,!briefing && !mission.result.rank?SDL_Color{255,100,84,255}:SDL_Color{65,211,255,255});
+            centered(route.name,45,{255,255,255,255});
+            centered(briefing?route.objective:mission.detail,62,{204,223,240,255});
+            centered(briefing?route.hint:mission.result.label(),77,{255,198,76,255});
+            centered("BEST  "+records.best[index].label(),94,{140,191,229,255});
+            if(!briefing)centered(record_notice,109,{255,198,76,255});
+        }
+        else if(root && initial){title("AFTER",16,{240,244,255,255});title("BURNER II",51,{240,244,255,255});}
         else {centered(page_title(),16,{255,255,255,255});centered(page_context(),36,{125,153,180,255});}
         const auto entries=rows();
         for(int i=first_row();i<std::min(int(entries.size()),first_row()+capacity());++i){
@@ -264,7 +330,9 @@ public:
             centered(detail.substr(0,38),184,{54,184,255,255});
         }
         centered(help.substr(0,38),198,{125,153,180,255});
-        centered(current==Page::music?"L/R CHANGE  SPACE PREVIEW  ESC BACK":"ENTER SELECT  L/R CHANGE  ESC BACK",214,{73,152,210,255});
+        if(current==Page::results)centered("ENTER SELECT  ESC END RUN",214,{73,152,210,255});
+        else if(current==Page::briefing || current==Page::missions)centered("ENTER SELECT  ESC BACK",214,{73,152,210,255});
+        else centered(current==Page::music?"L/R CHANGE  SPACE PREVIEW  ESC BACK":"ENTER SELECT  L/R CHANGE  ESC BACK",214,{73,152,210,255});
     }
     // ROM-font text for gameplay overlays drawn outside the menu.
     void overlay_text(const std::string& value,float x,float y,SDL_Color color,float scale=1) {text(value,x,y,color,scale);}
@@ -323,6 +391,7 @@ private:
     mutable int scroll{};
     void visit(Page page){history.push_back({current,selected,scroll});current=page;selected=0;scroll=0;notice.clear();if(page==Page::music)music->refresh();if(page==Page::custom_stage && refresh_custom_stages)refresh_custom_stages();}
     Action back(){
+        if(current==Page::results)return Action::exit_mission;
         if(current==Page::root)return Action::close;
         if(feedback)feedback->stop();if(current==Page::output && audio)audio->clear();
         if(current==Page::music && music)music->stop_preview();if(current==Page::bindings && input)input->cancel();
@@ -337,9 +406,11 @@ private:
         if(selected>=scroll+capacity())scroll=selected-capacity()+1;
         return scroll;
     }
-    float row_top(int row)const{return (current==Page::root?106.f:60.f)+(row-first_row())*spacing();}
+    float row_top(int row)const{return (current==Page::briefing || current==Page::results?132.f:current==Page::root?106.f:60.f)+(row-first_row())*spacing();}
     std::string page_title()const {
         switch(current){
+        case Page::missions:return "CUSTOM MISSIONS";
+        case Page::briefing:case Page::results:return {};
         case Page::root:return !custom_stage_label.empty()?"PAUSED - CUSTOM STAGE":active_practice_stage?"PAUSED - PRACTICE "+std::to_string(active_practice_stage):shuffle_active?"PAUSED - SHUFFLE":"PAUSED - ARCADE";
         case Page::modes:return "CHANGE MODE";case Page::settings:return "SETTINGS";
         case Page::display:return "DISPLAY";case Page::graphics:return "GRAPHICS";case Page::sprite_replacements:return "SPRITE REPLACEMENTS";
@@ -357,6 +428,7 @@ private:
         return {};
     }
     std::string page_context()const {
+        if(current==Page::missions)return "CHOOSE A SORTIE OR FLY ALL SIX";
         if(current==Page::settings)return "CHOOSE A CATEGORY";
         if(current==Page::practice)return "STARTS A FRESH SESSION";
         if(current==Page::custom_stage)return "LOAD A STAGE AND EXTRA ASSETS";
@@ -407,13 +479,20 @@ private:
             setting(6,"DISPLAY MODE",settings.fullscreen?"FULLSCREEN":"WINDOWED");
 #endif
             setting(9,"ASPECT RATIO",viewport_labels[unsigned(settings.viewport)],"WIDE VIEWS ARE EXPERIMENTAL");
-            setting(0,"OUTPUT SCALING",scales[int(settings.scaling)]);back();break;
+            setting(0,"OUTPUT SCALING",scales[int(settings.scaling)]);
+            setting(16,"PRESENTATION",settings.display_hz?std::to_string(settings.display_hz)+" HZ":"ARCADE","SMOOTH MOTION - DISPLAY RATE LIMITED");
+#ifndef SDL_PLATFORM_ANDROID
+            setting(17,"WINDOW HEIGHT",settings.window_height?std::to_string(settings.window_height)+" PX":"AUTO","REQUESTED PIXELS IN WINDOWED MODE",!settings.fullscreen);
+#endif
+            back();break;
         }
         case Page::graphics:
             setting(1,"SPRITE FILTER",sprite_filter_labels[int(settings.sprites)]);
             setting(10,"HUD STYLE",hud_labels[unsigned(settings.hud)],"TEXT PLANE - NATIVE PLACEMENT");
             setting(8,"GROUND",settings.ground?"CORRECTED":"ORIGINAL");link("TRANSPARENCY",Page::effects);
-            link("SPRITE REPLACEMENTS",Page::sprite_replacements);back();break;
+            link("SPRITE REPLACEMENTS",Page::sprite_replacements);
+            setting(15,"GRAPHICS PRESET",profile_labels[unsigned(settings.profile)],"CHANGES PACK AND DISPLAY SETTINGS");
+            back();break;
         case Page::sprite_replacements:{
             bool manual=settings.enemy_sprite_pack!=0;
             for(const auto& group:sprite_categories)manual|=settings.*group.enabled;
@@ -512,9 +591,23 @@ private:
         case Page::shuffle:
             action(shuffle_active?"NEW SHUFFLE":"START SHUFFLE",Action::shuffle,shuffle_allowed?"NEW SHUFFLE STARTS A FRESH RUN":recording,shuffle_allowed);
             action("RETURN TO ARCADE",Action::arcade,shuffle_allowed?"STARTS A FRESH ARCADE SESSION":recording,shuffle_allowed&&shuffle_active);back();break;
+        case Page::missions:
+            link("START CAMPAIGN",Page::briefing,"SIX SORTIES - RETRY ANY FAILED LEG");
+            for(unsigned i=0;i<Missions::count;++i)
+                link(Missions::routes[i].name,Page::briefing,"BEST  "+records.best[i].label());
+            back();break;
+        case Page::briefing:
+            action("LAUNCH MISSION",Action::launch_mission,briefing_index==Missions::carrier?
+                   "INTERACTIVE LANDING ENABLED":"GOLD FOR NO LOSSES - SILVER FOR ONE");
+            back();break;
+        case Page::results:
+            if(mission.next())link("NEXT MISSION",Page::briefing,"CONTINUE THE CAMPAIGN");
+            action("RETRY MISSION",Action::retry_mission,"REPLAY THIS SORTIE");
+            action("END RUN",Action::exit_mission,"RETURN TO THE MAIN MENU");break;
         case Page::custom_stage: {
             const auto chosen=custom_stage_names.empty()?std::string("NONE"):custom_stage_names[custom_stage_index%custom_stage_names.size()];
             setting(0,"STAGE",chosen,"L/R CHOOSES A STAGE",!custom_stage_names.empty());
+            link("MISSIONS AND CAMPAIGN",Page::missions,"FLY THE SIX BUNDLED MISSIONS",custom_stage_allowed);
             setting(1,"OPEN STAGE FILE","","A .JSON STAGE OR A .ZIP STAGE PACK");
             setting(2,"OPEN STAGE FOLDER","","A FOLDER HOLDING STAGE.JSON");
             setting(3,"ADD ASSETS FOLDER","","IMAGES AND AUDIO THE STAGE CAN USE");
@@ -547,6 +640,18 @@ private:
     // Presentation IDs keep the existing setting adjustments independent of page order.
     void adjust(int id,int direction) {
         auto changed=settings;
+        if(id==15){
+            const int count=int(std::size(profile_labels));
+            select_profile(GraphicsProfile((int(settings.profile)+count+direction)%count));return;
+        }
+        if(id!=6 && id!=7)changed.profile=GraphicsProfile::custom;
+        auto cycle=[&](const auto& choices,unsigned current){
+            const int count=int(std::size(choices));
+            const int index=int(std::find(std::begin(choices),std::end(choices),current)-std::begin(choices));
+            return choices[(index+count+direction)%count];
+        };
+        if(id==16)changed.display_hz=cycle(display_rates,settings.display_hz);
+        if(id==17)changed.window_height=cycle(window_heights,settings.window_height);
         if(id==0) changed.scaling=static_cast<Scaling>((static_cast<int>(settings.scaling)+scale_count+direction)%scale_count);
         if(id==1) changed.sprites=static_cast<SpriteFilter>((static_cast<int>(settings.sprites)+sprite_filter_count+direction)%sprite_filter_count);
         if(id==2) changed.clouds=!settings.clouds;
@@ -569,7 +674,7 @@ private:
             strength=unsigned(std::clamp(int(strength)+direction*5,0,100));
             if(changed.crt==Crt::off)changed.crt=Crt::subtle;
         }
-        if(id<14) change(changed);
+        if(id<14 || id==16 || id==17) change(changed);
     }
     void tile(unsigned code,float x,float y,SDL_Color color,float scale=1) {
         SDL_SetTextureColorMod(atlas,color.r,color.g,color.b);

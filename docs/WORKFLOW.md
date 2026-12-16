@@ -391,20 +391,33 @@ statistics during play. Detailed statistics show simulated and displayed FPS,
 wall time per displayed frame, CPU time per simulated frame, sprite filter/upload
 time and presentation time (including vsync wait). Values refresh once per second.
 
-Launch the optional 1440p high-refresh prototype with
-`./afterburner2 --display-1440p120 --profile`. It requests a 2560×1440 drawable
-in windowed mode, subject to the desktop's size limits. Fullscreen follows
-the desktop mode. Startup reports the actual drawable size and the display's
-reported refresh rate. The prototype targets 120 app submissions per second and
-requests renderer VSync off. It uses two completed board snapshots to interpolate
-the camera's screen offset and roll, and the position of the original or HD
-player aircraft. The HUD remains anchored and aircraft art changes pose on board
-frames. A cut resets interpolation and an occluded aircraft holds its native
-position. RetroArch presets keep the existing frame presentation and shader
-history. The interpolation can add up to one 16.768 ms board frame of visual
-delay. Input, audio and recordings follow the native clock. Profile counters
-measure app submissions and transformations. Monitor scanout follows the OS
-and display. Omit the flag for normal pacing.
+Under **Graphics → Graphics Preset**, select **Arcade** for original artwork
+and cadence or **HD** for HD Complete at that cadence. **HD Smooth** requests
+120 Hz. **Ultra** requests a 3840×2160 window and enables the four transparency
+effects. **Steam Deck** requests 1280×800 with HD artwork, native cadence and
+transparency off. **Custom** retains current values. Selecting a named preset
+replaces individual pack choices. Turn off RetroArch before changing presets.
+
+Under **Display → Presentation**, choose Arcade, 60, 90 or 120 Hz.
+**Window Height** on desktop requests drawable pixels at the selected aspect
+ratio. Fullscreen follows the desktop. The OS can constrain the actual size.
+Use `./afterburner2 --presentation-hz 90 --profile` for a one-run override
+or `--presentation-hz 0` for arcade cadence. The older `--display-1440p120`
+shortcut remains available. The app limits requests to the reported display
+rate when possible. App submissions can differ from physical scanout.
+
+Smooth motion uses completed board snapshots. The camera and player move
+between frames, as do identifiable HD world objects. Poses, HUD markers and
+animation events stay on board frames. Ambiguous objects and large jumps
+skip smoothing. RetroArch disables motion reprojection. Interpolation can
+add a board frame of visual delay plus presentation scheduling. Gameplay
+inputs, recordings and audio remain tied to the board clock.
+
+On macOS, drawables larger than 2560×1440 by pixel count use 120 ms
+of SDL startup and recovery audio instead of 80 ms. A resize updates the
+next priming threshold. It does not interrupt playback. The extra 40 ms
+provides headroom for a delayed display submission and adds output latency.
+The board continues to generate the same samples at the arcade rate.
 
 The Graphics → Sprite Filter row selects Off (default), EPX 2x, Scale3x or
 ScaleFX 3x. These filter the visible hardware sprite plane after native zoom,

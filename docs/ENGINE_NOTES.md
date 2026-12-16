@@ -17366,3 +17366,260 @@ in the separate Stage 18 process. The emulator reported zero graphics
 memory because rendering resources are accounted for outside the guest
 app. Repeat on physical hardware with graphics accounting before setting
 a device memory budget. No oracle tests ran for this presentation pass.
+
+## Preview 12 custom missions
+
+On 2026-12-13 the Mac [mission regression](../tests/mission_integration.cpp)
+ran the six bundled version 1 packs separately from cold starts with the local
+ROMs and Normal / three ships. All six reached their objectives with ordinary
+scripted inputs, no extra credits and normal damage. One additional neutral
+carrier approach correctly failed. The input index starts at zero after the
+existing custom-stage entry sequence.
+
+| Sortie | Last input | Result | Medal | Score |
+| --- | ---: | --- | --- | ---: |
+| Night Raid | 3255 | 12 targets | Bronze | 183410 |
+| Naval Assault | 2526 | 14 targets | Bronze | 191560 |
+| Storm Front | 4939 | 80 seconds | Bronze | 292310 |
+| Urban Trench | 4671 | 75 seconds | Silver | 306140 |
+| Leviathan | 2035 | Bridge destroyed | Bronze | 274610 |
+| Carrier Recovery | 1267 | Perfect trap, rearm and departure | Gold | 30280 |
+| Carrier Recovery | 473 | Off the deck | None | — |
+
+The initial Urban Trench run left the slot at input 2315 before the timer
+could finish. Both survival packs now use the existing hold at tick 16000,
+after their formation clocks start. The mission clock continues during the
+hold. In Leviathan the initial sweep lost its last aircraft with about 48%
+of total boss health left. The authored pack and generator now use 16 HP
+per engine pod and 50 for the bridge, down from 60 and 160. The two optional
+turrets retain 50 HP each. This is a first balance pass for human review.
+
+The [frontend](../src/main/frontend/missions.hpp) observes the existing
+mission result, native score and lives, landing grade and live boss phase.
+Reading the phase directly avoids a stale drawing snapshot at destruction.
+The recovery result waits for departure after a trap. The regular custom
+stage path still supports play beyond the objective. The engine change is a
+read-only accessor. The JSON edits are inputs to the existing custom pack
+interpreter. No native arcade routine or emulated device changed.
+
+Local evidence under `build/workflow/` includes `20261213T061927.910533Z`
+for the seven mission cases, `20261213T061750.290282Z` for custom-stage
+regressions and 12 rejected mutations, and `20261213T061934.517454Z` for
+the SDL menu. The menu test drives briefing, success, failure, retry and
+progression with supplied results and checks persistence across reloads.
+The independent flight runs and menu transitions do not establish an
+uninterrupted human campaign clear. Physical controls, perceived difficulty
+and Android device play remain open. These authored objectives have no
+arcade MAME equivalent.
+
+Both additional negative controls in `20261213T062045.796402Z` were
+rejected after passing baselines. A five-second Night Raid deadline caused
+a missed quota. Removing the Urban Trench hold caused premature stage exit.
+The [mutation runner](../tools/check_mission_mutations.py) edits temporary
+copies of pack data only.
+
+### Pitch 4 flight colors
+
+On 2026-12-13 the three Antigravity pitch 4 textures received a blue-gray
+color correction. For pixels with alpha at least 220, green from 160 to 205
+and RGB channel spread below 65, median blue minus red changed from
+19/20/20 to 33/34/34 (level, shallow, steep). The pitch 3 level, shallow
+and steep references measured 31/33/32. Every alpha byte and all dimensions
+matched the originals. Maximum per-pixel change in weighted RGB luma was
+0.308 or less on a 0–255 scale. Registration and nozzle coordinates are
+unchanged. All 550 pose, distance and flame-phase cases passed, including
+250 mirrored cases (`build/workflow/20261213T084937.990815Z/`).
+
+### Pitch 4 wing sweep
+
+The three pitch 4 main wings were swept back after the color pass. The
+comparison uses the projected angle in the rendered image. Fit a line to
+the midpoint between the leading and trailing edges of each outer wing,
+apply the pack's horizontal and vertical scales and take half the difference
+between the right and left line angles to remove bank.
+
+| View | Pitch 3 reference | Pitch 4 before | Pitch 4 after |
+| --- | ---: | ---: | ---: |
+| Level | 8.42° | 1.70° | 8.19° |
+| Shallow | 8.35° | 3.74° | 8.21° |
+| Steep | 8.31° | 4.64° | 8.40° |
+
+The reference uses roots 100f0, 10280 and 105a0 respectively. Texture
+dimensions, central fuselage pixels and nozzle registration stayed fixed.
+The outer wing silhouettes and their alpha changed. The exhaust regression
+passed all 550 cases including 250 mirrored cases in
+`build/workflow/20261213T085340.481550Z/`.
+
+### Custom object artwork and HD priority
+
+The eight illustrated packs use 22 base PNG files and 33 pose companions
+including shared copies. Rebuilding into a separate folder reproduced the
+files byte for byte. See [view selection](CUSTOM_STAGES.md#custom-object-artwork).
+
+The frontend refreshes stage textures after a ROM change or renderer setup.
+Registered stage overrides reuse the HD scene ownership masks, camera and
+reflections. If no stage upload is installed for a replaced root, its global
+HD selection is suppressed so the native stage art stays visible. Leaving
+the stage restores the global selection. The Urban Trench mission check
+covers both paths.
+
+The mission object layer uses premultiplied alpha, with 2–5 samples per
+board pixel on each axis according to display height. Native foreground
+coverage masks the layer before camera reprojection. The HD scene, player
+and overlays draw afterwards. No director, collision or board state changes
+are needed. The pose tests check mirrored selection, fallback and distinct
+subpixels. The Sunset Strike frame 20 capture shows both banks of the purple
+wing and the HD player aircraft.
+
+With HD Complete at frame 312, Urban Trench originally showed an arcade
+cliff. The same frame now shows the illuminated facade with the HD aircraft
+still visible. Frame 340 also shows Iron Trench panels and Sunset Strike
+crystals in their respective packs. No captures are distributed.
+
+### Standalone stage exits
+
+On 2026-12-15, `python3 tools/workflow.py run verify-missions -j 5` passed
+the six objectives, the missed-deck case and five more real-ROM runs on Mac.
+The standalone runs required a live player, active play and natural exit from
+the custom slot. Canyon Combat exited at input 1465 with three lives.
+Iron Trench, Twilight Trench Run and Sunset Strike exited at 1719 with two
+lives each. Player Runway Landing reached rollout and exited at 587 with
+three lives. These runs start independently. They establish scripted
+completion for the full catalog when combined with the eight sequence checks.
+
+## Preview 12 Smooth Flight
+
+The native frontend schedules display slots separately from board steps.
+It samples the phase before board work and waits for the submission boundary
+after drawing. Repeated presentations consume no additional game input or
+PCM. The scheduler drops expired display slots and retains bounded board
+debt. Arcade cadence remains the default.
+
+The wide scene carries the submitting object slot and handler through depth
+sorting. The renderer tracks the previous and current centers across priority
+and LOD changes. Camera compensation prevents a second translation. Draws
+keep their current texture, palette, clipping mask and order. Missing,
+ambiguous or discontinuous tracks, camera cuts and screen-space elements
+skip object interpolation. The F-14 and its attached flames keep their own
+registration path.
+
+Compatible built-in profiles reuse uploads. The software backend keeps
+canonical pixels and lazily caches reflected textures with a 64 MiB pixel
+budget per layer. The software regression covers deferred creation, a
+retained upload after the original owner is released and rejected reloads.
+The GPU path uses texture coordinates for mirroring. Running
+`test-enemy-aircraft` with the dummy video driver under macOS time counters
+peaked at 1109 MiB resident across the full test process.
+
+### Mac submission timing
+
+On 2026-12-15 an M1 Pro with a 120 Hz display mode ran HD Complete using
+Metal and a local release-build input harness. The harness supplied a
+10.8-second lateral sweep, pitch changes, full throttle and periodic fire.
+The table reports intervals between completed app submissions from
+`AB2_FRAME_TIMINGS`, excluding startup and shutdown boundaries. These
+measurements include the host and renderer. They cannot establish physical
+scanout, GPU execution time or button-to-screen latency.
+
+| Requested output | Stage | Board frames | Submissions/s | p99 ms | Worst ms | Audio underruns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1280×800 at 60 Hz | 18 | 600 | 60.00 | 16.77 | 17.03 | 0 |
+| 1920×1080 at 90 Hz | 1 | 600 | 90.00 | 11.27 | 12.52 | 0 |
+| 2560×1440 at 120 Hz | 18 | 720 | 109.35 | 10.67 | 12.19 | 0 |
+| 2160p window request, effects on | 22 | 3600 | 59.64 | 18.00 | 75.97 | 1 |
+| 2160p window request, effects off | 22 | 3600 | 59.64 | 17.81 | 21.69 | 0 |
+| 2160p window request, effects on, repeat | 22 | 3600 | 59.64 | 17.79 | 18.97 | 0 |
+| 3840×2160 render target, effects on | 22 | 3600 | 59.64 | 17.93 | 48.26 | 0 |
+| 3840×2160 render target, effects off | 22 | 3600 | 59.64 | 18.27 | 66.33 | 1 |
+
+The 800p check explicitly selected 60 Hz. The Steam Deck preset defaults to
+arcade cadence. The Stage 18 trace included interpolated roots for jets,
+helicopters, foliage, architecture, missiles and explosions. At 1440p a
+board step plus scene rendering could exceed the 8.33 ms submission budget.
+The simulation continued at arcade speed.
+
+The stock executable reported a 3840×1706 drawable for the requested
+3840×2160 window. Treat all three windowed measurements as desktop-limited.
+The first windowed Stage 22 run overlapped regression work. At board frame 3468 the
+present call took 66.48 ms, followed by 45.96 ms of work on the next
+frame. SDL reported one underrun and re-prime. The same input sequence
+with effects on and the other checks winding down did not reproduce it.
+The three runs do not isolate the cause. Keep the stall under investigation.
+Peak resident sizes from the Mac process counters were about 719 MiB with
+effects, 587 MiB without and 717 MiB on repeat. These figures exclude some
+driver allocations and do not represent dedicated GPU memory.
+
+For the full 4K comparison the harness rendered to a 3840×2160 texture,
+then copied it to the window. The 398×224 logical view occupied 3837×2160
+pixels at its original ratio. With effects enabled, frame 2631 took 41.24 ms
+of wall work, including 6.19 ms of board time, 3.61 ms of scene rendering
+and 0.17 ms in the final copy and present section. The counters do not
+identify the remaining wait. The long gap occurred at a different frame
+from the windowed stall. With effects off, the final copy and present
+section took 53.06 ms at frame 2532. SDL registered one underrun. Disabling
+transparency did not eliminate stalls. Trace host scheduling and Metal
+command completion together before attributing the remaining time to a
+specific rendering pass.
+
+### Platform checks
+
+The main workflow, native menu, mission checks, software aircraft renderer
+and native release build passed. The Android ARM64 debug APK passed manifest,
+entry-point, signature and 16 KiB alignment checks. ADB could not establish
+a connection. Android hardware, Steam Deck power and thermal measurements,
+physical input latency and native 4K scanout remain unverified.
+
+### Mac pacing and audio follow-up
+
+On 2026-12-15 the Mac renderer split the final HD surface pass into
+contiguous bands. The sprite lists, per-pixel masks and palette are complete
+before the split. The caller joins all bands before the next raster change.
+Clips shorter than 32 rows stay serial. A tilted scene rendered as a single
+clip and as 19-row strips produced identical backgrounds, sprites, protection
+masks and ground indices in `test-enemy-aircraft`.
+
+At 1440p, the previous Stage 18 run averaged 5.47 ms of board work and
+3.41 ms of scene work per board step. Together these exceeded the 8.33 ms
+slot even before submission. In the first 900-frame check, scene time fell
+to 2.49 ms per board step, with 120.01 submissions/s and zero underruns.
+These averages use rows with board work, excluding presentation-only rows.
+
+Mac drawables above 3,686,400 pixels prime the original SDL stream with
+120 ms of PCM, up from 80 ms. This adds 40 ms of output latency at
+startup and recovery. Changing the window only affects the next priming
+cycle. The active stream still uses the existing backpressure threshold.
+The SDL-only regression checks that five packets keep playback paused,
+six start it and a 70 ms producer gap causes no starvation. Board clocks,
+input deadlines, PCM generation and device sample rate are unchanged.
+
+The repeat used the same M1 Pro, HD Complete, scripted control sweep and
+frame interval calculation as the original run. The 4K cases again used a
+3840×2160 target copied to the desktop window. The 1440p run used the
+window directly. Some checks overlapped local regression and build work.
+
+| Output | Stage | Board frames | Submissions/s | p99 ms | Worst ms | Underruns / re-primes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1440p at 120 Hz | 18 | 2400 | 119.95 | 9.91 | 22.99 | 0 / 0 |
+| 4K target, effects on | 22 | 3600 | 59.64 | 17.95 | 18.65 | 0 / 0 |
+| 4K target, effects off | 22 | 3600 | 59.64 | 17.84 | 25.06 | 0 / 0 |
+| 4K target, effects off, interrupted repeat | 22 | 3567 | 59.64 | 17.91 | 51.82 | 0 / 0 |
+| 4K target, effects off, additional timing probes | 22 | 3600 | 59.64 | 17.87 | 20.08 | 0 / 0 |
+
+The long Stage 18 run had one interval over 16.67 ms. The 4K repeat
+included 33 paused samples at the end. Its row excludes those samples.
+The 51.82 ms gap occurred during play. Board and scene work took 5.29
+and 2.09 ms on frame 4496 and the final present section took 0.12 ms.
+The available counters cannot attribute the rest of that gap. Instrumenting
+the event pump, input, drawing and submission separately on December 16
+did not reproduce that outlier. The repeat establishes that the audio
+reserve can cover a slow frame. Occasional visual stalls remain possible.
+
+A diagnostic run requesting VSync off at arcade cadence averaged 59.64
+submissions/s over 3600 frames. Its p99 was 18.05 ms and its worst gap
+was 41.70 ms, with no underrun. The final target copy and presentation
+section at frame 3826 took 25.07 ms of wall time and 0.24 ms of calling
+thread CPU time. That points to time spent waiting or descheduled, without
+isolating the driver or compositor. Keep the existing VSync policy.
+The native release build, main workflow, frame pacing, integrated rendering,
+ground, aircraft and both audio regression paths passed. No oracle runs
+were used for this presentation change.
