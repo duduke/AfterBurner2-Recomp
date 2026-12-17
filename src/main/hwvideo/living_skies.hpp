@@ -52,10 +52,10 @@ struct LivingSkies {
                 return (map.sample(u,255.f*(1-v))+128.f)*(feather/255.f);
             };
             if(layers&clouds){
-                const float far=layer(light_map,along*1.05f+camera_x*.04f+drift*2,12,57);
-                const float near=layer(light_map,-along*.69f+camera_x*.14f+drift*5+193,39,103);
+                const float far_cloud=layer(light_map,along*1.05f+camera_x*.04f+drift*2,12,57);
+                const float near_cloud=layer(light_map,-along*.69f+camera_x*.14f+drift*5+193,39,103);
                 const unsigned tint=light==night?0x8294c3:light==sunset?0xffdfbf:0xf4f7ff;
-                color=blend(color,tint,.63f*far+.53f*near);
+                color=blend(color,tint,.63f*far_cloud+.53f*near_cloud);
             }
             if(layers&storm){
                 // A slow, local glow inside the cloud bank avoids full-screen flashes.
