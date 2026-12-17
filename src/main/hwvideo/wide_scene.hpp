@@ -574,6 +574,8 @@ private:
                 anchor,enemy_selections,identity.owner,identity.frame,shift,false,
                 identity.uncropped_left,identity.uncropped_bottom);
             if(draw){
+                if(draw->player_damage && draw->palette==0x2c)
+                    draw->tint=colors[0x2ce]&0xffffff;
                 if(draw->overlay_palette!=OverlayPalette::none)
                     overlay_palette(*draw,bank.subspan(slot*16,16),anchors.empty()?
                         std::span<const int>{}:std::span<const int>{anchors}.subspan(slot,1));

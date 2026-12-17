@@ -465,6 +465,18 @@ void check_player_damage(const Roms& rom,const Presentation::EnemyAircraftAssets
         for(unsigned flags=0;flags<16;++flags){
             const auto words=descriptor(rom,frame,flags&1,flags&2,flags&4,flags&8,palette);
             const auto draw=catalog.match(words,0,223,INT32_MIN,art,owner,frame,{},overlay);
+            if(palette==0xf2){
+                auto impact=words;
+                impact[6]=0x2c;
+                const auto falling=catalog.match(impact,0,223,INT32_MIN,art,owner,frame);
+                require(falling && falling->player_damage && falling->palette==0x2c &&
+                    falling->root_frame_address==frame && selection.matches(frame,falling->palette,true) &&
+                    falling->flip_x==bool(flags&1) && falling->flip_y==bool(flags&2),
+                    "Impact palette lost the HD airframe or its reflection");
+                require(!catalog.match(impact,0,223,INT32_MIN,art,SpriteOwner::object,frame) &&
+                    !catalog.match(impact,0,223,INT32_MIN,art,owner,frame+16),
+                    "Impact palette matched without exact player ownership");
+            }
             require(draw && draw->player_damage && draw->frame_address==frame &&
                 draw->flip_x==bool(flags&1) && draw->flip_y==bool(flags&2),
                 "Player damage frame, LOD or reflection did not resolve");
@@ -513,10 +525,44 @@ void check_player_damage(const Roms& rom,const Presentation::EnemyAircraftAssets
         effects.draws.front().opacity==explosion_opacity &&
         std::any_of(effects.visibility.begin(),effects.visibility.end(),[](auto pixel){return pixel!=0;}),
         "Clipped HD explosion lost its visible translucent draw");
+    // The falling airframe switches to the live impact palette before breakup.
+    crash->sprite_identity[0]={SpriteOwner::player_damage,0x10150};
+    copy_descriptor(*crash,0,descriptor(rom,0x10150,true,false,false,false,0x2c));
+    crash->palette[0x2ce]=0x000f;
+    crash->ns=2;
+    scene.render({crash.get(),1},2,false);
+    const auto hull=scene.view().enemies.draws;
+    require(hull.size()==1 && hull.front().player_damage && hull.front().flip_x &&
+        hull.front().tint!=0xffffff && hull.front().tint!=0,"Impact lost its HD hull or live tint");
     ++clipped[1];
     require(!at_edge(SpriteOwner::player_damage,explosion,original_bottom),
         "Clipped crash explosion accepted an unrelated source word");
     std::cout<<"F-14 damage: 265 airframe and 20 companion records, including scan/reflection combinations.\n";
+}
+
+void check_canyon(const Presentation::EnemyAircraftAssets& catalog,
+        std::span<const Presentation::SpriteArtSelection> art) {
+    using namespace Presentation;
+    // Stage 17 right column and Stage 8 column crossing both edges.
+    const auto check=[&](std::array<uint16_t,8> words,int x,int left,int bottom){
+        constexpr unsigned frame=0x1d270;
+        const auto lookup=[&](unsigned id,int origin){
+            return catalog.match(words,0,223,x,art,SpriteOwner::object,id,{},false,left,origin);
+        };
+        const auto column=lookup(frame,bottom);
+        require(column && column->x==left && column->y==bottom-int(column->height)+1 &&
+            column->flip_x==!(words[4]&0x4000) && column->top==0 && column->bottom==223,
+            "Oversized canyon column lost its origin, mirror or HD registration");
+        require(!lookup(frame+16,bottom) && !lookup(frame,INT32_MIN),
+            "Canyon crop matched without exact frame and projection");
+        ++words[1];
+        require(!lookup(frame,bottom),"Canyon crop accepted a different source word");
+    };
+    check({0x0de1,0xe9ff,0xebba,0x110e,0x310e,0xe1,0x6e,0},252,252,276);
+    check({0x0de3,0xe861,0xea78,0x108b,0x308b,0xe3,0x6d,0},-70,-270,462);
+    const std::array<uint16_t,8> wall{0x0f72,0x50a7,0x3e8f,0x12bb,0xa2bb,0x19,0x4b,0};
+    const auto edge=catalog.match(wall,0,223,-47,art,SpriteOwner::object,0x1da00,{},false,-215);
+    require(edge && edge->x==-215 && edge->flip_x,"Reduced stone wall lost its clipped source words");
 }
 
 void check_water_layers(const Roms& rom){
@@ -675,6 +721,7 @@ int main() try {
     if(!combined.load_packs(manifests,&catalog,damage_paths))throw std::runtime_error(combined.load_error());
     require(combined.supported_art().size()==880,"All scene packs did not coexist");
     check_player_damage(rom,catalog,combined.supported_art());
+    check_canyon(catalog,combined.supported_art());
     const auto mapping=Frontend::SpritePack::read("hd");
     Frontend::Settings selected;
     mapping.select(selected,"hd");

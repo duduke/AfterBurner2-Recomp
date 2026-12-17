@@ -17,8 +17,14 @@ struct SpriteArtSelection {
     std::optional<std::array<float,2>> attachment{};
     bool player_damage{};
     bool operator==(const SpriteArtSelection&) const = default;
+    // Main $EA86 changes the falling hull's palette before breakup.
+    // The same color on a shadow or an explosion is unrelated.
+    static bool impact_palette(bool damage,unsigned registered,unsigned live) {
+        return damage && registered==0xf2 && live==0x2c;
+    }
     bool matches(unsigned frame,unsigned color,bool damage=false) const {
-        return player_damage==damage && root==frame && (!palette || *palette==color);
+        return player_damage==damage && root==frame && (!palette || *palette==color ||
+            impact_palette(damage,*palette,color));
     }
 };
 
@@ -31,6 +37,7 @@ class EnemyAircraftAssets {
         SpriteOwner required_owner{};
         bool blank{};
         OverlayPalette overlay_palette{};
+        bool scenery{};
     };
     std::vector<Frame> frames;
     ProjectileArt projectile_art;
@@ -123,6 +130,7 @@ public:
         // Main $8466 reads each scenery entry's graphics table. Its hit
         // and award bytes (+6/+7) select the scoring ground targets ($8C1C,
         // $E542). Read their art roots from the ROM just like the air rows.
+        const auto ground_begin=frames.size();
         constexpr unsigned ground_table = 0x3f000;
         if (main.size() >= ground_table + 256 * 8) {
             roots.clear();
@@ -196,6 +204,8 @@ public:
             if (read_row(roots,row+4,group.count))
                 register_family(roots,group.neutral,group.count);
         }
+        // Both scored and decorative scenery use the same oversized projection.
+        for(size_t i=ground_begin;i<frames.size();++i)frames[i].scenery=true;
 
         // Carrier departure and landing both request this hull. Sub $9E4
         // selects its four smaller records from the common zoom table.
@@ -391,7 +401,8 @@ public:
         const int y = int(d[0] & 511) - 256+shift.y;
         const auto registered_crop = [&](const Frame& frame) {
             return frame.address==selected_frame &&
-                (frame.root==carrier_root || player_crash_art(owner));
+                (frame.root==carrier_root || player_crash_art(owner) ||
+                 (frame.scenery && owner==SpriteOwner::object));
         };
         const bool clipped_left=!leftwards && uncropped_left!=INT32_MIN && uncropped_left<x;
         const bool clipped_bottom=upwards && uncropped_bottom!=INT32_MIN && uncropped_bottom>y;
@@ -411,7 +422,8 @@ public:
         bool ambiguous = false;
         for (auto it = first; it != frames.end() && it->bank == bank && it->pitch == stride; ++it) {
             const auto start = it->offset + (reverse_rows ? it->pitch * (it->height - 1) : 0);
-            if ((it->palette && it->palette != palette) ||
+            if ((it->palette && it->palette != palette &&
+                 !SpriteArtSelection::impact_palette(it->required_owner==SpriteOwner::player_damage,it->palette,palette)) ||
                 (it->required_owner!=SpriteOwner::unknown && it->required_owner!=owner) ||
                 (it->required_owner==SpriteOwner::radar_marker && it->address!=selected_frame) ||
                 (selected_frame && (it->projectile || it->palette || it->blank) && it->address != selected_frame)) continue;
@@ -423,7 +435,13 @@ public:
                 const unsigned words=clipped_left?((x-uncropped_left)/8*hz+511)/512:0;
                 const unsigned rows=clipped_bottom?((uncropped_bottom-y)*vz+511)/512:0;
                 const unsigned row_start=start-rows*stride;
-                if (offset!=uint16_t(row_start+words) && offset!=uint16_t(row_start-words)) continue;
+                if (it->scenery && clipped_left) {
+                    // The scaler rounds the skipped source words down again
+                    // when moving the screen anchor. At reduced scale several
+                    // source words can project to the same eight-pixel step.
+                    const unsigned skipped=uint16_t(backwards?row_start-offset:offset-row_start);
+                    if(skipped>=stride || (skipped*512/hz)*8!=unsigned(x-uncropped_left))continue;
+                } else if (offset!=uint16_t(row_start+words) && offset!=uint16_t(row_start-words)) continue;
             }
             if(player_crash_art(it->required_owner)){
                 if((it->required_owner==SpriteOwner::player_debris)!=debris_overlay)continue;

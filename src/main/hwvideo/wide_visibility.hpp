@@ -303,7 +303,9 @@ class WideVisibility {
             if(s.rejected||!present)extras.push_back({s.request,s.rejected?4u:5u,owner(s),motion_key(s)});
         }
         for(auto& extra:extras){auto& q=extra.request;auto p=projector.project(q,shared,{rom.subcpu.rom,rom.subcpu.length},margin);if(interpolated)p=WideSpriteProjection::halfway(p,q);if(p.descriptor[0]&0x50)continue;
-            WideDescriptor d{p.descriptor,p.x,q[2],true,extra.kind,{extra.owner,distance_frame(q)}};d.identity.motion_key=extra.motion_key;auto where=std::find_if(current.begin(),current.end(),[&](auto& x){return x.depth>d.depth;});current.insert(where,d);}
+            WideDescriptor d{p.descriptor,p.x,q[2],true,extra.kind,
+                {extra.owner,distance_frame(q),p.uncropped_left,p.uncropped_bottom,extra.motion_key}};
+            auto where=std::find_if(current.begin(),current.end(),[&](auto& x){return x.depth>d.depth;});current.insert(where,d);}
     }
 public:
     explicit WideVisibility(Roms& r,unsigned m=39):rom(r),margin(m),scratch_bus(r.maincpu.rom,r.maincpu.length,r.subcpu.rom,r.subcpu.length,scratch_memory){

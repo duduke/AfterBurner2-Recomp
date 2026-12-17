@@ -16997,9 +16997,19 @@ The presentation observer tags requests issued by the player handlers
 physical frame ID before selecting a damage texture. The enemy callers of
 `$34BE0` continue using their existing art. When the HD explosion pack is
 active too, only the owned `$15` fuselage cels take precedence over its
-registrations. Impact flash `$2C` and the independent effect tracks follow
-their existing paths. Both axes of mirroring, magnification and sprite-slot
+registrations. When Main `$EA86` changes an intact player hull from `$F2`
+to `$2C`, the same damage image remains registered and takes its tint from
+live pen 14. This alias requires the player damage owner and exact frame.
+Independent effects and shadows retain their own palette rules. Both axes of
+mirroring, magnification and sprite-slot
 occlusion still come from the board descriptors.
+
+For oversized ground objects such as canyon slab `$1D270`, the presentation
+observer carries the original left and bottom through extended projections.
+The renderer checks the selected frame and the source skips from Sub
+`$8A2/$942` before restoring the full texture origin. For reduced widths,
+projecting the actual skipped words back to screen space avoids losing a
+word to integer rounding.
 
 The focused Mac renderer regression exercised all 265 frame registrations at
 all 16 combinations of reflection and scan direction, and loaded the damage
