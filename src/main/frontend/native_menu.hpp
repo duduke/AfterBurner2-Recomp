@@ -12,7 +12,7 @@
 #include "roms.hpp"
 #include "engine/game_session.hpp"
 #include "frontend/native_settings.hpp"
-#include "frontend/missions.hpp"
+#include "frontend/arcade_plus.hpp"
 #include "frontend/sprite_pack.hpp"
 #include "frontend/native_input.hpp"
 #include "frontend/native_music.hpp"
@@ -26,7 +26,7 @@ struct Performance {
 // board's RAM, palette, frame pixels, registers or device clocks.
 class NativeMenu {
 public:
-    enum class Action { none, close, start, restart, practice, shuffle, custom_stage, launch_mission, retry_mission, exit_mission, arcade, quit };
+    enum class Action { none, close, start, restart, practice, shuffle, custom_stage, launch_mission, retry_mission, exit_mission, time_attack, survival, playback, arcade, quit };
     NativeMenu(SDL_Renderer* renderer, const Roms& rom, Settings settings, bool pixel_art)
         : settings(settings), renderer(nullptr), scale_count(pixel_art?4:3), practice_stages(StageCatalog::count(rom)) {
         rebind(renderer,rom);
@@ -95,6 +95,7 @@ public:
             const bool ultra=profile==GraphicsProfile::ultra;
             changed.viewport=arcade?Viewport::original:deck?Viewport::wide16_10:Viewport::wide16_9;
             changed.ground=!arcade;
+            if(arcade)changed.flight_effects=0;
             changed.hud=Hud::original;changed.crt=Crt::off;
             changed.scaling=Scaling::nearest;changed.sprites=SpriteFilter::none;
             changed.clouds=changed.trails=changed.explosions=changed.afterburner=ultra;
@@ -120,6 +121,21 @@ public:
     bool shuffle_active{},shuffle_allowed{true};
     Missions::Records records;
     Missions::Run mission;
+    Plus::Run challenge;
+    Plus::Replay playback;
+    std::vector<Plus::Replay> replays;
+    std::function<void()> refresh_replays,choose_replay_folder;
+    void reload_replays(){
+        selected=scroll=0;notice.clear();
+        if(refresh_replays)refresh_replays();
+    }
+    void show_plus_result(GameSession& game){
+        open(game);
+        current=Page::plus_result;
+        notice.clear();
+        selected=challenge.mode==Plus::Mode::replay?3:4;
+        record_notice=challenge.save();
+    }
     unsigned briefing_index{};
     bool linked{};
     std::string record_notice;
@@ -131,9 +147,9 @@ public:
     std::vector<std::string> custom_stage_assets;
     std::string custom_stage_error;
     bool custom_stage_allowed{true};
-    std::function<void()> open_stage_file,open_stage_folder,add_assets_folder,add_assets_zip,clear_stage_assets,refresh_custom_stages;
+    std::function<void()> open_stage_editor,open_stage_file,open_stage_folder,add_assets_folder,add_assets_zip,clear_stage_assets,refresh_custom_stages;
     std::function<bool(const Settings&)> apply;
-    enum class Page { root, modes, settings, display, graphics, effects, crt, diagnostics,
+    enum class Page { root, modes, plus, replays, plus_result, settings, display, graphics, effects, skies, crt, diagnostics,
         controls, bindings, analog, monitor, feedback, cues, feedback_tests,
         audio, music, volumes, output, arcade, practice, shuffle, shader_library, custom_stage, missions, briefing, results, sprite_replacements, sprite_picker, sprite_advanced };
     Page page() const {return current;}
@@ -160,7 +176,7 @@ public:
         game.set_paused(was_paused);opened=false;
     }
     bool is_open() const {return opened;}
-    bool in_video() const {return current==Page::display || current==Page::graphics || current==Page::effects || current==Page::crt || current==Page::sprite_replacements || current==Page::sprite_picker || current==Page::sprite_advanced;}
+    bool in_video() const {return current==Page::display || current==Page::graphics || current==Page::skies || current==Page::effects || current==Page::crt || current==Page::sprite_replacements || current==Page::sprite_picker || current==Page::sprite_advanced;}
     bool in_dips() const {return current==Page::arcade;}
     bool in_controls() const {return current==Page::controls || current==Page::bindings || current==Page::analog;}
     bool in_calibration() const {return current==Page::monitor;}
@@ -191,6 +207,10 @@ public:
         if(!enter && key!=SDLK_LEFT && key!=SDLK_RIGHT)return Action::none;
         if(!row.enabled){notice=row.help;return Action::none;}
         if(row.kind==Kind::back)return enter?back():Action::none;
+        if(current==Page::replays){
+            if(enter && row.id==1){choose_replay_folder();return Action::none;}
+            return enter?Action::playback:Action::none;
+        }
         if(enter && row.destination==Page::briefing){
             linked=current==Page::results || selected==0;
             briefing_index=current==Page::results?mission.index+1:linked?0:unsigned(selected-1);
@@ -232,6 +252,7 @@ public:
                 custom_stage_index=unsigned((int(custom_stage_index)+count+direction)%count);
                 custom_stage_error.clear();
             }
+            else if(enter && row.id==7 && open_stage_editor)open_stage_editor();
             else if(enter && row.id==1 && open_stage_file)open_stage_file();
             else if(enter && row.id==2 && open_stage_folder)open_stage_folder();
             else if(enter && row.id==3 && add_assets_folder)add_assets_folder();
@@ -337,8 +358,8 @@ public:
     // ROM-font text for gameplay overlays drawn outside the menu.
     void overlay_text(const std::string& value,float x,float y,SDL_Color color,float scale=1) {text(value,x,y,color,scale);}
     void draw_practice_status() {
-        if(!active_practice_stage && !shuffle_active && custom_stage_label.empty())return;
-        const std::string label=!custom_stage_label.empty()?custom_stage_label:shuffle_active?"SHUFFLE":"PRACTICE FROM "+std::to_string(active_practice_stage);
+        if(!challenge.active() && !active_practice_stage && !shuffle_active && custom_stage_label.empty())return;
+        const std::string label=challenge.active()?challenge.label():!custom_stage_label.empty()?custom_stage_label:shuffle_active?"SHUFFLE":"PRACTICE FROM "+std::to_string(active_practice_stage);
         // Stay below the score strip and above the native bottom instruments.
         const float top=settings.stats==Stats::detailed?74.f:settings.stats==Stats::fps?36.f:28.f;
         SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
@@ -389,17 +410,18 @@ private:
     const unsigned practice_stages;
     bool opened{},was_paused{},initial{};
     mutable int scroll{};
-    void visit(Page page){history.push_back({current,selected,scroll});current=page;selected=0;scroll=0;notice.clear();if(page==Page::music)music->refresh();if(page==Page::custom_stage && refresh_custom_stages)refresh_custom_stages();}
+    void visit(Page page){history.push_back({current,selected,scroll});current=page;selected=0;scroll=0;notice.clear();if(page==Page::replays && refresh_replays)refresh_replays();if(page==Page::music)music->refresh();if(page==Page::custom_stage && refresh_custom_stages)refresh_custom_stages();}
     Action back(){
-        if(current==Page::results)return Action::exit_mission;
+        if(current==Page::results || current==Page::plus_result)return Action::exit_mission;
         if(current==Page::root)return Action::close;
         if(feedback)feedback->stop();if(current==Page::output && audio)audio->clear();
         if(current==Page::music && music)music->stop_preview();if(current==Page::bindings && input)input->cancel();
         const auto previous=history.back();history.pop_back();current=previous.page;selected=previous.selected;scroll=previous.scroll;notice.clear();
         return Action::none;
     }
-    int capacity()const{return current==Page::root?6:current==Page::settings?8:7;}
-    float spacing()const{return current==Page::root?15.f:current==Page::settings?16.f:17.f;}
+    bool eight_rows()const{return current==Page::settings || current==Page::graphics || current==Page::skies;}
+    int capacity()const{return current==Page::root?6:eight_rows()?8:7;}
+    float spacing()const{return current==Page::root?15.f:eight_rows()?16.f:17.f;}
     int first_row()const {
         scroll=std::clamp(scroll,0,std::max(0,row_count()-capacity()));
         if(selected<scroll)scroll=selected;
@@ -409,11 +431,14 @@ private:
     float row_top(int row)const{return (current==Page::briefing || current==Page::results?132.f:current==Page::root?106.f:60.f)+(row-first_row())*spacing();}
     std::string page_title()const {
         switch(current){
+        case Page::plus:return "ARCADE PLUS";
+        case Page::plus_result:return challenge.outcome;
+        case Page::replays:return "REPLAYS";
         case Page::missions:return "CUSTOM MISSIONS";
         case Page::briefing:case Page::results:return {};
-        case Page::root:return !custom_stage_label.empty()?"PAUSED - CUSTOM STAGE":active_practice_stage?"PAUSED - PRACTICE "+std::to_string(active_practice_stage):shuffle_active?"PAUSED - SHUFFLE":"PAUSED - ARCADE";
+        case Page::root:return challenge.active()?"PAUSED - ARCADE PLUS":!custom_stage_label.empty()?"PAUSED - CUSTOM STAGE":active_practice_stage?"PAUSED - PRACTICE "+std::to_string(active_practice_stage):shuffle_active?"PAUSED - SHUFFLE":"PAUSED - ARCADE";
         case Page::modes:return "CHANGE MODE";case Page::settings:return "SETTINGS";
-        case Page::display:return "DISPLAY";case Page::graphics:return "GRAPHICS";case Page::sprite_replacements:return "SPRITE REPLACEMENTS";
+        case Page::display:return "DISPLAY";case Page::graphics:return "GRAPHICS";case Page::skies:return "LIVING SKIES";case Page::sprite_replacements:return "SPRITE REPLACEMENTS";
         case Page::sprite_picker:return "SELECT SPRITE PACK";
         case Page::sprite_advanced:return "ADVANCED SPRITES";case Page::effects:return "TRANSPARENCY EFFECTS";
         case Page::shader_library:return "IMPORTED SHADER PRESETS";
@@ -428,6 +453,9 @@ private:
         return {};
     }
     std::string page_context()const {
+        if(current==Page::plus)return "STAGE 1  /  LOCAL CHALLENGES";
+        if(current==Page::plus_result)return record_notice;
+        if(current==Page::replays)return "COLD BOOT  /  RECORDED DIPS";
         if(current==Page::missions)return "CHOOSE A SORTIE OR FLY ALL SIX";
         if(current==Page::settings)return "CHOOSE A CATEGORY";
         if(current==Page::practice)return "STARTS A FRESH SESSION";
@@ -461,12 +489,38 @@ private:
             action(initial?"ARCADE":"RESUME",initial?Action::start:Action::close,initial?"INSERT COIN / START IN ARCADE":"");
             if(initial){link("PRACTICE",Page::practice,practice_allowed?"START AT A SELECTED STAGE":recording,practice_allowed);link("SHUFFLE",Page::shuffle,shuffle_allowed?"PLAY STAGES IN RANDOM ORDER":recording,shuffle_allowed);link("CUSTOM STAGE",Page::custom_stage,custom_stage_allowed?"LOAD A STAGE FROM A FILE":recording,custom_stage_allowed);}
             else {action("RESTART RUN",Action::restart,"ENDS AND RESTARTS THE CURRENT RUN");link("CHANGE MODE...",Page::modes,"STARTING A MODE ENDS THIS RUN");}
-            link("SETTINGS",Page::settings);action("QUIT",Action::quit);break;
+            link("SETTINGS",Page::settings);
+            if(initial)link("ARCADE PLUS",Page::plus,"TIME ATTACK / SURVIVAL / REPLAYS",practice_allowed);
+            action("QUIT",Action::quit);break;
         case Page::modes:
             action("ARCADE",Action::arcade,practice_allowed&&shuffle_allowed?"START A FRESH ARCADE SESSION":recording,practice_allowed&&shuffle_allowed);
             link("PRACTICE",Page::practice,practice_allowed?"START AT A SELECTED STAGE":recording,practice_allowed);
             link("SHUFFLE",Page::shuffle,shuffle_allowed?"PLAY STAGES IN RANDOM ORDER":recording,shuffle_allowed);
-            link("CUSTOM STAGE",Page::custom_stage,custom_stage_allowed?"LOAD A STAGE FROM A FILE":recording,custom_stage_allowed);back();break;
+            link("CUSTOM STAGE",Page::custom_stage,custom_stage_allowed?"LOAD A STAGE FROM A FILE":recording,custom_stage_allowed);
+            link("ARCADE PLUS",Page::plus,"TIME ATTACK / SURVIVAL / REPLAYS",practice_allowed);back();break;
+        case Page::plus:
+            action("TIME ATTACK",Action::time_attack,"REACH STAGE 2 AS FAST AS POSSIBLE");
+            action("SURVIVAL",Action::survival,"ONE LIFE / +10000 PER 20 SEC WAVE");
+            link("REPLAYS",Page::replays,"PLAY LOCAL AB2PHYS1 RECORDINGS");back();break;
+        case Page::replays:
+            if(replays.empty())setting(0,"NO RECORDINGS","","ADD INPUT AND JSON TO REPLAYS",false);
+            for(const auto& r:replays){
+                auto name=r.path.filename().string();
+                for(auto& c:name)c=char(std::toupper(static_cast<unsigned char>(c)));
+                const auto& d=r.dips;
+                const auto help="ROM "+r.rom_id+" / DIPS "+std::to_string(d[0])+" "+std::to_string(d[1])+" "+std::to_string(d[2]);
+                setting(0,name.substr(0,18),r.error.empty()?Plus::elapsed(r.count):"INCOMPATIBLE",
+                    r.error.empty()?help:r.error,r.error.empty());
+            }
+            if(choose_replay_folder)setting(1,"OPEN FOLDER...","","CHOOSE A REPLAY DIRECTORY");
+            back();break;
+        case Page::plus_result:
+            setting(0,"TIME",Plus::elapsed(challenge.frames),"",false);
+            setting(0,"BOARD FRAMES",std::to_string(challenge.frames),"",false);
+            setting(0,"SCORE",std::to_string(challenge.score),"",false);
+            if(challenge.mode!=Plus::Mode::replay)
+                setting(0,"BEST",challenge.best?Plus::elapsed(challenge.best):"NONE","",false);
+            action("RETRY",Action::restart);action("MAIN MENU",Action::exit_mission);break;
         case Page::settings:
             link("DISPLAY",Page::display);link("GRAPHICS",Page::graphics);link("CRT AND SHADERS",Page::crt);
             if(input)link("CONTROLS",Page::controls);if(music)link("AUDIO",Page::audio);
@@ -492,7 +546,24 @@ private:
             setting(8,"GROUND",settings.ground?"CORRECTED":"ORIGINAL");link("TRANSPARENCY",Page::effects);
             link("SPRITE REPLACEMENTS",Page::sprite_replacements);
             setting(15,"GRAPHICS PRESET",profile_labels[unsigned(settings.profile)],"CHANGES PACK AND DISPLAY SETTINGS");
+            link("LIVING SKIES",Page::skies,"SKY AND HD FLIGHT EFFECTS");
             back();break;
+        case Page::skies:{
+            const bool available=settings.sprite_pack.empty() || sprite_mapping.has("horizon");
+            setting(18,"ROLLING HORIZON",settings.detailed_horizon?"HD":"ORIGINAL",
+                available?"ENABLE HD FOR SKY EFFECTS":"PACK HAS NO HORIZON",available);
+            const bool enabled=available && settings.detailed_horizon;
+            constexpr const char* labels[]{"PARALLAX CLOUDS","DISTANCE HAZE","THUNDERSTORM","WATER RIPPLES","REFLECTIONS"};
+            for(int i=0;i<5;++i)setting(19+i,labels[i],settings.skies.layers&(1u<<i)?"ON":"OFF",
+                enabled?"HD ENVIRONMENT DURING FLIGHT":"ENABLE HD ROLLING HORIZON",enabled);
+            constexpr const char* light[]{"ORIGINAL","SUNSET","NIGHT"};
+            setting(24,"LIGHTING",light[settings.skies.light],enabled?"SKY AND SURFACE LIGHT":"ENABLE HD ROLLING HORIZON",enabled);
+            constexpr const char* effects[]{"ENGINE HEAT","SMOKE TRAILS","WING CONDENSATION","EXPLOSION LIGHT","CAMERA VIBRATION"};
+            constexpr const char* hints[]{"HD F-14 EXHAUST SHIMMER","LINGERING HD MISSILE SMOKE",
+                "VAPOR ON HD F-14 BANKS","LIGHT FROM HD EXPLOSIONS","SUBTLE HD BLAST RESPONSE"};
+            for(int i=0;i<5;++i)setting(25+i,effects[i],settings.flight_effects&(1u<<i)?"ON":"OFF",hints[i]);
+            back();break;
+        }
         case Page::sprite_replacements:{
             bool manual=settings.enemy_sprite_pack!=0;
             for(const auto& group:sprite_categories)manual|=settings.*group.enabled;
@@ -608,6 +679,7 @@ private:
             const auto chosen=custom_stage_names.empty()?std::string("NONE"):custom_stage_names[custom_stage_index%custom_stage_names.size()];
             setting(0,"STAGE",chosen,"L/R CHOOSES A STAGE",!custom_stage_names.empty());
             link("MISSIONS AND CAMPAIGN",Page::missions,"FLY THE SIX BUNDLED MISSIONS",custom_stage_allowed);
+            if(open_stage_editor)setting(7,"STAGE EDITOR","","OPEN THE OFFLINE EDITOR IN A BROWSER");
             setting(1,"OPEN STAGE FILE","","A .JSON STAGE OR A .ZIP STAGE PACK");
             setting(2,"OPEN STAGE FOLDER","","A FOLDER HOLDING STAGE.JSON");
             setting(3,"ADD ASSETS FOLDER","","IMAGES AND AUDIO THE STAGE CAN USE");
@@ -650,6 +722,13 @@ private:
             const int index=int(std::find(std::begin(choices),std::end(choices),current)-std::begin(choices));
             return choices[(index+count+direction)%count];
         };
+        if(id>=25 && id<=29){changed.flight_effects^=1u<<(id-25);change(changed);return;}
+        if(id>=18 && id<=24){
+            if(id==18)changed.detailed_horizon=!settings.detailed_horizon;
+            else if(id==24)changed.skies.light=Presentation::LivingSkies::Light((int(settings.skies.light)+direction+3)%3);
+            else changed.skies.layers^=1u<<(id-19);
+            change(changed);return;
+        }
         if(id==16)changed.display_hz=cycle(display_rates,settings.display_hz);
         if(id==17)changed.window_height=cycle(window_heights,settings.window_height);
         if(id==0) changed.scaling=static_cast<Scaling>((static_cast<int>(settings.scaling)+scale_count+direction)%scale_count);

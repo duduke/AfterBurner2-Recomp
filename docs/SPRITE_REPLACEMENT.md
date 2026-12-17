@@ -403,6 +403,46 @@ moves the intact footprint along the measured horizon normal and clips it
 to visible ground. Shared missile and explosion frame IDs are resolved by
 object owner and palette before applying shadow art.
 
+## Living Skies
+
+In Preview 13 development builds, open **Settings → Graphics → Living Skies**.
+Enable **Rolling Horizon** here or select HD Complete. Both menus share
+the same horizon switch. The new layers start off. Try **Parallax Clouds**
+and **Distance Haze** with **Sunset** lighting first.
+
+| Setting | What changes |
+| --- | --- |
+| Parallax Clouds | Two drifting cloud layers at different heights and speeds above the existing distant cloud bank |
+| Distance Haze | A band of light that fades with distance from the rolling horizon |
+| Thunderstorm | Darker skies and a slow glow inside the clouds. Weather is visual only. |
+| Water Ripples | Changing light across the seven HD wave poses and blue exterior fills below the horizon |
+| Reflections | A broken streak of light across the water. Its color follows the lighting choice. |
+| Lighting | Original palette, Sunset or Night for the horizon and environment |
+
+The effects use the horizon pack's existing textures. Cloud layers need the
+optional cloud map. Turning off Rolling Horizon keeps your choices for next
+time. Keyed custom skies keep their authored backgrounds. Water detection
+uses the live palette and horizon position, so some tinted seas may stay
+unchanged. Reflections represent sky light. They do not mirror aircraft.
+
+### Flight effects
+
+Select **HD Complete** and scroll below **Lighting** in Living Skies.
+These five switches work independently of Rolling Horizon. Each starts
+off. The Arcade graphics preset clears all five.
+
+| Setting | Visible result | Required HD art |
+| --- | --- | --- |
+| Engine Heat | Background detail ripples behind both nozzles, more strongly at full throttle | F-14 with aligned nozzle points |
+| Smoke Trails | Smoke lingers for about half a second after the source passes | Missiles with trail frames |
+| Wing Condensation | Paired white wisps appear as the plane banks | F-14 with aligned nozzle points |
+| Explosion Light | A warm halo follows visible bursts and changes size with the animation | Explosions |
+| Camera Vibration | A short pulse moves the world by less than one native pixel while the HUD stays fixed | Explosions |
+
+Custom packs can reuse the existing registrations. There are no extra
+textures to supply. The settings file stores the switches in
+`flight-effects` with bit values 1, 2, 4, 8 and 16 in table order.
+
 ## HD arcade overlays
 
 Enable **Arcade Overlays** under **Settings → Graphics → Sprite

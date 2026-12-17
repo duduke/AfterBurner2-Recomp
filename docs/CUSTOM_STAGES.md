@@ -117,6 +117,43 @@ the shortened Night Raid deadline and missing Urban Trench hold.
 > (`scripts/validate_stage.py`) and capturing frames headless
 > (`scripts/capture_stage.py`). The scripts also work on their own.
 
+### Stage editor
+
+Choose **Custom Stage → Stage Editor** on desktop, or open
+[`index.html`](../assets/custom_stages/editor/index.html) in your browser
+from a local copy of the repository. Keep the four editor files together.
+The editor runs offline and does not need ROMs or a server.
+
+1. Start with **Copper Strait**, choose **New** for a combat, landing,
+   takeoff or refueling template, or use **Open JSON**. For a ZIP pack,
+   extract it first and open its `stage.json`.
+2. **Route** sets the objective, environment, progression slot, donor
+   stages, music and entry maneuver. Clear a donor number for automatic
+   selection. Use a matching template when changing objective so the
+   slot and approach settings are appropriate.
+3. **Sky** changes palette colors, weather and mutators. The picture is
+   an illustration of color choices. Use the game to check the rendered
+   result, especially when a pack supplies a backdrop.
+4. **Enemies** configures seeded squadrons. For individual stage events,
+   waves and scenery, click an empty timeline lane or its plus button.
+   Drag markers or enter a precise stage tick in the inspector. Select
+   overlapping cues from the list. Ticks are stage positions, not seconds.
+   Only the custom cues appear. Donor streams remain unless replaced.
+5. Select a scenery cue to paint a 16×16 grid. Choose an object key or
+   map another ROM object ID. Hold Shift to erase. Short imported grids
+   repeat the final row. Painting makes all 16 rows explicit.
+6. **JSON** exposes the whole document, including advanced settings such
+   as boss parts, art paths and mission definitions. **Undo** and **Redo**
+   work across visual and JSON edits.
+7. Choose **Save as…** and save a JSON file. Browsers without a native
+   save picker download a copy. For packs, keep relative asset paths
+   intact by saving beside the original files. Back up the original
+   before replacing it. The editor does not copy art or audio.
+8. In the game choose **Open Stage File**, select the saved file and
+   **Start Custom Stage**. Save further edits to the same path and press
+   **F5** in the game. The game checks ROM references and external assets
+   in addition to the editor's field checks.
+
 ### From the menu
 
 Choose **Custom Stage** at startup, or **Change Mode → Custom Stage** in the pause
@@ -126,6 +163,7 @@ menu. The page has one row per job:
 | --- | --- |
 | **Stage** | Left/Right picks a stage: the built-in presets plus anything found in the folders listed below |
 | **Missions and Campaign** | Choose one of the six missions or start the campaign |
+| **Stage Editor** | Desktop only. Launch the offline editor in the default browser |
 | **Open Stage File** | File dialog for a stage `.json` or a stage pack `.zip` |
 | **Open Stage Folder** | Folder dialog for a folder holding `stage.json` |
 | **Add Assets Folder / Zip** | Adds extra art and audio for the stage to use. Add as many as you like; the newest one wins when two contain the same file |

@@ -12,6 +12,7 @@
 | Build and package Linux x86-64 / Steam Deck or ARM64 | [Linux previews](LINUX.md) |
 | Package the macOS preview | [macOS release workflow](WORKFLOW.md#macos-preview-release) |
 | Extend presentation, controls or audio | [Enhancement architecture](ENHANCEMENT_ARCHITECTURE.md) |
+| Race Stage 1, play Survival or browse recordings | [Arcade Plus](ARCADE_PLUS.md) |
 | Select a starting stage or retry Practice | [Stage Select / Practice](PRACTICE_MODE.md) |
 | Shuffle stages while keeping stage 23 last | [Shuffle mode](SHUFFLE_MODE.md) |
 | Author or run compiled custom stages and interactive landing/takeoff/refuel sequences | [Custom stages](CUSTOM_STAGES.md) |

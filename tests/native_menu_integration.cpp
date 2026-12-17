@@ -416,6 +416,25 @@ int main(int argc,char** argv) try {
         menu.key(SDLK_LEFT);require(menu.settings.viewport==Frontend::Viewport::wide16_10,"16:10 viewport return failed");
         menu.key(SDLK_LEFT);require(menu.settings.viewport==Frontend::Viewport::wide16_9,"16:9 viewport return failed");
         menu.key(SDLK_LEFT);require(!Frontend::is_wide(menu.settings),"Original viewport return failed");SDL_SetRenderViewport(renderer,nullptr);
+        navigate(menu,{"SETTINGS","GRAPHICS","LIVING SKIES"});
+        require(menu.page()==Menu::Page::skies && !menu.settings.skies.enabled(),"Living Skies default changed");
+        const bool original_horizon=menu.settings.detailed_horizon;
+        if(!original_horizon)enter(menu,"ROLLING HORIZON");
+        for(auto label:{"PARALLAX CLOUDS","DISTANCE HAZE","THUNDERSTORM","WATER RIPPLES","REFLECTIONS"})
+            enter(menu,label);
+        enter(menu,"LIGHTING");
+        require(menu.settings.skies.layers==31 && menu.settings.skies.light==Presentation::LivingSkies::sunset,
+            "Living Skies controls unavailable");
+        menu.key(SDLK_LEFT);
+        for(auto label:{"PARALLAX CLOUDS","DISTANCE HAZE","THUNDERSTORM","WATER RIPPLES","REFLECTIONS"})
+            enter(menu,label);
+        if(!original_horizon)enter(menu,"ROLLING HORIZON");
+        require(!menu.settings.skies.enabled(),"Living Skies switches failed to reset");
+        for(unsigned expected:{31u,0u}){
+            for(auto label:{"ENGINE HEAT","SMOKE TRAILS","WING CONDENSATION","EXPLOSION LIGHT","CAMERA VIBRATION"})
+                enter(menu,label);
+            require(menu.settings.flight_effects==expected,"Flight effect switches failed");
+        }
         navigate(menu,{"SETTINGS","GRAPHICS","TRANSPARENCY"});menu.pointer(60,60,false); // Hover the first effects row.
         const auto prior_clouds=menu.settings.clouds;menu.key(SDLK_RIGHT);
         require(menu.settings.clouds!=prior_clouds,"scrolled mouse row selected the wrong option");
@@ -449,6 +468,34 @@ int main(int argc,char** argv) try {
         require(menu.row_label(0)=="ARCADE" && menu.row_label(1)=="PRACTICE" && menu.row_label(2)=="SHUFFLE" && menu.row_label(3)=="CUSTOM STAGE" && menu.row_label(4)=="SETTINGS","startup mode/settings order wrong");
         menu.pointer(60,123,true);require(menu.in_practice(),"startup Practice pointer entry failed");menu.key(SDLK_ESCAPE);
         menu.pointer(60,140,true);require(menu.in_shuffle(),"startup Shuffle pointer entry failed");menu.key(SDLK_ESCAPE);
+        navigate(menu,{"ARCADE PLUS"});
+        require(menu.key(SDLK_RETURN)==Menu::Action::time_attack,"Time Attack missing");
+        select(menu,"SURVIVAL");
+        require(menu.key(SDLK_RETURN)==Menu::Action::survival,"Survival missing");
+        menu.refresh_replays=[&]{
+            menu.replays.resize(2);
+            menu.replays[0].error="ROM OR SETTINGS MISMATCH";
+            menu.replays[1].count=1250;
+            menu.replays[1].path="flight.phys";
+        };
+        enter(menu,"REPLAYS");
+        require(menu.key(SDLK_RETURN)==Menu::Action::none,"Incompatible replay accepted");
+        menu.key(SDLK_DOWN);menu.draw();
+        require(menu.key(SDLK_RETURN)==Menu::Action::playback,"Replay selection failed");
+        menu.refresh_replays={};
+        menu.close(cold);
+        menu.challenge.mode=Frontend::Plus::Mode::survival;
+        menu.challenge.outcome="TARGET MISSED";
+        menu.show_plus_result(cold);menu.draw();
+        require(menu.key(SDLK_RETURN)==Menu::Action::restart &&
+            menu.key(SDLK_ESCAPE)==Menu::Action::exit_mission,"Arcade Plus results navigation");
+        menu.close(cold);menu.challenge={};menu.open(cold);
+        bool launched=false;
+        menu.open_stage_editor=[&]{launched=true;};
+        navigate(menu,{"CUSTOM STAGE"});select(menu,"STAGE EDITOR");
+        menu.key(SDLK_RIGHT);require(!launched,"Editor opened on arrow navigation");
+        menu.key(SDLK_RETURN);require(launched && cold.paused() && !cold.info().number,"Editor disturbed board");
+        menu.open_stage_editor={};
         navigate(menu,{"CUSTOM STAGE","MISSIONS AND CAMPAIGN","CARRIER RECOVERY"});
         require(!menu.linked && menu.briefing_index==5 && menu.key(SDLK_RETURN)==Menu::Action::launch_mission,"single briefing");
         menu.key(SDLK_ESCAPE);enter(menu,"START CAMPAIGN");

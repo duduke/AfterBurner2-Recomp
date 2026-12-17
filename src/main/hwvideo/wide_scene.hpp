@@ -75,8 +75,9 @@ public:
     void gameplay_hud(const std::bitset<512>& art){
         if(art!=gameplay_hud_art){gameplay_hud_art=art;reset();}
     }
-    void environment_detail(bool horizon,bool shadows,const EnvironmentArt* art=nullptr){
-        if(horizon!=detailed_horizon || shadows!=detailed_shadows || art!=environment_art){
+    void environment_detail(bool horizon,bool shadows,const EnvironmentArt* art=nullptr,LivingSkies options={}){
+        if(horizon!=detailed_horizon || shadows!=detailed_shadows || art!=environment_art || skies!=options){
+            skies=options;
             detailed_horizon=horizon;
             detailed_shadows=shadows;
             environment_art=art;
@@ -195,6 +196,7 @@ private:
     std::vector<uint32_t> attached_exhaust;
     bool exhaust_aligned{},exhaust_detached{};
     bool motion_enabled{},motion_blocked{};
+    LivingSkies skies{};
     bool detailed_horizon{},detailed_shadows{};
     const EnvironmentArt* environment_art{};
     const ShadowArt* shadow_art{};
@@ -338,12 +340,23 @@ private:
                     shadow_masks[slot]=shadow_art->find(id.owner,id.frame,words);
             }
         }
-        environment.artwork(horizon_detail?environment_art:nullptr);
+        environment.artwork(horizon_detail?environment_art:nullptr,surface_art?skies:LivingSkies{});
         if(horizon_detail || grounded_shadows)
             environment.prepare(ground,assets,bank,sprite_rom,anchors,c.top,c.bottom,w,-int(margin),
                 uint8_t(c.roll),horizon_detail,grounded_shadows,[&](unsigned slot){
                     return identity(slot).owner;
                 },shadow_masks);
+        if(hd_enemies && surface_art && (skies.layers&(LivingSkies::waves|LivingSkies::reflections))){
+            for(int index:enemy_slots){
+                if(index<0)continue;
+                auto& patch=enemy_draws[index];
+                if(patch.root_frame_address<0x15f60 || patch.root_frame_address>0x16140)continue;
+                patch.row_tint_offset=enemy_row_tints.size();
+                const int center=patch.x+int(patch.width)/2;
+                for(unsigned y=patch.top;y<=patch.bottom;++y)
+                    enemy_row_tints.push_back(environment.wave_tint(center,int(y),last_frame));
+            }
+        }
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             const unsigned i=y*w+unsigned(x+int(margin));
             if(slot<shadow_masks.size() && shadow_masks[slot])return;
@@ -569,6 +582,9 @@ private:
                 if(identity.owner==SpriteOwner::target_lock && draw->palette==0xf1 && draw->frame_address!=0x1e590)
                     draw->tint=colors[0xf1c]&0xffffff;
                 const auto effect=assets.identify(d);
+                draw->smoke=effect==Effect::missile_trail && identity.owner==SpriteOwner::missile_trail;
+                draw->blast=effect==Effect::explosion && identity.owner!=SpriteOwner::missile_shadow &&
+                    identity.owner!=SpriteOwner::player_shadow && !draw->screen_space;
                 // The last cloud bank uses the HD path's cloud opacity too.
                 if((effect==Effect::cloud || draw->root_frame_address==0x165a0) &&
                     (player_translucent_effects & (1u<<unsigned(Effect::cloud))))draw->opacity=cloud_opacity;
@@ -808,6 +824,7 @@ private:
         if(authored){
             // Use the hull highlight from the live sequence palette.
             if(draw.palette!=0xf2)draw.tint=colors[draw.palette*16+14]&0xffffff;
+            draw.boosting=boost;
             draw.mask_offset=player_visibility.size();player_draws.push_back(draw);
             player_visibility.insert(player_visibility.end(),visibility.begin(),visibility.end());
             player_slot=selected;

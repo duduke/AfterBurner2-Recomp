@@ -17623,3 +17623,183 @@ isolating the driver or compositor. Keep the existing VSync policy.
 The native release build, main workflow, frame pacing, integrated rendering,
 ground, aircraft and both audio regression paths passed. No oracle runs
 were used for this presentation change.
+
+## Preview 13 Living Skies
+
+On 2026-12-16 the first opt-in layers reused the HD environment maps.
+[LivingSkies](../src/main/hwvideo/living_skies.hpp) samples in the
+coordinates of the fitted horizon. Drift uses the completed board frame,
+with a 32,768-frame wrap at whole horizontal texture periods. The layers
+share no mutable state between raster bands. The same settings feed the
+integrated and snapshot renderers. Priority tiles and keyed custom skies
+bypass the new shading. The lighting choices apply to the environment.
+Aircraft, trees and other land sprites retain their original lighting.
+
+A Stage 1 comparison initially produced identical frames with the water
+switches on and off. HD wave patches covered the animated palette fill.
+The renderer now also shades the rows of the seven sea poses from
+`0x15f60` through `0x16140`. The test covers all five LODs per pose and
+each switch individually. With the fix, the stock Mac build at frame 185
+changed 105,340 pixels confined to rows 1012–1079 of the 1918×1080
+drawable when enabling both water effects. The rest of the frame was
+identical. Captures remain local.
+
+### Mac flight measurements
+
+The M1 Pro ran HD Complete with the Preview 12 scripted input sweep.
+The two Stage 18 runs used identical input for 900 board frames. The
+Stage 22 run used a 3840×2160 render target scaled to the Mac desktop
+and reached Continue. Some checks overlapped local compilation or
+regressions. Intervals exclude startup and final screenshot boundaries.
+Scene time averages rows that advanced the board.
+
+| Stage and settings | App submissions/s | Scene ms | p99 interval ms | Worst interval ms |
+| --- | ---: | ---: | ---: | ---: |
+| 18, 1440p 120 Hz, layers off | 120.01 | 2.54 | 10.12 | 12.46 |
+| 18, 1440p 120 Hz, all layers and sunset | 120.00 | 3.24 | 10.79 | 12.46 |
+| 22, 4K target, 3000 frames, all layers and night | 59.64 | 3.45 | 17.83 | 18.63 |
+
+The final runs above and a 122-frame Stage 1 steep bank reported zero
+audio underruns. An earlier Stage 1 development run logged an 89.25 ms
+gap and one underrun. Its board, scene and presentation counters do not
+account for most of the wait. Keep the Preview 12 intermittent stall
+investigation open. These are app measurements on a single machine.
+
+Regression checks cover the layer switches, all 96 persisted combinations,
+texture drift and wrap, independent water and haze boundaries, storm glow
+and the existing motion, ground and aircraft checks.
+
+### Preview 13 flight effects
+
+[FlightEffects](../src/main/frontend/native_flight_effects.hpp) consumes
+visible HD draws from both sides of the player layer. The F-14's registered
+nozzle pair determines heat and vapor placement. Heat samples neighboring
+background pixels before composition. It leaves native buffers and sprite
+masks intact. Wing positions are estimates from the projected nozzle axis,
+so packs with different wing geometry may need tuning.
+
+Smoke tracks missile trail samples for 32 board frames, with a 128-puff
+limit. Each new board camera carries the previous samples forward. Stage
+changes, discontinuities and large camera cuts clear the history. Explosion
+lighting follows up to ten visible bursts. An increase in apparent blast
+size drives a decaying world camera displacement. Shadows and screen-space
+draws cannot trigger it. The HUD stays detached at board cadence as well
+as at higher display rates. All changes are confined to presentation.
+
+The software and Mac GPU flight-motion regression checks background
+isolation, bank reversal, level flight, repeated display frames, smoke
+expiry, cuts, hidden bursts and displacement limits. The settings check
+round-trips all 32 flight masks and the menu check cycles the five rows.
+
+With all five flight switches, all sky layers and sunset enabled, a local
+instrumented Stage 18 run on the M1 Pro observed 560 frames with nozzle
+heat, 522 with condensation, 490 with persistent smoke and 206 with
+explosion lighting over 900 board frames. All five effects coincided
+during the bank. At 1440p and 120 Hz the isolated repeat averaged
+119.96 app submissions/s, with p99 10.96 ms, maximum 14.97 ms and zero
+audio underruns. The earlier concurrent run reached 51.94 ms. These
+intervals exclude startup and final readback, and some still exceed
+8.33 ms. A Stage 18 capture also showed a pixelated foreground sprite
+at the left edge. Its resolution is documented below.
+
+The 407-frame 1080p Stage 18 check at board cadence averaged 59.65
+submissions/s, with zero audio underruns and one 49.67 ms interval.
+The final capture showed all five active. The occasional long gap
+remains open.
+
+### Stage 18 missile and frame pacing
+
+At Stage 18 board frame 1504, the large sprite exiting left is the
+`0x1df00` projectile. Main $555C/$5562 supplies palette $07 and the
+same root as $A500. The HD catalog previously knew the flight palette
+$4D only. The catalog now reads both from the supplied ROM. The original
+sprite masks, projection, shadow exclusions and board code are unchanged.
+The focused test failed on the earlier catalog, then passed for all
+five LODs and 16 combinations of flip and scan direction, with a negative
+palette check. Matching 1080p captures at the end of the same 407-frame
+input sequence confirmed the left-edge replacement.
+
+The [timing CSV](CRT_DISPLAY.md) now splits the render loop into successive
+wall-time intervals and includes main-thread CPU time on Mac. In a 1440p
+120 Hz trace the worst interval was 16.80 ms. The gap between iterations
+at the four-second profile refresh accounted for 6.71 ms, followed by
+1.47 ms in event handling. Timing capture now skips the profiling window
+title update. Console statistics remain available. In a separate 4K
+trace the two slowest intervals included 15.19 and 14.88 ms of simulation
+and integrated scene work. The main thread consumed only 9.85 and 10.21 ms
+of CPU across the entire work intervals. These counters alone cannot
+distinguish scheduling delays from blocking calls.
+
+The isolated repeat with title refresh suppressed reduced the largest
+gap between loop iterations at 1440p from 6.71 ms to 0.03 ms. The longest
+display interval was still 16.81 ms at frame 1816, with 7.15 ms inside
+SDL_RenderPresent and 9.32 ms in the board step including scene generation.
+The HD draw interval peaked at 0.34 ms across this run. Of the 1,198 interior
+iterations that advanced the board, 950 exceeded 8.33 ms in the simulation
+interval alone (median 8.77 ms). The intervening presentation-only slots
+allow the average to approach 120 Hz. Investigate scene cost and present
+blocking separately before changing any host deadlines.
+
+Stage 18 on the M1 Pro, HD Complete, all Living Skies effects and sunset.
+The same scripted long banks and weapons inputs were used for each run.
+The long 4K run includes time after the initial combat. The harness rendered
+to a 3840×2160 target and copied to the window. Intervals measure app
+submissions, excluding the first two and the final screenshot boundary.
+The two post-fix 1080p captures were byte-identical.
+
+| Mode | Board frames | Submissions/s | p99 ms | Worst ms | Audio underruns |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1080p board cadence | 407 | 59.65 | 18.03 | 18.38 | 0 |
+| 1440p 120 Hz | 1200 | 119.90 | 10.82 | 16.81 | 0 |
+| 4K target board cadence | 3000 | 59.65 | 17.93 | 20.05 | 0 |
+
+The earlier 49–52 ms gaps did not recur during these repeats. Their
+cause remains unconfirmed. The release build, main-functionality suite,
+enemy aircraft, flight motion and frame pacing checks passed.
+
+## Preview 14 Arcade Plus
+
+[Arcade Plus](ARCADE_PLUS.md) uses NativePractice to start Stage 1 and
+counts completed GameSession advances after entry. The frontend reads
+the existing stage position at $29C060 and the mode, life and packed
+score observations used for missions. No changes to CPU execution, stage
+events, interrupts or board clocks are required. Survival uses a score
+gate every 1,193 board frames and stops on the first decrease in lives.
+The local record key includes mode, route, ruleset version and all three
+DIP bytes. Display rate and rendering choices are outside the key.
+
+The replay reader checks the AB2PHYS1 sidecar against the current seven
+ROM lengths and FNV-1a hashes. It re-encodes each decoded GameControls
+value to verify exact physical pins before restarting the board. The
+reader uses the original switches and one row per step. The native file
+format has a cold-boot origin and no saved outcome. Replay validation
+compares the result with a separately observed reference session.
+
+Run `python3 tools/workflow.py run verify-arcade-plus` for the real-ROM
+challenge and recording checks. The Stage 1 control sweep reached Stage 2
+twice in 1,570 frames at 169,760 points. The same sweep lost an aircraft
+on frame 998. The separate gate check feeds known score observations to
+exercise wave advancement and failure. The 1,250-frame cold-boot check
+compares score, lives, mode, frame count and elapsed board time. Menu
+navigation, disabled entries, retry and exit are covered by
+`verify-native-menu`. Handheld usability and human score balancing
+remain open.
+
+## Desktop stage editor
+
+The browser editor reads and writes version 1 JSON. The game remains
+responsible for compiling it into the custom ROM view. Editor constraints
+follow the native loader where the schema is broader. For example, the
+loader accepts wave commands 0–2 and reserves the first parameter byte
+for an explicit formation. Stage selection, board timing and F5 use the
+existing paths. The desktop launcher opens a local file URL.
+
+Run `python3 tools/workflow.py run test-stage-editor` with Node 18 or later
+and the C++ build tools. The model check round-tripped 19 bundled stages,
+tested invalid input and compiled four starters plus a painted stage using
+the synthetic inspector. A local dummy-video run with the real ROMs loaded
+each export and ran 60 frames. The native menu test checks the launch
+callback and preservation of pause and board time. A separate headless
+Chrome check exercised editing, undo and redo, invalid JSON, painting,
+squadrons and serialization with a simulated save picker. OS file dialogs
+and Windows packaging still need hands-on confirmation.

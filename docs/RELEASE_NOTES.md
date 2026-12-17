@@ -1,6 +1,36 @@
 # Release notes
 
-## Preview 12 — Custom missions and Smooth Flight (in development)
+## v0.1.0-preview.14 — Arcade Plus and Stage Editor (2026-12-17)
+
+[Preview 14 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.14) include the Preview 12 and 13 work below.
+
+Open [Arcade Plus](ARCADE_PLUS.md) to race through Stage 1, survive
+increasing score targets on one life, or play a local cold-boot recording.
+Time Attack and Survival save separate personal bests for each arcade
+switch configuration. Replays check the ROMs and input file before play.
+
+Desktop builds include an offline [stage editor](CUSTOM_STAGES.md#stage-editor).
+Use **Custom Stage → Stage Editor** to arrange waves, paint scenery and
+adjust weather. Save JSON and reload it with F5 during a custom run.
+
+## Preview 13 — Living Skies (included in Preview 14)
+
+Open **Settings → Graphics → Living Skies** and enable **Rolling Horizon**.
+Choose independent parallax clouds, distance haze, storm lighting, water
+ripples and reflected light. Try sunset and night palettes over the same
+flight. The [new options](SPRITE_REPLACEMENT.md#living-skies) start off
+and use the existing HD environment textures. They leave arcade timing,
+flight controls, the HUD and custom sky artwork intact.
+
+With HD Complete selected, scroll past **Lighting** to try engine heat
+shimmer, lingering missile smoke and condensation during banks. Explosions
+can cast a warm glow and briefly shake the view. Each switch starts off,
+so you can keep the lighting and leave camera vibration disabled.
+
+Stage 18 now keeps the HD missile visible when it passes close to the
+left edge. The fix also covers its smaller distance frames.
+
+## Preview 12 — Custom missions and Smooth Flight (included in Preview 14)
 
 Choose **Settings → Graphics → Graphics Preset**. Try **HD Smooth** for
 interpolated motion, **Ultra** for a 4K window with transparency effects,

@@ -1,4 +1,5 @@
 #pragma once
+#include "hwvideo/living_skies.hpp"
 #include <algorithm>
 #include <iterator>
 #include <cstdio>
@@ -115,6 +116,8 @@ struct Settings {
     bool hd_vulcan_sprites{},hd_targeting_sprites{};
     bool hd_player_damage_sprites{};
     bool hd_arcade_overlays{},hd_gameplay_hud{};
+    Presentation::LivingSkies skies{};
+    unsigned flight_effects{};
     bool detailed_horizon{},detailed_shadows{};
     unsigned enemy_sprite_pack{}; // Legacy single-family preference
     std::string sprite_pack;
@@ -209,6 +212,15 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         if(line=="hd-arcade-overlays=0")result.hd_arcade_overlays=false;
         if(line=="hd-gameplay-hud=1")result.hd_gameplay_hud=true;
         if(line=="hd-gameplay-hud=0")result.hd_gameplay_hud=false;
+        if(line.starts_with("flight-effects=") || line.starts_with("sky-layers=")){
+            const bool flight=line.starts_with("flight-effects=");
+            unsigned layers{};
+            const auto end=line.data()+line.size();
+            const auto [last,error]=std::from_chars(line.data()+(flight?15:11),end,layers);
+            if(error==std::errc{} && last==end && layers<=31)(flight?result.flight_effects:result.skies.layers)=layers;
+        }
+        for(unsigned i=0;i<=Presentation::LivingSkies::night;++i)
+            if(line=="sky-light="+std::to_string(i))result.skies.light=Presentation::LivingSkies::Light(i);
         if(line=="detailed-horizon=1")result.detailed_horizon=true;
         if(line=="detailed-horizon=0")result.detailed_horizon=false;
         if(line=="detailed-shadows=1")result.detailed_shadows=true;
@@ -242,7 +254,8 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
     return result;
 }
 inline bool save_settings(const std::string& path, const Settings& settings) {
-    if (static_cast<unsigned>(settings.profile)>=std::size(profile_labels) ||
+    if (settings.flight_effects>31 || settings.skies.layers>31 || settings.skies.light>Presentation::LivingSkies::night ||
+        static_cast<unsigned>(settings.profile)>=std::size(profile_labels) ||
         std::find(std::begin(display_rates),std::end(display_rates),settings.display_hz)==std::end(display_rates) ||
         std::find(std::begin(window_heights),std::end(window_heights),settings.window_height)==std::end(window_heights) ||
         path.empty() || settings.enemy_sprite_pack>=enemy_sprite_pack_count || settings.lives>3 || settings.difficulty>3 || static_cast<unsigned>(settings.scaling)>3 ||
@@ -276,6 +289,8 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nhd-player-damage-sprites=" << settings.hd_player_damage_sprites
          << "\nhd-arcade-overlays=" << settings.hd_arcade_overlays
          << "\nhd-gameplay-hud=" << settings.hd_gameplay_hud
+         << "\nflight-effects=" << settings.flight_effects
+         << "\nsky-layers=" << settings.skies.layers << "\nsky-light=" << unsigned(settings.skies.light)
          << "\ndetailed-horizon=" << settings.detailed_horizon
          << "\ndetailed-shadows=" << settings.detailed_shadows
          << "\nsprite-pack=" << settings.sprite_pack << "\nenemy-mask=" << settings.enemy_mask

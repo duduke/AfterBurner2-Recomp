@@ -315,6 +315,7 @@ public:
         game.board().switches = switches;
     }
     std::array<uint8_t,3> dip_switches() const { return game.board().switches; }
+    unsigned stage_position() const { return feedback_word(0x29c060)+1u; }
     struct RunStatus { uint16_t mode{}, lives{}; uint32_t score{}; };
     RunStatus run_status() const {
         // Passive observations already used by the natural-credit harness:

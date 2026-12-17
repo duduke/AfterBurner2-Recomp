@@ -9,7 +9,7 @@ import shutil
 import tarfile
 import zipfile
 
-from package_macos import (ROOT, aircraft_asset_paths, LIBRASHADER_NOTICES,
+from package_macos import (ROOT, aircraft_asset_paths, custom_stage_asset_paths, LIBRASHADER_NOTICES,
                            checked_source, committed_source, run,
                            require_notice, check_project_notices)
 
@@ -68,7 +68,8 @@ def main():
     if run("git", "status", "--porcelain", "--untracked-files=normal"):
         raise SystemExit("Commit the intended source tree before packaging")
     check_project_notices()
-    aircraft_assets = [(relative, committed_source(relative)) for relative in aircraft_asset_paths()]
+    asset_paths = (*aircraft_asset_paths(), *custom_stage_asset_paths())
+    assets = [(relative, committed_source(relative)) for relative in asset_paths]
     shader_notices = [committed_source(relative) for relative in LIBRASHADER_NOTICES]
 
     output = ROOT / "build/releases"
@@ -219,7 +220,7 @@ def main():
         shutil.copy2(ROOT / relative, package / relative)
     shutil.copytree(ROOT / "docs", package / "docs")
     shutil.copytree(ROOT / "LICENSES", package / "Notices/project")
-    for relative, source in aircraft_assets:
+    for relative, source in assets:
         target = package / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)

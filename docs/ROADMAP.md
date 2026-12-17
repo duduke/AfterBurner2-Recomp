@@ -1,12 +1,16 @@
 # Roadmap
 
-Updated **2026-12-15**. After Burner II is playable through all 23 stages.
+Updated **2026-12-17**. After Burner II is playable through all 23 stages.
 A manual Normal / three-ship clear and a separate Easy / 99-credit recording
 cover natural progression. A recorded standard single-credit clear and
 continuous whole-credit MAME comparison remain the primary fidelity gates.
 See the [fidelity plan](FIDELITY_PLAN.md).
 
-**Preview 12 in development** adds [six custom missions](CUSTOM_STAGES.md#custom-missions-and-campaign)
+[Preview 14 Arcade Plus](ARCADE_PLUS.md) adds Stage 1 Time Attack, one-life
+Survival and playback of local cold-boot recordings. The Preview 14 release combines Arcade Plus with Preview 13 Living Skies
+and the Preview 12 features.
+
+**Preview 12 on main** adds [six custom missions](CUSTOM_STAGES.md#custom-missions-and-campaign)
 with briefings, results, medals, local records and a linked campaign.
 [Smooth Flight](ENHANCEMENT_PLAN.md#smooth-flight) adds graphics profiles, selectable rates and interpolation for tracked HD objects.
 Eight packs now use [updated object artwork](CUSTOM_STAGES.md#custom-object-artwork).
@@ -25,8 +29,7 @@ graphics memory and sustained 4K pacing remain follow-up checks.
 
 ## Preview milestones
 
-Status reviewed **2026-12-15**. Preview 11 is the latest published release.
-The Preview 12 work below is a local development snapshot. Later targets are
+Status reviewed **2026-12-17**. Preview 14 is the combined release target for Previews 12–14. Later targets are
 proposals. Arcade fidelity work continues alongside every preview.
 
 | Release | Theme | Status and next decision |
@@ -34,8 +37,8 @@ proposals. Arcade fidelity work continues alongside every preview.
 | 11 | HD Complete and smoother startup | **Published.** [Release notes](RELEASE_NOTES.md) and [measurements](ENGINE_NOTES.md#preview-11-hd-complete-performance-pass) |
 | 12 | Custom Missions | **Scripted coverage complete.** Review the six missions as one campaign with human players. |
 | 12 | Smooth Flight | **Implemented locally.** [Motion, pacing and presets](ENHANCEMENT_PLAN.md#smooth-flight) need hardware qualification. |
-| 13 | Living Skies | **Proposed.** Add optional atmospheric layers and measure their cost in dense scenes. |
-| 14 | Arcade Plus | **Proposed.** Start with Time Attack and replay browsing, then add Survival. |
+| 13 | Living Skies | **Included in Preview 14.** [Optional atmospheric layers](SPRITE_REPLACEMENT.md#living-skies) and roll-aware lighting. |
+| 14 | Arcade Plus | **Included in Preview 14.** [Time Attack, Survival and replay playback](ARCADE_PLUS.md). |
 | 15 | Platform optimization and compatibility | **Proposed.** Tune handheld performance, controls and distribution on real devices. |
 | 1.0 | Fidelity and stability | **Open.** Close the acceptance items below and the [fidelity plan](FIDELITY_PLAN.md). |
 
@@ -71,6 +74,23 @@ assessment and eight unverified completions. The development count is now
 - [x] Bound software reflection caching and reuse HD uploads across compatible presets.
 - [x] Recheck 1440p pacing and 4K audio on the M1 Pro after parallel shading and large-display buffering. [Follow-up measurements](ENGINE_NOTES.md#mac-pacing-and-audio-follow-up)
 - [ ] Qualify sustained 4K scanout, physical input latency, Steam Deck thermals and battery use. See [Mac results](ENGINE_NOTES.md#preview-12-smooth-flight).
+
+### Preview 13 Living Skies
+
+- [x] Add independent cloud, haze, storm, ripple and reflection controls plus original, sunset and night lighting.
+- [x] Drive atmospheric motion from completed board frames. Keep the original look as the default and preserve keyed custom skies.
+- [x] Check Stage 1 banks and [measure Stages 18 and 22 on Mac](ENGINE_NOTES.md#mac-flight-measurements).
+- [x] Restore the HD Stage 18 foreground missile and [trace frame intervals on Mac](ENGINE_NOTES.md#stage-18-missile-and-frame-pacing).
+- [ ] Review the effects across all stages, including land-to-water transitions and custom backdrops.
+- [x] Add and check optional engine heat distortion, smoke persistence, wing condensation, explosion lighting and camera vibration in flight.
+
+### Preview 14 Arcade Plus
+
+- [x] Compare Stage 1 Time Attack runs by board frame with separate local bests for each ruleset and DIP configuration.
+- [x] Browse and replay cold-boot AB2PHYS1 recordings with ROM and input checks.
+- [x] Add one-life Survival with rising score targets every 20 seconds.
+- [x] Launch the offline [stage editor](CUSTOM_STAGES.md#stage-editor) from Custom Stage, edit timelines and scenery, and load saved JSON in the game.
+- [ ] Playtest Survival targets and check replay selection on handheld hardware.
 
 ### Before 1.0
 

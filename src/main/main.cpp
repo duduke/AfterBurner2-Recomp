@@ -40,7 +40,7 @@
 #include "frontend/native_vulkan_sprite_filter.hpp"
 #include "frontend/native_player_aircraft.hpp"
 #include "frontend/bundled_aircraft.hpp"
-#include "frontend/native_flight_motion.hpp"
+#include "frontend/native_flight_effects.hpp"
 #include "frontend/controller_database.hpp"
 #include "frontend/native_rom_picker.hpp"
 #include "frontend/native_touch.hpp"
@@ -57,7 +57,7 @@ namespace
 {
     // One outstanding custom stage file/folder dialog. Replies can arrive on
     // another thread, so the result is held here until the main loop collects it.
-    enum class StageDialogKind {stage_path,assets_path};
+    enum class StageDialogKind {stage_path,assets_path,replay_folder};
     struct StageDialogReply {StageDialogKind kind{};std::string path,error;bool cancelled{};};
     struct StageDialogState {
         std::mutex mutex;
@@ -622,6 +622,7 @@ int main(int argc, char** argv)try
     bool shadow_art_checked=false;
     std::unique_ptr<Presentation::WideScene> wide_renderer;
     Presentation::FlightInterpolation flight_interpolation;
+    Frontend::FlightEffects flight_effects;
     Frontend::SpriteMotion sprite_motion;
     Frontend::OriginalAircraftLayer original_aircraft;
     Frontend::OriginalAircraftLayer aircraft_exhaust_layer,aircraft_effects_layer;
@@ -654,7 +655,7 @@ int main(int argc, char** argv)try
         }
         const bool detached=Frontend::is_wide(value)||value.hud!=Frontend::Hud::original||aircraft_renderer->available()||
             enemy_renderer||motion_capture(value)||value.detailed_horizon||value.detailed_shadows||value.hd_gameplay_hud;
-        flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
+        flight_effects.reset();flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         if(detached && (!wide_renderer || wide_renderer->view().width!=Frontend::viewport_width(value)))
             wide_renderer=std::make_unique<Presentation::WideScene>(game.current_rom(),Frontend::viewport_width(value));
         if(!detached)wide_renderer.reset();
@@ -683,8 +684,8 @@ int main(int argc, char** argv)try
             wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
             wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
             wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
-            wide_renderer->flight_motion(motion_capture(value));
-            wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
+            wide_renderer->flight_motion(motion_capture(value) || value.flight_effects);
+            wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get(),value.skies);
             wide_renderer->cast_shadow_art(shadow_art.get());
         }
 
@@ -711,7 +712,7 @@ int main(int argc, char** argv)try
     // Scene presentation reads sprite pixels directly, and a custom stage's ROM
     // view can differ from the canonical set. Rebuild it against the new view.
     game.rom_changed=[&](const Roms& active){
-        flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
+        flight_effects.reset();flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         if(!wide_renderer)return;
         const auto& value=menu->settings;
         wide_renderer=std::make_unique<Presentation::WideScene>(active,Frontend::viewport_width(value));
@@ -725,11 +726,31 @@ int main(int argc, char** argv)try
         wide_renderer->arcade_text_overlays(value.hd_arcade_overlays?hud_renderer->arcade_overlay_tiles():std::bitset<512>{});
         wide_renderer->arcade_scoreboard(value.hd_arcade_overlays?hud_renderer->arcade_scoreboard_tiles():std::bitset<512>{});
         wide_renderer->gameplay_hud(value.hd_gameplay_hud?hud_renderer->gameplay_hud_tiles():std::bitset<512>{});
-        wide_renderer->flight_motion(motion_capture(value));
-        wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get());
+        wide_renderer->flight_motion(motion_capture(value) || value.flight_effects);
+        wide_renderer->environment_detail(value.detailed_horizon,value.detailed_shadows,environment_art.get(),value.skies);
         wide_renderer->cast_shadow_art(shadow_art.get());
     };
     Frontend::NativePractice practice;
+    using PlusMode=Frontend::Plus::Mode;
+    auto replay_folder=std::filesystem::path(settings_path).parent_path()/"replays";
+    menu->refresh_replays=[&]{
+        namespace fs=std::filesystem;
+        menu->replays.clear();
+        std::error_code ec;
+        const auto& folder=replay_folder;
+        const auto identity=PhysicalRecording::identity(roms);
+        fs::create_directories(folder,ec);
+        for(fs::directory_iterator it(folder,ec),end;!ec && it!=end;it.increment(ec)){
+            const auto& path=it->path();
+            if(path.extension()==".json" || !it->is_regular_file(ec))continue;
+            Frontend::Plus::Replay item;
+            item.path=path;
+            item.read(identity,false);
+            menu->replays.push_back(std::move(item));
+        }
+        if(ec)menu->notice="CANNOT READ REPLAYS FOLDER";
+        std::sort(menu->replays.begin(),menu->replays.end(),[](const auto& a,const auto& b){return a.path<b.path;});
+    };
     menu->practice_allowed=recording_path.empty();
     menu->shuffle_allowed=recording_path.empty();
     menu->custom_stage_allowed=recording_path.empty();
@@ -993,6 +1014,7 @@ int main(int argc, char** argv)try
     unsigned filter_frames=0;
     Frontend::Performance performance;
     Frontend::FrameTimings frame_timings(SDL_getenv("AB2_FRAME_TIMINGS"),requested_rate(settings)?0:frame_limit);
+    using Segment=Frontend::FrameTimings::Segment;
     const auto timing_phases=[&] {
         Frontend::FrameTimings::Phases phases{profile_core,profile_scene,profile_filter,profile_crt,profile_present};
         if(wide_renderer)std::copy(wide_renderer->profile_counters().begin(),wide_renderer->profile_counters().end(),phases.begin()+5);
@@ -1047,7 +1069,7 @@ int main(int argc, char** argv)try
         active_rate=next_rate;
         presentation_pacing.set_rate(active_rate);
         presentation_pacing.reset(host_seconds(previous_counter));
-        flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
+        flight_effects.reset();flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
         profile_camera_motion=profile_aircraft_motion=profile_authored_motion=profile_aligned_exhaust=0;
         profile_start=previous_counter;profile_frames=profile_displays=0;profile_core=profile_present=0;
         performance={};last_sprite_frame=UINT64_MAX;profile_filter=0;profile_scene=0;profile_crt=0;profile_audio=0;filter_frames=0;
@@ -1106,7 +1128,12 @@ int main(int argc, char** argv)try
         const auto title=game.custom_stage_active()?"AfterBurner2-Recomp — Custom Stage: "+game.custom_stage_definition()->name+" (F5 to retry)":game.shuffled()?"AfterBurner2-Recomp — Shuffle (F5 retries this order)":practice.stage()?"AfterBurner2-Recomp — Practice from Stage "+std::to_string(practice.stage())+" (F5 to retry)":std::string("AfterBurner2-Recomp");
         SDL_SetWindowTitle(window,(title+(game.paused()?" — Paused (P to resume)":"")).c_str());
     };
-    auto restart_board=[&](unsigned selected_practice=0,bool return_arcade=false,const Shuffle::Plan* new_shuffle=nullptr,std::shared_ptr<CustomStage::StagePackage> new_custom=nullptr) {
+    auto restart_board=[&](unsigned selected_practice=0,bool return_arcade=false,const Shuffle::Plan* new_shuffle=nullptr,std::shared_ptr<CustomStage::StagePackage> new_custom=nullptr,
+            PlusMode challenge=PlusMode::off) {
+        if(!selected_practice && !return_arcade && !new_shuffle && !new_custom)
+            challenge=menu->challenge.mode;
+        if(challenge==PlusMode::replay)return_arcade=true;
+        else if(challenge!=PlusMode::off)selected_practice=1;
         bool retry_custom=game.custom_stage_active() && !selected_practice && !return_arcade && !new_shuffle && !new_custom;
         const bool retry_mission=retry_custom && menu->mission.active;
         const bool retry_shuffle=game.shuffled() && !selected_practice && !return_arcade && !new_shuffle && !new_custom;
@@ -1129,7 +1156,7 @@ int main(int argc, char** argv)try
         if(wide_renderer)wide_renderer->reset();feedback->restart();input_manager->block();music_player->restarted();
         if(slang_renderer)slang_renderer->invalidate();last_shader_frame=UINT64_MAX;
         audio_output->pause(true);audio_output->clear();
-        const auto switches=Frontend::dip_switches(menu->settings);
+        const auto switches=challenge==PlusMode::replay?menu->playback.dips:Frontend::dip_switches(menu->settings);
         // Follow hidden boot music events without queueing hidden playback.
         auto* playback=music_player->output;music_player->output=nullptr;
         try {
@@ -1171,6 +1198,12 @@ int main(int argc, char** argv)try
             }
         } catch(...) {music_player->output=playback;throw;}
         music_player->output=playback;
+        menu->challenge={};
+        if(challenge!=PlusMode::off){
+            const auto state=game.run_status();
+            menu->challenge.begin(challenge,state.lives,state.score,switches,settings_path);
+        }
+        if(challenge!=PlusMode::replay)menu->playback={};
         if(retry_mission)menu->mission.begin(menu->mission.index,menu->mission.campaign,game.run_status().lives);
         else menu->mission={};
         menu->active_practice_stage=practice.stage();
@@ -1225,6 +1258,31 @@ int main(int argc, char** argv)try
         return true;
     };
     menu->refresh_custom_stages=[&]{refresh_stage_list();refresh_stage_assets();};
+#ifndef SDL_PLATFORM_ANDROID
+    menu->open_stage_editor=[&]{
+        namespace fs=std::filesystem;
+        fs::path path="assets/custom_stages/editor/index.html";
+        std::error_code ec;
+        if(!fs::is_regular_file(path,ec)){
+            if(const char* base=SDL_GetBasePath())path=fs::path(base)/path;
+        }
+        path=fs::absolute(path,ec);
+        if(ec || !fs::is_regular_file(path,ec)){menu->notice="STAGE EDITOR FILES MISSING";return;}
+        const auto bytes=path.generic_u8string();
+        std::string url=bytes.starts_with(u8"/")?"file://":"file:///";
+        constexpr char hex[]="0123456789ABCDEF";
+        for(unsigned char c:bytes){
+            if((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') ||
+                c=='/' || c==':' || c=='-' || c=='.' || c=='_' || c=='~')url+=char(c);
+            else {url+='%';url+=hex[c>>4];url+=hex[c&15];}
+        }
+        menu->notice=SDL_OpenURL(url.c_str())?"SAVE JSON THEN USE OPEN STAGE FILE":"COULD NOT OPEN EDITOR";
+    };
+    menu->choose_replay_folder=[&]{
+        if(!begin_stage_dialog(StageDialogKind::replay_folder))return;
+        SDL_ShowOpenFolderDialog(stage_dialog_result,new std::weak_ptr(stage_dialog),window,nullptr,false);
+    };
+#endif
     menu->open_stage_file=[&] {
         if(!begin_stage_dialog(StageDialogKind::stage_path))return;
         static const SDL_DialogFileFilter filters[]{{"Custom stage","json;zip"}};
@@ -1303,6 +1361,21 @@ int main(int argc, char** argv)try
         if(mission)menu->mission.begin(menu->briefing_index,menu->linked,game.run_status().lives);
     };
     auto menu_action=[&](Frontend::NativeMenu::Action action) {
+        using Action=Frontend::NativeMenu::Action;
+        if(action==Action::time_attack || action==Action::survival || action==Action::playback){
+            if(recording){menu->notice="UNAVAILABLE WHILE RECORDING";return;}
+            const auto mode=action==Action::playback?PlusMode::replay:
+                action==Action::time_attack?PlusMode::attack:PlusMode::survival;
+            if(mode==PlusMode::replay){
+                auto replay=menu->replays.at(menu->selection());
+                replay.read(PhysicalRecording::identity(roms),true);
+                if(!replay.error.empty()){menu->notice=replay.error;return;}
+                menu->playback=std::move(replay);
+            }
+            menu->close(game);
+            restart_board(1,false,nullptr,nullptr,mode);
+            return;
+        }
         if(action==Frontend::NativeMenu::Action::launch_mission){start_selected_stage(true);return;}
         if(action==Frontend::NativeMenu::Action::exit_mission){
             menu->close(game);restart_board(0,true);menu->open(game);sync_audio();return;
@@ -1373,7 +1446,7 @@ int main(int argc, char** argv)try
             }
             if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){music_player->stop_preview();audio_output->clear();}
             if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST || event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
-                flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();
+                flight_effects.reset();flight_interpolation.reset();sprite_motion.reset();original_aircraft.reset();
                 aircraft_exhaust_layer.reset();aircraft_effects_layer.reset();
             }
             if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || event.type==SDL_EVENT_WINDOW_DISPLAY_CHANGED)
@@ -1490,7 +1563,10 @@ int main(int argc, char** argv)try
             if(!stage_reply->error.empty())menu->notice="FILE DIALOG: "+stage_reply->error;
             else if(!stage_reply->cancelled) try {
                 const auto picked=local_stage_path(stage_reply->path);
-                if(stage_reply->kind==StageDialogKind::assets_path) {
+                if(stage_reply->kind==StageDialogKind::replay_folder){
+                    replay_folder=std::filesystem::path(picked);
+                    if(menu->page()==Frontend::NativeMenu::Page::replays)menu->reload_replays();
+                }else if(stage_reply->kind==StageDialogKind::assets_path) {
                     // Reject an unreadable pack now, rather than when the stage starts.
                     CustomStage::AssetMounts probe;probe.add(picked);
                     stage_assets.erase(std::remove(stage_assets.begin(),stage_assets.end(),picked),stage_assets.end());
@@ -1520,10 +1596,11 @@ int main(int argc, char** argv)try
         game.capture_feedback(feedback->settings.enabled);
         feedback->update(game.paused() || menu->is_open());
         const bool recovery=menu->mission.active && menu->mission.index==Frontend::Missions::carrier;
-        game.set_interactive_rearm(recovery || menu->settings.interactive_rearm);
+        game.set_interactive_rearm(!menu->challenge.active() && (recovery || menu->settings.interactive_rearm));
 
         // Presentation can run between complete board
         // frames. Only a board deadline may latch input or advance devices.
+        frame_timings.end_segment(Segment::events);
         const bool separate_presentation=active_rate && !game.paused();
         const double sample_time=host_seconds(SDL_GetPerformanceCounter());
         const bool display_slot=separate_presentation && presentation_pacing.display_due(sample_time);
@@ -1532,11 +1609,14 @@ int main(int argc, char** argv)try
         GameControls input;
         if(board_due || game.paused())input=input_manager->read(menu->is_open());
         if(board_due && !menu->is_open() && input_manager->focused)touch.merge(input,touch_aspect());
+        frame_timings.end_segment(Segment::input);
         if (board_due)
         {
             const bool measure=profile || frame_timings.enabled() || menu->settings.stats!=Frontend::Stats::off;
             const auto core_start=measure ? SDL_GetPerformanceCounter() : 0;
             const double scene_before=primary_scene_ms;
+            if(menu->challenge.mode==PlusMode::replay)
+                input=menu->playback.inputs.at(menu->challenge.frames);
             advance(input);
             if(stage_sprite_log.is_open() && (all_sprites || game.custom_stage_in_slot())) {
                 for(const auto& seen:stage_sprite_frames.observe(game.published_sprites(),game.current_rom(),all_sprites)) {
@@ -1561,7 +1641,10 @@ int main(int argc, char** argv)try
             const auto audio_start=measure ? SDL_GetPerformanceCounter() : 0;
             take_audio();
             if(measure)profile_audio+=(SDL_GetPerformanceCounter()-audio_start)*1000.0/counter_frequency;
-            if(menu->mission.observe(game)){
+            if(menu->challenge.active() && menu->challenge.observe(game.run_status(),game.stage_position(),menu->playback.count)){
+                menu->show_plus_result(game);
+                input_manager->block();touch.clear();reset_pacing();sync_audio();
+            }else if(menu->mission.observe(game)){
                 menu->show_results(game);
                 input_manager->block();touch.clear();reset_pacing();sync_audio();
             }
@@ -1570,6 +1653,7 @@ int main(int argc, char** argv)try
                 running = false;
         }
 
+        frame_timings.end_segment(Segment::simulation);
         const bool draw_frame=!separate_presentation || display_slot || !running;
         bool shader_active=false,shader_cached=false;
         uint64_t present_end{};
@@ -1600,12 +1684,21 @@ int main(int argc, char** argv)try
                     scene.heads=sky_planes.heads;scene.fragments=sky_planes.fragments;
                 }
             }
+            if(composed && wide_ready && menu->settings.flight_effects){
+                flight_effects.publish(game.info().number,menu->settings.flight_effects,wide.flight.camera,
+                    wide.player,wide.enemies,wide.enemies_above_player,
+                    [&](const auto& draw){return aircraft_renderer->exhaust(draw);});
+                flight_effects.vibrate(motion);
+                if(last_sprite_frame!=game.info().number)
+                    planes.background=flight_effects.refract(planes.background,render_width);
+            }else flight_effects.reset();
             if(!composed){
                 const auto frame = game.frame().pixels;
                 for(size_t i=0;i<frame.size();++i){const auto p=frame[i];texture_pixels[i]=0xff000000u|uint32_t(p.r)<<16|uint32_t(p.g)<<8|p.b;}
                 if(!menu->is_open())custom_stage_renderer->composite_sky_raster(game,texture_pixels,SCREEN_WIDTH,SCREEN_HEIGHT);
                 if(!SDL_UpdateTexture(texture,nullptr,texture_pixels.data(),SCREEN_WIDTH*4))throw std::runtime_error(SDL_GetError());
             }
+            frame_timings.end_segment(Segment::prepare);
             SDL_SetRenderViewport(renderer,nullptr);
             SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
             const uint64_t shader_frame=game.info().number;
@@ -1665,11 +1758,13 @@ int main(int argc, char** argv)try
                     if(!Frontend::draw_camera(renderer,sprite_texture,render_width,wide.flight.camera,motion))
                         throw std::runtime_error(SDL_GetError());
                 } else {SDL_FRect center{float((Frontend::viewport_width(menu->settings)-SCREEN_WIDTH)/2),0,float(SCREEN_WIDTH),float(SCREEN_HEIGHT)};SDL_RenderTexture(renderer, texture, nullptr, &center);}
+                frame_timings.end_segment(Segment::composite);
                 if(composed && wide_ready){
                     const unsigned viewport=Frontend::viewport_width(menu->settings);
                     if(auto* layer=custom_stage_renderer->object_layer())
                         if(!Frontend::draw_camera(renderer,layer,render_width,wide.flight.camera,motion))
                             throw std::runtime_error(SDL_GetError());
+                    flight_effects.draw(renderer,viewport,wide.flight.camera,motion);
                     hud_renderer->draw_scoreboard(wide.scoreboard);
                     const auto profile_hd_draws=[&](const auto& scene){
                         if(profile)for(const auto& draw:scene.draws){
@@ -1698,7 +1793,8 @@ int main(int argc, char** argv)try
                         profile_hd_draws(wide.hd_exhaust);
                     }
                     aircraft_exhaust_layer.draw(renderer,wide.attached_exhaust,viewport,game.info().number,motion);
-                    hud_renderer->draw(wide.hud,menu->settings.hud,viewport,motion_capture(menu->settings));
+                    frame_timings.end_segment(Segment::hd);
+                    hud_renderer->draw(wide.hud,menu->settings.hud,viewport,motion_capture(menu->settings) || menu->settings.flight_effects);
                     profile_camera_motion+=motion.camera_moving();
                     profile_aircraft_motion+=motion.aircraft_moving();
                     profile_authored_motion+=motion.aircraft_moving() && wide.flight.aircraft.authored;
@@ -1736,6 +1832,7 @@ int main(int argc, char** argv)try
                 if(!preview || !SDL_SaveBMP(preview,frame_preview.c_str())) throw std::runtime_error(SDL_GetError());
                 SDL_DestroySurface(preview);frame_preview.clear();
             }
+            frame_timings.end_segment(Segment::overlays);
             // Submit on evenly spaced boundaries. Board work varies considerably
             // between slots, especially when only every second slot advances it.
             if(display_slot && running && !game.paused()){
@@ -1743,11 +1840,13 @@ int main(int argc, char** argv)try
                 if(wait>0)SDL_DelayPrecise(Uint64(wait*1e9));
             }
             const auto present_start=SDL_GetPerformanceCounter();
+            frame_timings.end_segment(Segment::display_wait,present_start);
             SDL_RenderPresent(renderer);
             ++profile_displays;
             present_end=SDL_GetPerformanceCounter();
             profile_present+=(present_end-present_start)*1000.0/counter_frequency;
         } else present_end=SDL_GetPerformanceCounter();
+        frame_timings.end_work();
         {
             if (game.paused())
             {
@@ -1796,8 +1895,12 @@ int main(int argc, char** argv)try
                     filter_frames?profile_filter/filter_frames:0};
                 if(profile && !game.paused()) {
                     const auto audio=audio_output->status();
-                    const auto title=std::string("AfterBurner2-Recomp — simulation ")+std::to_string(profile_frames/seconds)+" FPS";
-                    SDL_SetWindowTitle(window,title.c_str());
+                    // Window title changes can block the Mac event loop and
+                    // contaminate the next timing sample. Keep console stats.
+                    if(!frame_timings.enabled()){
+                        const auto title=std::string("AfterBurner2-Recomp — simulation ")+std::to_string(profile_frames/seconds)+" FPS";
+                        SDL_SetWindowTitle(window,title.c_str());
+                    }
                     std::cout<<"Application performance: simulation_fps="<<profile_frames/seconds
                              <<" display_fps="<<profile_displays/seconds
                              <<" filter_submit_ms="<<(filter_frames?profile_filter/filter_frames:0)

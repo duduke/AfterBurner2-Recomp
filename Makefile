@@ -1362,6 +1362,13 @@ verify-stage1: verify-game-session
 .PHONY: test-game-controls verify-game-session
 
 # Explicit Practice lifecycle and read-only runtime ROM stage catalog.
+build/arcade_plus_integration: $(addprefix build/native_obj/,$(patsubst %.cpp,%.o,tests/arcade_plus_integration.cpp $(filter-out src/main/main.cpp,$(SRCS))))
+	$(CXX) $(NATIVE_CXXFLAGS) -pthread $^ -o $@
+verify-arcade-plus: build/arcade_plus_integration
+	./build/arcade_plus_integration
+-include build/native_obj/tests/arcade_plus_integration.d
+.PHONY: verify-arcade-plus
+
 build/practice_mode_integration: $(addprefix build/native_obj/,$(patsubst %.cpp,%.o,tests/practice_mode_integration.cpp $(filter-out src/main/main.cpp,$(SRCS))))
 	$(CXX) $(NATIVE_CXXFLAGS) -pthread $^ -o $@
 verify-practice-mode: build/practice_mode_integration
@@ -1579,7 +1586,7 @@ play-native: native-release
 	./build/afterburner2-release --profile $(if $(STAGE),--stage $(STAGE))
 .PHONY: native-release play-native
 
-build/native_settings_regression: tests/native_settings_regression.cpp src/main/frontend/native_settings.hpp
+build/native_settings_regression: tests/native_settings_regression.cpp src/main/hwvideo/living_skies.hpp src/main/hwvideo/environment_art.hpp src/main/frontend/native_settings.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc/main $< -o $@
 test-native-settings: build/native_settings_regression
@@ -1867,7 +1874,7 @@ oracle-test: verify-effect-asset-mutations
 .PHONY: verify-effect-asset-mutations
 
 
-build/ground_horizon_regression: tests/ground_horizon_regression.cpp tests/ground_correction_reference.hpp src/main/hwvideo/ground_horizon.hpp src/main/hwvideo/sprite_scene.hpp
+build/ground_horizon_regression: tests/ground_horizon_regression.cpp src/main/hwvideo/living_skies.hpp src/main/hwvideo/environment_art.hpp tests/ground_correction_reference.hpp src/main/hwvideo/ground_horizon.hpp src/main/hwvideo/sprite_scene.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc/main $< -o $@
 test-ground-horizon: build/ground_horizon_regression
@@ -1971,7 +1978,7 @@ test-frame-pacing-mutations:
 test: test-frame-pacing-mutations
 .PHONY: test-frame-pacing-mutations
 .PHONY: test-frame-pacing
-build/native_flight_motion_regression: tests/native_flight_motion_regression.cpp src/main/frontend/native_flight_motion.hpp src/main/hwvideo/flight_motion.hpp
+build/native_flight_motion_regression: tests/native_flight_motion_regression.cpp src/main/frontend/native_flight_effects.hpp src/main/frontend/native_flight_motion.hpp src/main/hwvideo/flight_motion.hpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $< -o $@ $(LIBS)
 test-flight-motion: build/native_flight_motion_regression
@@ -2375,3 +2382,7 @@ verify-missions: $(MISSION_CHECKS)
 check-mission-mutations: verify-mission-night-raid verify-mission-urban-trench
 	python3 tools/check_mission_mutations.py
 .PHONY: check-mission-mutations
+
+.PHONY: test-stage-editor
+test-stage-editor: build/custom_stage_rom_regression
+	node tests/stage_editor_regression.cjs

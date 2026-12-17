@@ -59,6 +59,9 @@ public:
         // launch cel, then guided and free flight use the same body.
         for(unsigned i=1;i<=7;++i)add(pointer(0x28c24+8*i),main[0x28c28+8*i]);
         add(pointer(0xa502),main[0x28c5c+4]);
+        // $555C/$5562 also emit the flight body with a different palette
+        // (visible at large scale along the edge of Stage 18).
+        add(pointer(0x5564),main[0x555f]);
         for(unsigned color=0xe9;color<=0xfc;++color)
             if(color<=0xf0 || color>=0xf5)add(pointer(0x28c64),color);
 

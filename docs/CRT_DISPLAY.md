@@ -239,11 +239,24 @@ time alone does not measure GPU completion or total presentation latency.
 
 ## Validation
 
-For a bounded Windows frame-time trace, set `AB2_FRAME_TIMINGS` to a CSV
+For a bounded frame-time trace, set `AB2_FRAME_TIMINGS` to a CSV
 path before launching the game. The trace buffers up to 36,000 frames in
 memory and writes on normal exit. It records frame cadence, board and scene
 CPU phases, audio mixing/submission (including playback queue waits), filter/shader
-submission, presentation, pacing and thread cycles.
+submission, presentation, pacing and Windows thread cycles.
+
+For spike diagnosis, the columns from `events_ms` through `display_wait_ms`
+divide the loop before presentation into successive intervals. Add
+`present_ms` to those intervals to account for `work_ms` on displayed
+frames. Skipped checkpoints roll into the next interval. The older
+`board_ms`, `scene_ms` and filter counters overlap those intervals.
+`display_wait_ms` measures intentional pre-submit pacing plus any oversleep.
+`pacing_ms` covers time after presentation. On macOS, `work_cpu_ms` tracks
+CPU time consumed by the main thread through presentation. A large gap
+between wall and CPU time can indicate blocking or descheduling. Other
+platforms report zero in this column. While collecting samples, `--profile`
+keeps console statistics and skips the once-per-second window title change.
+
 For example, from Command Prompt:
 
 ```bat

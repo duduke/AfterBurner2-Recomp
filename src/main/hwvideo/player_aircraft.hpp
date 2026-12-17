@@ -34,6 +34,7 @@ struct PlayerAircraftDraw {
     OverlayPalette overlay_palette{};
     bool screen_space{};
     uint64_t motion_key{};
+    bool boosting{},smoke{},blast{};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;

@@ -1,4 +1,4 @@
-#include "frontend/native_flight_motion.hpp"
+#include "frontend/native_flight_effects.hpp"
 #include <iostream>
 #include <string_view>
 #include <vector>
@@ -59,6 +59,75 @@ void interpolation(){
     require(!motion.sample(.5).camera_moving(),"transition between stages was interpolated");
 }
 
+void flight_effects(SDL_Renderer* renderer){
+    using namespace Presentation;
+    Frontend::FlightEffects effects;
+    CameraPose camera{0,0,0,0x10,1};
+    PlayerAircraftDraw d{};
+    d.x=120;d.y=60;d.width=d.height=80;d.mask_width=1;
+    d.boosting=true;
+    uint8_t visible=1;
+    PlayerAircraftScene sprite{{&d,1},{&visible,1}};
+    AircraftExhaust exhaust{};
+    exhaust[0].art={150,100};exhaust[1].art={166,112};
+    const auto publish=[&](unsigned n,unsigned flags,bool source=true){
+        auto draws=source?sprite:PlayerAircraftScene{};
+        effects.publish(n,flags,camera,draws,{},draws,[&](const auto&){return std::optional{exhaust};});
+    };
+    std::vector<uint32_t> pixels(320*224);
+    for(size_t i=0;i<pixels.size();++i)pixels[i]=i%2?0xffffffff:0xff000000;
+    const auto original=pixels;
+    publish(0,0);
+    require(effects.refract(pixels,320).data()==pixels.data(),"Disabled heat copied the scene");
+    publish(1,1);
+    auto hot=effects.refract(pixels,320);
+    require(pixels==original && hot[116*320+150]!=pixels[116*320+150] && hot[100]==pixels[100],
+        "Heat shimmer failed to isolate the background behind a nozzle");
+
+    const auto rendered=[&]{
+        require(SDL_SetRenderDrawColor(renderer,0,0,0,255) && SDL_RenderClear(renderer),SDL_GetError());
+        effects.draw(renderer,320,camera,{});
+        auto capture=std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)>(
+            SDL_RenderReadPixels(renderer,nullptr),SDL_DestroySurface);
+        require(bool(capture),SDL_GetError());
+        auto surface=std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)>(
+            SDL_ConvertSurface(capture.get(),SDL_PIXELFORMAT_ARGB8888),SDL_DestroySurface);
+        require(bool(surface),SDL_GetError());
+        uint64_t sum=0;
+        for(int y=0;y<surface->h;++y){
+            auto row=reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(surface->pixels)+y*surface->pitch);
+            for(int x=0;x<surface->w;++x)sum+=row[x]&255;
+        }
+        return sum;
+    };
+    publish(2,4);
+    require(rendered(),"Missing bank condensation");
+    std::swap(exhaust[0],exhaust[1]);publish(3,4);
+    require(rendered(),"Missing mirrored condensation");
+    exhaust[0].art.y=100;publish(4,4);
+    require(!rendered(),"Level aircraft emitted vapor");
+    d.smoke=true;publish(6,2);
+    const auto smoke=rendered();
+    publish(6,2);
+    require(smoke && smoke==rendered(),"Smoke advanced on repeated display");
+    publish(7,2,false);require(rendered(),"Smoke vanished with source");
+    for(unsigned i=8;i<=38;++i)publish(i,2,false);
+    require(!rendered(),"Smoke did not expire");
+    d.smoke=false;d.blast=true;visible=0;publish(39,24);
+    FlightMotion motion{};
+    effects.vibrate(motion);
+    require(!motion.camera_moving() && !rendered(),"Occluded blast leaked");
+    visible=1;publish(40,24);effects.vibrate(motion);
+    require(rendered() && motion.camera_moving() && !motion.aircraft_moving() &&
+            std::abs(motion.camera_x)<.5f && std::abs(motion.camera_y)<.6f,"Missing or excessive blast response");
+    ++camera.stage;publish(41,24,false);motion={};effects.vibrate(motion);
+    require(!motion.camera_moving() && !rendered(),"Blast crossed stages");
+    d.smoke=true;publish(42,2);publish(47,2,false);
+    require(!rendered(),"Trail crossed a time discontinuity");
+    publish(48,2);camera.roll=64;publish(49,2,false);
+    require(!rendered(),"Trail crossed a camera cut");
+}
+
 void rendered_motion(bool gpu){
     require(SDL_Init(SDL_INIT_VIDEO),SDL_GetError());
     auto surface=std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)>(
@@ -73,6 +142,7 @@ void rendered_motion(bool gpu){
     require(bool(renderer),SDL_GetError());
     auto* r=renderer.get();
     require(SDL_SetRenderScale(r,2,2),SDL_GetError());
+    flight_effects(r);
     auto camera=std::unique_ptr<SDL_Texture,decltype(&SDL_DestroyTexture)>(
         SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,320,224),SDL_DestroyTexture);
     const auto green=SDL_MapSurfaceRGB(surface.get(),0,255,0),blue=SDL_MapSurfaceRGB(surface.get(),0,0,255);

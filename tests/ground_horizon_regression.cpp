@@ -1,5 +1,5 @@
 #include "hwvideo/ground_horizon.hpp"
-#include "hwvideo/environment_art.hpp"
+#include "hwvideo/living_skies.hpp"
 #include "ground_correction_reference.hpp"
 #include <iostream>
 void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
@@ -11,6 +11,29 @@ int main()try {
         "Environment material lost bilinear sampling across the horizontal seam");
     require(material.sample(0,-.5f)==64 && material.sample(0,-.5f,true)==32,
         "Environment material mixed sky edge clamp and road depth wrapping");
+
+    using Sky=Presentation::LivingSkies;
+    Presentation::EnvironmentArt art;
+    art.clouds.emplace();
+    for(size_t i=0;i<art.ground.values.size();++i)
+        art.ground.values[i]=art.clouds->premultiplied_luma.values[i]=art.clouds->opacity.values[i]=uint8_t(i*11+i/512);
+    const uint32_t base=0xff336699;
+    auto sample=[&](Sky s,float depth,unsigned frame,bool sea=false){
+        return s.surface(base,art,65,depth,frame,10,sea);
+    };
+    require(sample({},-36,1)==base,"Disabled sky changed the original color");
+    const Sky clouds{Sky::clouds};
+    require(sample(clouds,-36,0)!=sample(clouds,-36,64) &&
+            sample(clouds,-36,0)==sample(clouds,-36,32768),"Cloud drift or wrap failed");
+    require(sample(clouds,20,0)==base,"Cloud leaked below the horizon");
+    require(sample({Sky::haze},0,0)!=base && sample({Sky::haze},80,0)==base,"Distance haze range failed");
+    require(sample({Sky::storm},-35,61)!=sample({Sky::storm},-35,120),"Storm glow missing");
+    require(sample({0,Sky::sunset},-20,0)!=sample({0,Sky::night},-20,0),"Lighting modes identical");
+    for(unsigned layer:{Sky::waves,Sky::reflections}){
+        Sky water{layer};
+        require(sample(water,25,0)==base && sample(water,-25,0,true)==base,"Water leaked onto land or sky");
+        require(sample(water,25,0,true)!=sample(water,25,64,true),"Water animation missing");
+    }
 
     constexpr unsigned n=320*224;std::vector<uint16_t> pixels(n,0x1700);std::vector<uint8_t> priority(n),road(0x1000);
     // Copyright-free ROM-table fixture: bind sky/ground tests to the actual

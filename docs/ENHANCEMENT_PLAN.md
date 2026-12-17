@@ -38,18 +38,17 @@ also control display and effects. Manual edits switch to Custom.
 | Steam Deck | 1280×800 window request, HD artwork at native cadence, transparency off |
 | Custom | Individual artwork, resolution, refresh and effect choices |
 
-### Later preview proposals
+### Preview 13 and later previews
 
-**Preview 13 — Living Skies.** The rolling horizon, distant clouds,
-haze and custom-stage weather already provide a starting point. Prioritize
-multiple parallax cloud layers, thunderstorms, depth-dependent haze, sunset
-and night lighting, animated water and reflections. Then evaluate engine
-heat distortion, persistent smoke trails, wing condensation, explosion
-lighting and subtle camera vibration. Make each enhancement optional.
+**Preview 13 — Living Skies.** The first [optional layers](SPRITE_REPLACEMENT.md#living-skies)
+cover parallax clouds, storm lighting, horizon haze, sunset and night tones,
+water ripples and reflected sky light. Five independent flight controls add
+engine heat distortion, persistent smoke trails, wing condensation,
+explosion lighting and subtle camera vibration.
 Check readability, horizon continuity and frame cost during steep rolls.
 
-**Preview 14 — Arcade Plus.** Use the local Time Attack and replay browser
-criteria below. Add Survival with escalating difficulty. Consider Boss Rush,
+**Preview 14 — Arcade Plus.** [Local modes](ARCADE_PLUS.md) include Stage 1 Time Attack, replay playback
+and one-life Survival with rising score targets. Consider Boss Rush,
 landing and refueling training, evasive practice, seeded daily challenges
 and a campaign editor once the underlying results are reproducible.
 
@@ -225,7 +224,7 @@ backlog sections; new encounter systems also require content and balance work.
 
 | Proposal | Assessed difficulty | Prerequisites / retained ideas |
 | --- | --- | --- |
-| Mission/stage selection and Time Attack | 3/5 remaining | Local [Stage Select / Practice](PRACTICE_MODE.md) adds a fresh directed session, retry and arcade return; full entry-state fidelity, stage looping and Time Attack remain |
+| Mission/stage selection and Time Attack | 3/5 remaining | Local [Stage Select / Practice](PRACTICE_MODE.md) adds a fresh directed session, retry and arcade return; full entry-state fidelity, stage looping and more Time Attack routes remain |
 | Missile near-miss scoring and sound cues | 3–4/5 | Verified trajectories/collision events, explicit bonus/combo policy and spatial whoosh cues |
 | Expanded gameplay object counts and further arranged rules | 4/5 remaining | Local [Shuffle](SHUFFLE_MODE.md) provides continuous seeded stage permutations; expanded allocation/ownership, spawn sequencing, modifiers, balance, daily seeds and palette/environment choices remain |
 | Alternative simulation rates | Deferred | Outside Smooth Flight. All planned refresh modes retain the arcade simulation clock. |

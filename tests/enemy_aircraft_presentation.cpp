@@ -221,6 +221,24 @@ void check_projectiles(SDL_Renderer* renderer,const Roms& rom,
                             require(!catalog.match(words,0,223,INT32_MIN,pack.supported_art(),native,frame),
                                 "shared crash frame stole an original missile shadow");
                     }
+                    if(root==0x1df00){
+                        // Stage 18 uses the $555C palette, including a large
+                        // right-to-left scan when the missile exits on the left.
+                        auto edge=words;
+                        edge[6]=7;
+                        edge[3]=0x1000|131;
+                        edge[4]=(edge[4]&0xf800)|131;
+                        const int anchor=flags&4?43:-80;
+                        const auto missile=catalog.match(edge,0,223,anchor,pack.supported_art(),owner,frame);
+                        require(missile && missile->frame_address==frame && missile->root_frame_address==root &&
+                            missile->palette==7 && missile->flip_x==bool(flags&1) &&
+                            missile->flip_y==bool(flags&2),"Stage 18 missile reverted to original art");
+                        if(!i && (flags&4))require(missile->x<0 && missile->x+int(missile->width)==44,
+                            "Stage 18 left-edge missile moved");
+                        edge[6]=0xfe;
+                        require(!catalog.match(edge,0,223,anchor,pack.supported_art(),owner,frame),
+                            "Unregistered missile palette accepted");
+                    }
                     words[3]|=0x4000;
                     require(!catalog.match(words,0,223,INT32_MIN,pack.supported_art(),owner,frame),
                         "replacement sprite stole a hardware shadow");
@@ -501,6 +519,36 @@ void check_player_damage(const Roms& rom,const Presentation::EnemyAircraftAssets
     std::cout<<"F-14 damage: 265 airframe and 20 companion records, including scan/reflection combinations.\n";
 }
 
+void check_water_layers(const Roms& rom){
+    using Sky=Presentation::LivingSkies;
+    Presentation::WideScene scene(rom,398);
+    auto art=std::make_unique<Presentation::EnvironmentArt>();
+    art->ground.values.fill(128);
+    auto clip=std::make_unique<Presentation::SceneClip>();
+    clip->display=true;clip->bottom=223;clip->mode=0x10;clip->road_control=4;
+    clip->sprites[16]=0x80;
+    uint64_t frame=0;
+    for(unsigned root=0x15f60;root<=0x16140;root+=0x50){
+        const std::array<Presentation::SpriteArtSelection,1> water{{{root,{}}}};
+        scene.enemy_aircraft(water);
+        for(unsigned lod=0;lod<5;++lod){
+            copy_descriptor(*clip,0,descriptor(rom,root+16*lod,lod%2,false,false,false));
+            for(unsigned flags:{0u,unsigned(Sky::waves),unsigned(Sky::reflections)}){
+                scene.environment_detail(true,false,art.get(),{flags,Sky::sunset});
+                clip->ns=++frame;
+                scene.render({clip.get(),1},frame,false);
+                const auto view=scene.view().enemies;
+                require(view.draws.size()==1,"Missing sea surface pose");
+                if(!flags)require(view.row_tints.empty(),"Disabled water retained row shading");
+                else require(view.draws.front().row_tint_offset==0 &&
+                    view.row_tints.size()==view.draws.front().bottom-view.draws.front().top+1 &&
+                    std::ranges::any_of(view.row_tints,[](auto tint){return tint!=0xffffff;}),
+                    "Water layer did not reach the HD surface");
+            }
+        }
+    }
+}
+
 void check_scenery_cloud_opacity(const Roms& rom) {
     Presentation::WideScene scene(rom,398);
     const std::array<Presentation::SpriteArtSelection,3> clouds{{{0x16500,{}},{0x16550,{}},{0x165a0,{}}}};
@@ -605,6 +653,7 @@ int main() try {
     for(size_t i=0;i<scenery_counts.size();++i)
         check_pack(renderer.get(),screen.get(),rom,catalog,Frontend::hd_scenery_manifests[i],
             scenery_counts[i],scenery_examples[i]);
+    check_water_layers(rom);
     check_scenery_cloud_opacity(rom);
     check_vulcan_and_targeting(renderer.get(),screen.get(),rom,catalog);
     check_arcade_overlays(renderer.get(),screen.get(),rom,catalog);

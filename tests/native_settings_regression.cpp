@@ -118,6 +118,15 @@ int main() try {
         require(Frontend::save_settings(path,overlay) && Frontend::load_settings(path,true)==overlay,
             "Arcade Overlays and Gameplay HUD toggles did not round trip independently");
     }
+    for(unsigned layers=0;layers<32;++layers)for(unsigned light=0;light<3;++light){
+        auto sky=chosen;
+        sky.flight_effects=31-layers;
+        sky.skies={layers,Presentation::LivingSkies::Light(light)};
+        require(Frontend::save_settings(path,sky) && Frontend::load_settings(path,true)==sky,
+            "Living Skies did not round trip");
+    }
+    auto bad_sky=chosen;bad_sky.skies.layers=32;
+    require(!Frontend::save_settings(path,bad_sky),"Unknown sky layer accepted");
     for(bool horizon:{false,true})for(bool shadows:{false,true}){
         auto detail=chosen;
         detail.detailed_horizon=horizon;detail.detailed_shadows=shadows;

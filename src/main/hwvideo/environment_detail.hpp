@@ -1,7 +1,7 @@
 #pragma once
 
 #include "hwvideo/ground_horizon.hpp"
-#include "hwvideo/environment_art.hpp"
+#include "hwvideo/living_skies.hpp"
 #include "hwvideo/projectile_art.hpp"
 #include "hwvideo/shadow_art.hpp"
 #include <cmath>
@@ -22,6 +22,7 @@ class EnvironmentDetail {
     int left{},nx{},ny{},haze_edge{};
     std::optional<int> ground_edge,sky_edge;
     const EnvironmentArt* art{};
+    LivingSkies skies{};
 
     static uint32_t shade(uint32_t color,float amount) {
         const unsigned brightness=std::max({color&255,(color>>8)&255,(color>>16)&255});
@@ -128,7 +129,7 @@ class EnvironmentDetail {
     }
 
 public:
-    void artwork(const EnvironmentArt* value){art=value;}
+    void artwork(const EnvironmentArt* value,LivingSkies options={}){art=value;skies=options;}
     bool horizon_slot(unsigned slot) const {
         return slot<horizon_slots.size() && horizon_slots[slot];
     }
@@ -262,7 +263,8 @@ public:
             // a steeper bank than the strip currently on screen.
             const float envelope=float(std::min(pen,15u-pen))/7.f;
             const float v=220.f+normal*4.f;
-            const auto haze=shade(color,art->horizon.sample(256.f+tangent*1.18f,v)*envelope*.85f);
+            auto haze=shade(color,art->horizon.sample(256.f+tangent*1.18f,v)*envelope*.85f);
+            if(skies.enabled() && (color&0xffffff))haze=skies.illuminate(haze,normal);
             if(!sky || pen>=9)return haze;
             const float t=std::clamp((float(pen)-1.f)/8.f,0.f,1.f);
             return mix(*sky,haze,unsigned(std::lround(255.f*t*t*(3.f-2.f*t))));
@@ -292,30 +294,38 @@ public:
         const int x=int(i%width)+left,y=int(i/width);
         const float tangent=(ny*(x-160)-nx*(y-112))/128.f;
         const float distance=(nx*x+ny*y-haze_edge)/128.f;
+        auto finish=[&](uint32_t shaded){
+            if(!skies.enabled() || !(color&0xffffff))return shaded;
+            // Only blue-dominant exterior fills below the observed strip can
+            // receive a water treatment. Exclude roads and foreground tiles.
+            const bool water=exterior && sky_edge && distance>4.f &&
+                (color&255)>((color>>16)&255)+16 && (color&255)>=((color>>8)&255);
+            return skies.surface(shaded,*art,tangent,distance,frame,camera_x,water);
+        };
         if(road || distance>4.f){
             const float depth=std::max(0.f,distance);
             const float u=tangent*(.72f+25.f/(depth+24.f))+float(camera_x)*.0625f;
             const float v=depth*1.5f-float(frame&255u);
             const float detail_strength=std::clamp(depth/42.f,.28f,1.f);
-            return shade(color,art->ground.sample(u,v,true)*detail_strength*1.22f);
+            return finish(shade(color,art->ground.sample(u,v,true)*detail_strength*1.22f));
         }
-        if(distance>=0.f)return color;
+        if(distance>=0.f)return finish(color);
         const auto sky=shade(color,art->sky.sample(256.f+tangent*.9f,-distance*1.9f)*.94f);
-        if(!sky_edge || !art->clouds)return sky;
+        if(!sky_edge || !art->clouds)return finish(sky);
         // Measure cloud height from the sky-side marker, so the cloud deck
         // sits above the whole haze strip and follows the currently drawn roll.
         const float altitude=(*sky_edge-nx*x-ny*y)/128.f;
-        if(altitude<=2.f || altitude>=30.f)return sky;
+        if(altitude<=2.f || altitude>=30.f)return finish(sky);
         const float u=256.f+tangent*1.25f+float(camera_x)*.015625f;
         const float v=(30.f-altitude)*(255.f/28.f);
         const auto& clouds=*art->clouds;
         const float opacity=clouds.opacity.sample(u,v)+128.f;
-        if(opacity<2.f)return sky;
+        if(opacity<2.f)return finish(sky);
         const float luma=(clouds.premultiplied_luma.sample(u,v)+128.f)/opacity;
         const unsigned daylight=std::max({sky&255,(sky>>8)&255,(sky>>16)&255});
         const float illumination=std::clamp((float(daylight)-25.f)/180.f,0.f,1.f);
         const auto cloud=mix(sky,0xfff1f3f3,unsigned((65.f+174.f*luma)*illumination));
-        return mix(sky,cloud,unsigned(opacity*.76f));
+        return finish(mix(sky,cloud,unsigned(opacity*.76f)));
     }
 
     uint32_t ground_color(uint32_t color,unsigned i,uint16_t index,uint8_t priority) const {
@@ -328,6 +338,25 @@ public:
         // Accept it only on the ground-facing side of the observed strip.
         const bool ground_fill=index>=0x1720 && index<0x1740;
         return (road || ground_fill) && below_horizon(i)?cast_shadow(color,strength):color;
+    }
+
+    // HD surface patches cover the flat water fill. Modulate their existing
+    // texture rows in horizon space without moving silhouettes or masks.
+    uint32_t wave_tint(int x,int y,uint64_t frame) const {
+        const float along=(ny*(x-160)-nx*(y-112))/128.f;
+        const float depth=std::max(0.f,(nx*x+ny*y-haze_edge)/128.f);
+        const float drift=float(frame&32767)/64.f;
+        const float ripple=art->ground.sample(along*64.f/(depth+36.f)+drift*3,depth*5.f-drift*7,true);
+        uint32_t tint=0xffffffff;
+        if(skies.layers&LivingSkies::waves)
+            tint=LivingSkies::blend(tint,0x427794,std::clamp(.19f-ripple*.012f,0.f,.45f));
+        if(skies.layers&LivingSkies::reflections){
+            const float path=std::max(0.f,1.f-std::abs(along-65.f+ripple*.3f)/(36.f+depth*.45f));
+            tint=LivingSkies::blend(tint,0x4778ad,.21f*(1.f-path));
+            tint=LivingSkies::blend(tint,skies.light==LivingSkies::sunset?0xffb065:0xf0fbff,
+                path*std::clamp(.56f+ripple*.018f,0.f,1.f));
+        }
+        return tint&0xffffff;
     }
 
     uint32_t water_color(uint32_t color,unsigned i) const {

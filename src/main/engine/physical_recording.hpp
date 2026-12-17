@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iomanip>
 #include <string>
+#include <utility>
 
 // Physical board-frame inputs only. A fresh file always starts at cold boot;
 // pause admits no rows. The count is updated after each attempted frame so a
@@ -21,19 +22,32 @@ public:
                                const std::array<uint8_t,3>& switches) {
         std::ofstream metadata(path);
         if (!metadata) throw std::runtime_error("Cannot open recording metadata");
-        metadata << "{\"format\":\"AB2PHYS1\",\"initial_persistent_state\":\"fresh cold board; no NVRAM/config import\","
-                    "\"switches\":[" << unsigned(switches[0]) << ',' << unsigned(switches[1]) << ',' << unsigned(switches[2])
-                 << "],\"rom_regions_fnv1a64\":{\n";
+        describe(metadata,identity(rom),switches);
+        if (!metadata) throw std::runtime_error("Recording metadata write failed");
+    }
+    // Compute the seven ROM hashes once when browsing many recordings.
+    using Identity=std::array<std::pair<unsigned,uint64_t>,7>;
+    static Identity identity(const Roms& rom){
+        Identity result{};
         const RomLoader* regions[]{&rom.maincpu,&rom.subcpu,&rom.tiles,&rom.sprites,&rom.road,&rom.soundcpu,&rom.pcm};
-        const char* names[]{"maincpu","subcpu","tiles","sprites","road","soundcpu","pcm"};
         for (unsigned i=0; i<7; ++i) {
             uint64_t hash=14695981039346656037ULL;
             for (unsigned j=0; j<regions[i]->length; ++j) hash=(hash^regions[i]->rom[j])*1099511628211ULL;
-            metadata << (i?",\n":"") << '"' << names[i] << "\":{\"bytes\":" << regions[i]->length
+            result[i]={regions[i]->length,hash};
+        }
+        return result;
+    }
+    static void describe(std::ostream& metadata,const Identity& regions,const std::array<uint8_t,3>& switches) {
+        metadata << "{\"format\":\"AB2PHYS1\",\"initial_persistent_state\":\"fresh cold board; no NVRAM/config import\","
+                    "\"switches\":[" << unsigned(switches[0]) << ',' << unsigned(switches[1]) << ',' << unsigned(switches[2])
+                 << "],\"rom_regions_fnv1a64\":{\n";
+        const char* names[]{"maincpu","subcpu","tiles","sprites","road","soundcpu","pcm"};
+        for(unsigned i=0;i<regions.size();++i){
+            const auto [length,hash]=regions[i];
+            metadata << (i?",\n":"") << '"' << names[i] << "\":{\"bytes\":" << length
                      << ",\"hash\":\"" << std::hex << hash << std::dec << "\"}";
         }
         metadata << "\n}}\n";
-        if (!metadata) throw std::runtime_error("Recording metadata write failed");
     }
     void append(uint64_t frame, const GameControls& controls) {
         if (frame != count) throw std::runtime_error("Recording requires contiguous cold-boot frames");
