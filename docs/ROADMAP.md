@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated **2026-12-17**. After Burner II is playable through all 23 stages.
+Updated **2026-12-20**. After Burner II is playable through all 23 stages.
 A manual Normal / three-ship clear and a separate Easy / 99-credit recording
 cover natural progression. A recorded standard single-credit clear and
 continuous whole-credit MAME comparison remain the primary fidelity gates.
@@ -29,7 +29,7 @@ graphics memory and sustained 4K pacing remain follow-up checks.
 
 ## Preview milestones
 
-Status reviewed **2026-12-17**. Preview 14 is the combined release target for Previews 12–14. Later targets are
+Status reviewed **2026-12-20**. Preview 15 focuses on flight presentation. Later targets are
 proposals. Arcade fidelity work continues alongside every preview.
 
 | Release | Theme | Status and next decision |
@@ -39,7 +39,8 @@ proposals. Arcade fidelity work continues alongside every preview.
 | 12 | Smooth Flight | **Implemented locally.** [Motion, pacing and presets](ENHANCEMENT_PLAN.md#smooth-flight) need hardware qualification. |
 | 13 | Living Skies | **Included in Preview 14.** [Optional atmospheric layers](SPRITE_REPLACEMENT.md#living-skies) and roll-aware lighting. |
 | 14 | Arcade Plus | **Included in Preview 14.** [Time Attack, Survival and replay playback](ARCADE_PLUS.md). |
-| 15 | Platform optimization and compatibility | **Proposed.** Tune handheld performance, controls and distribution on real devices. |
+| 15 | Ocean and F-14 | **Implemented.** [Rolling sea, horizon smoothing and aircraft effects](RELEASE_NOTES.md). |
+| Future | Platform optimization and compatibility | **Proposed.** Tune handheld performance, controls and distribution on real devices. |
 | 1.0 | Fidelity and stability | **Open.** Close the acceptance items below and the [fidelity plan](FIDELITY_PLAN.md). |
 
 ### Completed through Preview 11

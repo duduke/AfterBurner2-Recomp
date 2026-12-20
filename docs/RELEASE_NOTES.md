@@ -1,5 +1,19 @@
 # Release notes
 
+## v0.1.0-preview.15 — Ocean and F-14 effects (2026-12-20)
+
+[Preview 15 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.15)
+
+Select **HD Complete** in Sprite Replacements and fly Stage 1. Swells and
+whitecaps spread toward you as you accelerate over blue and turquoise
+water. In **Settings → Graphics → Living Skies**, enable **Water Ripples**
+and **Reflections** for wind and glints. The rolling horizon blends into
+the water during turns and the player shadow follows the banked ground.
+
+The F-14 gains engine glow, aligned afterburners and stronger wing vapor.
+At top speed, mist spreads over the airframe. Smaller, rounder Vulcan
+rounds follow the bank. These presentation changes preserve arcade timing.
+
 ## v0.1.0-preview.14 — Arcade Plus and Stage Editor (2026-12-17)
 
 [Preview 14 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.14) include the Preview 12 and 13 work below.

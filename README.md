@@ -14,10 +14,10 @@ Original project code is **GPL-3.0-or-later**. Third-party and historical
 components retain their own licenses; this is not a blanket relicensing of them.
 See [LICENSE.txt](LICENSE.txt) and [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
-**Preview 14** adds Arcade Plus, an offline stage editor, Living Skies,
-six custom missions and Smooth Flight. Try Time Attack or Survival from
-the start screen, or open **Custom Stage → Stage Editor** on desktop.
-[Downloads and release notes](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.14).
+**Preview 15** brings rolling swells, whitecaps and shimmering reflections
+to the ocean. Select **HD Complete** and fly Stage 1 at full throttle to
+see the F-14's engine glow, condensation and banked afterburners.
+[Downloads and release notes](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.15).
 Available for Apple Silicon on macOS 26+, Android ARM64, Linux x86-64 / Steam
 Deck, and an **unsigned experimental Windows x64 base** with a separate
 artwork and custom-stage download. The Linux ARM64 package is available in
@@ -67,7 +67,7 @@ links accompany the packages.
 
 | Platform | Download |
 | --- | --- |
-| x86-64 / Steam Deck | [Preview 14](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.14/AfterBurner2-v0.1.0-preview.14-Linux-x86_64-SteamDeck-preview.tar.gz) |
+| x86-64 / Steam Deck | [Preview 15](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.15/AfterBurner2-v0.1.0-preview.15-Linux-x86_64-SteamDeck-preview.tar.gz) |
 | ARM64 desktop | [Preview 8](https://github.com/duduke/AfterBurner2-Recomp/releases/download/v0.1.0-preview.8/AfterBurner2-v0.1.0-preview.8-Linux-arm64-preview.tar.gz) |
 
 Extract the game and run `Launch.sh`. For Steam Deck, add the x86-64 `Launch.sh`
