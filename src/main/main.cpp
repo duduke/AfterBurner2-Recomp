@@ -1684,10 +1684,10 @@ int main(int argc, char** argv)try
                     scene.heads=sky_planes.heads;scene.fragments=sky_planes.fragments;
                 }
             }
-            if(composed && wide_ready && menu->settings.flight_effects){
+            if(composed && wide_ready && (menu->settings.flight_effects || aircraft_renderer->available())){
                 flight_effects.publish(game.info().number,menu->settings.flight_effects,wide.flight.camera,
                     wide.player,wide.enemies,wide.enemies_above_player,
-                    [&](const auto& draw){return aircraft_renderer->exhaust(draw);});
+                    [&](const auto& draw){return aircraft_renderer->flight_anchors(draw);});
                 flight_effects.vibrate(motion);
                 if(last_sprite_frame!=game.info().number)
                     planes.background=flight_effects.refract(planes.background,render_width);
@@ -1777,15 +1777,16 @@ int main(int argc, char** argv)try
                     };
                     if(enemy_renderer && !wide.enemies.draws.empty()){
                         const Frontend::CameraTransform camera(viewport,wide.flight.camera,motion);
-                        enemy_renderer->draw(wide.enemies,viewport,0,0,motion.camera_moving()?&camera:nullptr,motion.remaining?&sprite_motion:nullptr);
+                        enemy_renderer->draw(wide.enemies,viewport,0,0,motion.camera_moving()?&camera:nullptr,motion.remaining?&sprite_motion:nullptr,flight_effects.wing_axis());
                         profile_hd_draws(wide.enemies);
                     }
                     original_aircraft.draw(renderer,wide.original_aircraft,viewport,game.info().number,motion);
                     aircraft_renderer->draw(wide.player,viewport,motion.aircraft_x,motion.aircraft_y);
+                    flight_effects.draw_airframe(renderer,viewport,motion);
                     aircraft_effects_layer.draw_effects(renderer,wide.player_effects,viewport,game.info().number,wide.flight.camera,motion);
                     if(enemy_renderer && !wide.enemies_above_player.draws.empty()){
                         const Frontend::CameraTransform camera(viewport,wide.flight.camera,motion);
-                        enemy_renderer->draw(wide.enemies_above_player,viewport,0,0,motion.camera_moving()?&camera:nullptr,motion.remaining?&sprite_motion:nullptr);
+                        enemy_renderer->draw(wide.enemies_above_player,viewport,0,0,motion.camera_moving()?&camera:nullptr,motion.remaining?&sprite_motion:nullptr,flight_effects.wing_axis());
                         profile_hd_draws(wide.enemies_above_player);
                     }
                     if(enemy_renderer && !wide.hd_exhaust.draws.empty()){

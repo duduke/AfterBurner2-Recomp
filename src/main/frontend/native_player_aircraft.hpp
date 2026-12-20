@@ -175,8 +175,57 @@ class NativePlayerAircraft {
         return {pose.registration.art_pivot.x-native_pivot.x*scale.x,
             pose.registration.art_pivot.y-native_pivot.y*scale.y,base_width*scale.x,base_height*scale.y};
     }
+    // Shared by all LODs. Padding lets each screen-aligned ownership
+    // rectangle sample the rotated plume without rotating the clip itself.
+    struct PlumeLayers {Texture gas,light;};
+    std::array<PlumeLayers,2> plumes;
+    void prepare_plume(unsigned phase){
+        auto& texture=plumes[phase-1];
+        if(texture.gas)return;
+        constexpr int size=384;
+        Surface image(SDL_CreateSurface(size,size,SDL_PIXELFORMAT_RGBA32));
+        if(!image)throw std::runtime_error(SDL_GetError());
+        const auto unit=[](float v){return std::clamp(v,0.f,1.f);};
+        for(int y=0;y<size;++y){
+            auto* row=static_cast<uint8_t*>(image->pixels)+y*image->pitch;
+            const float t=((y+.5f)/size-.35f)/(phase==1?.33f:.35f);
+            for(int x=0;x<size;++x){
+                auto* pixel=row+x*4;
+                const float r=std::abs((x+.5f)/size-.5f)/.036f;
+                const float tip=unit((1-t)*1.75f);
+                const float radius=.96f-.36f*t*t;
+                const float edge=.11f+.44f*unit(t);
+                const float core=unit(.5f+(radius-r)/(2*edge));
+                const float halo=unit(1-r/2.15f);
+                const float base=unit(1+t*13-r*r*.55f);
+                const float alpha=base*tip*unit(core*.92f+halo*halo*.68f);
+                const float heat=unit(1.24f-1.68f*t-.46f*r+.055f*std::cos(27*t+phase*2));
+                pixel[0]=255;pixel[3]=uint8_t(255*alpha);
+                pixel[1]=uint8_t(64+188*heat);
+                pixel[2]=uint8_t(54+168*heat*heat);
+            }
+        }
+        Texture next(SDL_CreateTextureFromSurface(renderer,image.get()));
+        if(!next || !SDL_SetTextureBlendMode(next.get(),SDL_BLENDMODE_BLEND) ||
+           !SDL_SetTextureScaleMode(next.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
+        // Straight alpha keeps transparent corners from clearing the other
+        // jet on SDL software. A narrower additive core lights the gas.
+        for(int y=0;y<size;++y){
+            auto* row=static_cast<uint8_t*>(image->pixels)+y*image->pitch;
+            const float t=((y+.5f)/size-.35f)/.35f;
+            for(int x=0;x<size;++x){
+                auto* pixel=row+x*4;
+                const float r=std::abs((x+.5f)/size-.5f)/.036f;
+                pixel[3]=uint8_t(pixel[3]*unit(1.38f-1.15f*r)*unit(1.28f-1.3f*t));
+            }
+        }
+        Texture light(SDL_CreateTextureFromSurface(renderer,image.get()));
+        if(!light || !SDL_SetTextureBlendMode(light.get(),SDL_BLENDMODE_ADD) ||
+           !SDL_SetTextureScaleMode(light.get(),SDL_SCALEMODE_LINEAR))throw std::runtime_error(SDL_GetError());
+        texture={std::move(next),std::move(light)};
+    }
     void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx,float dy,
-            const CameraTransform* camera_transform,const SpriteMotion* motion) {
+            const CameraTransform* camera_transform,const SpriteMotion* motion,SDL_FPoint wing_axis) {
         const float origin=(viewport_width-320)*0.5f;
         for(const auto& item:scene.draws) {
             const auto* camera=item.screen_space?nullptr:camera_transform;
@@ -197,6 +246,7 @@ class NativePlayerAircraft {
             auto bounds=pose.source;
             const Upload* upload=pack_textures[pose_index].get();
             const auto custom=stage_textures.find(item.root_frame_address);
+            if(item.sea_surface && custom==stage_textures.end())continue;
             if(custom!=stage_textures.end() && !item.player_damage){
                 upload=custom->second.upload.get();
                 const auto* art=upload->texture.get();
@@ -210,6 +260,12 @@ class NativePlayerAircraft {
                     sample.y=(bounds.h-sample.h)/2;
                 }
             }
+            // Player Vulcan art contains two rounds per cel. Keep the native
+            // midpoint and depth, rotating their separation in screen space.
+            const bool pair=item.palette==0x2f && custom==stage_textures.end() &&
+                (item.root_frame_address==0x15950 || item.root_frame_address==0x15960 || item.root_frame_address==0x15970);
+            const auto& jet=item.plume;
+            const bool plume=jet.phase && jet.phase==found->plume_phase && custom==stage_textures.end();
             const auto [sample_x,sample_y,sample_width,sample_height]=sample;
             // Clip authored source bounds in normalized native coordinates.
             // Reflection is about the ROM frame, including its padding.
@@ -217,8 +273,13 @@ class NativePlayerAircraft {
             float top=(bounds.y-sample_y)/sample_height,bottom=(bounds.y+bounds.h-sample_y)/sample_height;
             if(item.flip_x){const float old=left;left=1-right;right=1-old;}
             if(item.flip_y){const float old=top;top=1-bottom;bottom=1-old;}
-            const float art_left=item.x+left*item.width,art_right=item.x+right*item.width;
-            const float art_top=item.y+top*item.height,art_bottom=item.y+bottom*item.height;
+            // A mask also covers the displaced native sprite. Limit the
+            // rotated UV transform to the actual plume to avoid edge clamping.
+            const auto rect=plume?jet.bounds():Presentation::JetPlume::Bounds{};
+            const float art_left=plume?rect.left:item.x+left*item.width;
+            const float art_right=plume?rect.right:item.x+right*item.width;
+            const float art_top=plume?rect.top:item.y+top*item.height;
+            const float art_bottom=plume?rect.bottom:item.y+bottom*item.height;
             const auto reflected=SDL_FlipMode((item.flip_x?SDL_FLIP_HORIZONTAL:0)|(item.flip_y?SDL_FLIP_VERTICAL:0));
             auto* texture=upload->texture.get();
             if(item.row_tint_offset!=SIZE_MAX && (item.row_tint_offset>scene.row_tints.size() ||
@@ -228,7 +289,7 @@ class NativePlayerAircraft {
                 return item.row_tint_offset==SIZE_MAX?item.tint:scene.row_tints[item.row_tint_offset+row-item.top];
             };
             const auto& reflections=upload->reflections;
-            if(!camera && item.row_tint_offset==SIZE_MAX)modulate(texture,reflections,reflected,item.tint,item.opacity);
+            if(!plume && !camera && item.row_tint_offset==SIZE_MAX)modulate(texture,reflections,reflected,item.tint,item.opacity);
             float texture_width{},texture_height{};
             if(camera && !SDL_GetTextureSize(texture,&texture_width,&texture_height))
                 throw std::runtime_error(SDL_GetError());
@@ -252,7 +313,23 @@ class NativePlayerAircraft {
                     while(end<columns && scene.visibility[offset+end])++end;
                     const float x0=std::max(float(int(column)+mask_x),art_left),x1=std::min(float(int(end)+mask_x),art_right);
                     const float y0=std::max(float(row),art_top),y1=std::min(float(row_end),art_bottom);
-                    if(x0<x1 && y0<y1) {
+                    if(x0>=x1 || y0>=y1){column=end;continue;}
+                    if(plume){
+                        const float vx=jet.tail.x-jet.mouth.x,vy=jet.tail.y-jet.mouth.y;
+                        const float inv=.35f/(vx*vx+vy*vy);
+                        const float a=item.opacity/255.f;
+                        const auto vertex=[&](float x,float y){
+                            const float u=x-jet.mouth.x,v=y-jet.mouth.y;
+                            const float s=.5f+(u*vy-v*vx)*inv,t=.35f+(u*vx+v*vy)*inv;
+                            return SDL_Vertex{{origin+x+dx,y+dy},{1,1,1,a},{std::clamp(s,0.f,1.f),std::clamp(t,0.f,1.f)}};
+                        };
+                        const SDL_Vertex vertices[]{vertex(x0,y0),vertex(x1,y0),vertex(x0,y1),vertex(x1,y1)};
+                        constexpr int indices[]{0,1,2,1,3,2};
+                        const auto& layers=plumes[jet.phase-1];
+                        if(!SDL_RenderGeometry(renderer,layers.gas.get(),vertices,4,indices,6) ||
+                           !SDL_RenderGeometry(renderer,layers.light.get(),vertices,4,indices,6))
+                            throw std::runtime_error(SDL_GetError());
+                    }else {
                         float u0=(x0-item.x)/item.width,u1=(x1-item.x)/item.width;
                         float v0=(y0-item.y)/item.height,v1=(y1-item.y)/item.height;
                         if(item.flip_x){const float old=u0;u0=1-u1;u1=1-old;}
@@ -260,7 +337,24 @@ class NativePlayerAircraft {
                         const SDL_FRect source{sample_x+u0*sample_width,sample_y+v0*sample_height,
                             (u1-u0)*sample_width,(v1-v0)*sample_height};
                         const SDL_FRect destination{origin+x0+dx+shift.x,y0+dy+shift.y,x1-x0,y1-y0};
-                        if(camera) {
+                        if(pair){
+                            const float cx=item.x+item.width*.5f,cy=item.y+item.height*.5f;
+                            const auto pivot=camera?project(origin+cx,cy):SDL_FPoint{origin+cx+dx+shift.x,cy+dy+shift.y};
+                            // Split masked runs at the padding between rounds.
+                            // Compress the elongated art to a compact hot core.
+                            for(int side:{-1,1}){
+                                const float a=side<0?x0:std::max(cx,x0),b=side<0?std::min(cx,x1):x1;
+                                if(b<=a)continue;
+                                const float offset=.30f*side*item.width;
+                                const float sx=.30f,sy=.55f;
+                                const SDL_FRect dst{pivot.x+offset*wing_axis.x+(a-cx-offset)*sx,
+                                    pivot.y+offset*wing_axis.y+(y0-cy)*sy,(b-a)*sx,(y1-y0)*sy};
+                                const SDL_FRect src{source.x+(item.flip_x?x1-b:a-x0)*sample_width/item.width,
+                                    source.y,(b-a)*sample_width/item.width,source.h};
+                                if(camera)modulate(texture,reflections,reflected,color,item.opacity);
+                                if(!render_orientation(texture,reflections,src,dst,reflected))throw std::runtime_error(SDL_GetError());
+                            }
+                        }else if(camera) {
                             const float u_left=(sample_x+(item.flip_x?u1:u0)*sample_width)/texture_width;
                             const float u_right=(sample_x+(item.flip_x?u0:u1)*sample_width)/texture_width;
                             const float v_top=(sample_y+(item.flip_y?v1:v0)*sample_height)/texture_height;
@@ -286,19 +380,40 @@ class NativePlayerAircraft {
         }
     }
 public:
-    std::optional<Presentation::AircraftExhaust> exhaust(const Presentation::PlayerAircraftDraw& draw) const {
+    std::optional<Presentation::FlightAnchors> flight_anchors(const Presentation::PlayerAircraftDraw& draw) const {
         const auto pose=std::find_if(pack_poses.begin(),pack_poses.end(),[&](const auto& item){return item.root_frame_address==draw.root_frame_address;});
         if(pose==pack_poses.end() || !pose->align_exhaust)return {};
         const auto sample=sampling_rect(*pose,draw);
         const auto project=[&](float x,float y){return Presentation::ExhaustPoint{
             draw.x+(draw.flip_x?1-x:x)*draw.width,draw.y+(draw.flip_y?1-y:y)*draw.height};};
-        Presentation::AircraftExhaust result{};
-        for(const auto& nozzle:pose->nozzles)if(nozzle.name=="left" || nozzle.name=="right"){
+        Presentation::FlightAnchors result{};
+        for(const auto& nozzle:pose->nozzles){
             const float x=(nozzle.art.x-sample.x)/sample.w,y=(nozzle.art.y-sample.y)/sample.h;
-            if(x<0 || x>1 || y<0 || y>1)return {};
-            result[nozzle.name=="right"]={project(nozzle.native.x/pose->base_width,nozzle.native.y/pose->base_height),project(x,y)};
+            if(nozzle.name=="left" || nozzle.name=="right"){
+                if(x<0 || x>1 || y<0 || y>1)return {};
+                result.engines[nozzle.name=="right"]={project(nozzle.native.x/pose->base_width,nozzle.native.y/pose->base_height),project(x,y)};
+            }else if(nozzle.name=="wing-left" || nozzle.name=="wing-right")
+                result.wings[nozzle.name=="wing-right"]=project(x,y);
+            else if(nozzle.name=="forward")result.forward=project(x,y);
         }
         return result;
+    }
+    std::optional<Presentation::AircraftExhaust> exhaust(const Presentation::PlayerAircraftDraw& draw) const {
+        if(auto anchors=flight_anchors(draw)){
+            if(anchors->forward){
+                // Both engine axes are parallel. Derive the projected length
+                // from the airframe, independent of each ROM cel's aspect.
+                const auto a=anchors->engines[0].art,b=anchors->engines[1].art;
+                const float x=(a.x+b.x)*.5f-anchors->forward->x,y=(a.y+b.y)*.5f-anchors->forward->y;
+                const float span=std::hypot(b.x-a.x,b.y-a.y),distance=std::hypot(x,y);
+                if(span>0 && distance>.01f){
+                    const float scale=(span*.75f+std::min(distance,span*1.5f)*.76f)/distance;
+                    for(auto& engine:anchors->engines)engine.jet={x*scale,y*scale};
+                }
+            }
+            return anchors->engines;
+        }
+        return {};
     }
     explicit NativePlayerAircraft(SDL_Renderer* renderer):renderer(renderer),
         software_renderer(SDL_GetRendererName(renderer) && std::string_view(SDL_GetRendererName(renderer))=="software"){}
@@ -390,8 +505,13 @@ public:
                         throw std::invalid_argument("Sprite palette restrictions require a scene pack");
                     Presentation::SpriteArtSelection selection{pose.root_frame_address,pose.palette};
                     selection.player_damage=damage;
-                    for(const auto& nozzle:pose.nozzles)if(nozzle.name=="flame")
+                    for(const auto& nozzle:pose.nozzles){
+                        if(nozzle.name=="plume-1" || nozzle.name=="plume-2"){
+                            selection.plume_phase=nozzle.name.back()-'0';
+                            prepare_plume(selection.plume_phase);
+                        }else if(nozzle.name!="flame")continue;
                         selection.attachment=std::array<float,2>{nozzle.native.x/pose.base_width,nozzle.native.y/pose.base_height};
+                    }
                     if(std::any_of(next_art.begin(),next_art.end(),[&](const auto& prior){
                         return prior.player_damage==damage && prior.root==selection.root &&
                             (!prior.palette || !selection.palette || prior.palette==selection.palette);
@@ -491,12 +611,12 @@ public:
     }
 
     void draw(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx=0,float dy=0,
-            const CameraTransform* camera=nullptr,const SpriteMotion* motion=nullptr) {
+            const CameraTransform* camera=nullptr,const SpriteMotion* motion=nullptr,SDL_FPoint wing_axis={1,0}) {
         if(!available())return;
         if(viewport_width<320 || viewport_width>640 || viewport_width%2)
             throw std::invalid_argument("Invalid aircraft viewport");
         if(software_renderer)read_raster_transform();
-        if(!texture){draw_pack(scene,viewport_width,dx,dy,camera,motion);return;}
+        if(!texture){draw_pack(scene,viewport_width,dx,dy,camera,motion,wing_axis);return;}
         const float origin=float(viewport_width-320)/2;
         for(const auto& item:scene.draws){
             if(!valid_scene_item(item,scene))

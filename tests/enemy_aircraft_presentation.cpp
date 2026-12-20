@@ -565,6 +565,25 @@ void check_canyon(const Presentation::EnemyAircraftAssets& catalog,
     require(edge && edge->x==-215 && edge->flip_x,"Reduced stone wall lost its clipped source words");
 }
 
+void check_player_shadow(){
+    using Point=std::array<int,2>;
+    using Detail=Presentation::EnvironmentDetail;
+    const Point jet{182,92};
+    require(Detail::project_shadow({135,178},jet,0,128,80*128,15)==Point{182,178},
+        "Level shadow lost aircraft alignment or native depth");
+    require(Detail::project_shadow({135,178},{},0,128,80*128,15)==Point{135,178},
+        "Missing aircraft should retain the grounded marker");
+    for(int sign:{-1,1})for(int span:{9,15,31}){
+        const int nx=sign*111,ny=64;
+        const int edge=nx*jet[0]+ny*jet[1]+128*22;
+        const auto p=Detail::project_shadow({182-sign*48,90},jet,nx,ny,edge,span);
+        const int dx=p[0]-jet[0],dy=p[1]-jet[1];
+        require(std::abs(ny*dx-nx*dy)<128,"Shadow slid sideways during a steep bank");
+        require(nx*p[0]+ny*p[1]>edge+128*span && nx*dx+ny*dy>=128*(33+span),
+            "Shadow touched the sky or overlapped the aircraft");
+    }
+}
+
 void check_water_layers(const Roms& rom){
     using Sky=Presentation::LivingSkies;
     Presentation::WideScene scene(rom,398);
@@ -584,7 +603,7 @@ void check_water_layers(const Roms& rom){
                 clip->ns=++frame;
                 scene.render({clip.get(),1},frame,false);
                 const auto view=scene.view().enemies;
-                require(view.draws.size()==1,"Missing sea surface pose");
+                require(view.draws.size()==1 && !view.draws.front().sea_surface,"Missing fallback sea surface pose");
                 if(!flags)require(view.row_tints.empty(),"Disabled water retained row shading");
                 else require(view.draws.front().row_tint_offset==0 &&
                     view.row_tints.size()==view.draws.front().bottom-view.draws.front().top+1 &&
@@ -593,6 +612,60 @@ void check_water_layers(const Roms& rom){
             }
         }
     }
+    // The horizon selects the continuous surface only in a sea scene.
+    // Retain the original masks and fall back when the horizon is absent.
+    clip->palette.fill(0x0f21);
+    clip->palette[0xe8d]=0x7fff;
+    clip->sprites[32]=0x80;
+    for(unsigned angle:{0u,10u,55u}){
+        const unsigned address=0x11000+angle*4;
+        const unsigned horizon=((word(rom.maincpu,address)<<16)|word(rom.maincpu,address+2))&0xffffff;
+        copy_descriptor(*clip,0,descriptor(rom,horizon,false,false,false,false,0xe8));
+        for(unsigned root=0x15f60;root<=0x16140;root+=0x50){
+            const std::array<Presentation::SpriteArtSelection,1> water{{{root,{}}}};
+            scene.enemy_aircraft(water);
+            for(unsigned lod=0;lod<5;++lod){
+                copy_descriptor(*clip,1,descriptor(rom,root+lod*16,lod%2,false,false,false));
+                scene.environment_detail(true,false,art.get(),{Sky::waves});
+                clip->ns=++frame;
+                scene.render({clip.get(),1},frame,false);
+                const auto view=scene.view().enemies;
+                require(view.draws.size()==1 && view.draws.front().sea_surface &&
+                    !view.visibility.empty() && view.row_tints.empty(),"HD ocean lost its surface mask");
+            }
+        }
+        if(!angle){
+            // The level cell has its pen 13/14 transition at row 26.
+            // Intermediate samples must bridge the live white rim and blue fill.
+            const auto view=scene.view();
+            const auto red=[&](int y){return (view.sprites[(24+y)*398+39+42+16]>>16)&255;};
+            require(red(24)>red(25) && red(25)>red(26) && red(26)>red(27),
+                "Horizon did not soften the native pen boundary");
+            // A fixed view without ripple animation must still fly over
+            // the water. Redisplaying the same board frame cannot scroll it.
+            scene.environment_detail(true,false,art.get());
+            clip->airspeed=510;
+            const auto water_row=[&](){
+                const auto row=scene.view().background.subspan(150*398,398);
+                return std::vector<uint32_t>(row.begin(),row.end());
+            };
+            scene.render({clip.get(),1},++frame,false);
+            const auto first=water_row();
+            scene.render({clip.get(),1},frame,false);
+            require(first==water_row(),"Repeated display advanced water travel");
+            scene.render({clip.get(),1},++frame,false);
+            require(first!=water_row(),"Forward flight froze when ripples were disabled");
+            clip->airspeed=0;
+            const auto stopped=water_row();
+            scene.render({clip.get(),1},++frame,false);
+            require(stopped==water_row(),"Stopped plane kept scrolling the sea");
+        }
+    }
+    scene.environment_detail(false,false);
+    clip->ns=++frame;
+    scene.render({clip.get(),1},frame,false);
+    require(!scene.view().enemies.draws.front().sea_surface,"Disabled horizon suppressed wave sprites");
+
 }
 
 void check_scenery_cloud_opacity(const Roms& rom) {
@@ -699,6 +772,7 @@ int main() try {
     for(size_t i=0;i<scenery_counts.size();++i)
         check_pack(renderer.get(),screen.get(),rom,catalog,Frontend::hd_scenery_manifests[i],
             scenery_counts[i],scenery_examples[i]);
+    check_player_shadow();
     check_water_layers(rom);
     check_scenery_cloud_opacity(rom);
     check_vulcan_and_targeting(renderer.get(),screen.get(),rom,catalog);

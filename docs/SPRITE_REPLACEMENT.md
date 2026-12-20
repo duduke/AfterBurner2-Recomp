@@ -69,7 +69,21 @@ its authored canvas and explicitly positions its reference point.
 `left` and `right` nozzles. The renderer identifies the original flame pair,
 projects the authored nozzles at the active LOD and reflection, and moves each
 flame's visible base to the matching point. The board continues to publish the
-same flame sprites and timing. Unmatched pairs retain Original. `lod` is
+same flame sprites and timing. Unmatched pairs retain Original.
+
+For wing condensation, add three more `nozzle` point annotations to each
+aligned player pose. Place `wing-left` and `wing-right` on the outer wing
+panels and `forward` on the fuselage near the nose. Use the unmirrored image.
+The renderer projects the three art points with the pose and directs vapor
+from the wings along the line from the forward point to the engine midpoint.
+The **Wing Condensation** switch also enables a vapor layer over the
+fuselage near top speed. A pose missing any of these three annotations
+still supports exhaust, engine glow and heat but omits condensation.
+The glow uses the aligned left and right nozzles during gameplay and
+brightens at full throttle. **Engine Heat** controls background distortion
+independently.
+
+`lod` is
 optional and uses the matched
 LOD's native source-pixel units. Missing overrides use the base pose's normalized
 registration; an override whose pivot does not fit the actual ROM LOD also uses
@@ -337,7 +351,14 @@ and nozzle point, including frames shared by multiple distance records.
 The ROM selects the left and right flames, phase, bank, reflection and LOD.
 With a nozzle-registered player pack, the flame's registered mouth follows
 the corresponding airframe nozzle. In the optional high-refresh mode the
-aligned pair moves with the aircraft. With Original airframe art, the flame
+aligned pair moves with the aircraft.
+
+For the bundled HD F-14, the two manifests use `plume-1` and `plume-2`
+as nozzle names. These select the corresponding generated exhaust profile
+when a `forward` point and both engine nozzles are available. The jets
+share the axis from the forward point to the midpoint between nozzles.
+Each starts at its own nozzle. A custom manifest can use `flame` instead
+to display its own PNG unchanged. With Original airframe art, the flame
 draws use the stock sprite positions. The separate **Transparency Effects →
 Afterburner** setting still applies at full throttle.
 
@@ -348,7 +369,10 @@ Tracers** and **Targeting Sprites** toggles. The
 [Vulcan and targeting pack](../assets/projectile-effects/vulcan-targeting-v1/)
 covers 32 ROM frame IDs and 55 palette registrations. The five Vulcan
 distance records use separate player and enemy colors, and the two farthest
-records stay blank. The targeting pack includes both aiming flash colors,
+records stay blank. Keep the two player rounds in separate halves of each
+cel. The renderer reduces their size and aligns the pair with the HD
+aircraft's wing axis around the original shot center. Enemy fire keeps its
+own presentation. The targeting pack includes both aiming flash colors,
 the animated lock brackets, and the alternate lock alert. The brackets
 follow the live arcade palette.
 
@@ -398,9 +422,11 @@ The shadow darkens the existing surface and clips against the strip's
 observed ground edge during steep banks. Cast Shadows also loads
 [15 HD attenuation masks](../assets/scenery/cast-shadows-v1/) for the
 native player and missile shadows. The descriptor selects the footprint,
-reflection and LOD. When the marker projects above ground, the renderer
-moves the intact footprint along the measured horizon normal and clips it
-to visible ground. Shared missile and explosion frame IDs are resolved by
+reflection and LOD. During flight, the renderer projects the shadow from
+the center of the F-14 perpendicular to the visible horizon. It keeps the
+marker’s depth where there is room for the footprint below the jet and
+moves the mask and silhouette together. If the aircraft pose is ambiguous,
+the grounded marker supplies the position. Shared missile and explosion frame IDs are resolved by
 object owner and palette before applying shadow art.
 
 ## Living Skies
@@ -415,12 +441,21 @@ and **Distance Haze** with **Sunset** lighting first.
 | Parallax Clouds | Two drifting cloud layers at different heights and speeds above the existing distant cloud bank |
 | Distance Haze | A band of light that fades with distance from the rolling horizon |
 | Thunderstorm | Darker skies and a slow glow inside the clouds. Weather is visual only. |
-| Water Ripples | Changing light across the seven HD wave poses and blue exterior fills below the horizon |
+| Water Ripples | Add wind-driven ripples to the moving sea |
 | Reflections | A broken streak of light across the water. Its color follows the lighting choice. |
 | Lighting | Original palette, Sunset or Night for the horizon and environment |
 
-The effects use the horizon pack's existing textures. Cloud layers need the
-optional cloud map. Turning off Rolling Horizon keeps your choices for next
+With **Scenery** and **Rolling Horizon** enabled, stock flight scenes with a
+blue sea and a visible horizon use one continuous water surface. Broad
+swells, short waves and patches of navy and turquoise water move toward
+you at the aircraft’s speed and spread outward as they pass. Whitecaps
+form on steep crests and fade into the distance. **Water Ripples** adds
+wind motion. **Reflections** makes light shimmer on passing waves even
+when wind motion is off. Both switches work independently.
+The horizon blends the sky and surface colors across a narrow strip as the
+view rolls. Without a usable horizon, the renderer keeps the wave sprites.
+
+Cloud layers need the optional cloud map. Turning off Rolling Horizon keeps your choices for next
 time. Keyed custom skies keep their authored backgrounds. Water detection
 uses the live palette and horizon position, so some tinted seas may stay
 unchanged. Reflections represent sky light. They do not mirror aircraft.
@@ -435,7 +470,7 @@ off. The Arcade graphics preset clears all five.
 | --- | --- | --- |
 | Engine Heat | Background detail ripples behind both nozzles, more strongly at full throttle | F-14 with aligned nozzle points |
 | Smoke Trails | Smoke lingers for about half a second after the source passes | Missiles with trail frames |
-| Wing Condensation | Paired white wisps appear as the plane banks | F-14 with aligned nozzle points |
+| Wing Condensation | Wing wisps in banks and vapor across the airframe near top speed | F-14 with aligned nozzles, wing points and a forward point |
 | Explosion Light | A warm halo follows visible bursts and changes size with the animation | Explosions |
 | Camera Vibration | A short pulse moves the world by less than one native pixel while the HUD stays fixed | Explosions |
 
@@ -498,7 +533,8 @@ and captures stay under ignored `build/`, as required by the project policy.
 
 Run `python3 tools/workflow.py run verify-player-aircraft-exhaust` to check
 both native flame phases with all aircraft roots, signed banks and LODs using
-the Antigravity pack and locally supplied ROMs.
+the Antigravity pack and locally supplied ROMs. The check covers nozzle
+alignment, parallel projected jets and brightness falloff at the largest LOD.
 
 ```sh
 python3 tools/workflow.py run test-native-player-aircraft-mutations test-player-aircraft-mutations verify-player-aircraft -j 4

@@ -13,6 +13,9 @@ class FlightEffects {
     std::vector<uint32_t> distortion;
     std::vector<SDL_Vertex> vertices;
     std::array<Point,2> engines{},wings{};
+    Point aft{},axis{1,0};
+    float nozzle{},mist{};
+    bool boost{};
     uint64_t frame=UINT64_MAX;
     unsigned mask{};
     Presentation::CameraPose prior{};
@@ -49,7 +52,9 @@ class FlightEffects {
         }
     }
 public:
+    SDL_FPoint wing_axis()const{return {axis.x,axis.y};}
     void reset(){
+        axis={1,0};nozzle=mist=0;
         frame=UINT64_MAX;mask=0;trails.clear();lights.clear();
         shock=previous_shock=energy=plume=bank=0;
     }
@@ -57,29 +62,40 @@ public:
     void publish(uint64_t number,unsigned flags,const Presentation::CameraPose& camera,
                  Presentation::PlayerAircraftScene player,Presentation::PlayerAircraftScene below,
                  Presentation::PlayerAircraftScene above,Lookup lookup){
-        if(!flags || camera.mode!=0x10){reset();return;}
+        if(camera.mode!=0x10){reset();return;}
         if(mask!=flags || prior.stage!=camera.stage || number<frame || number-frame>1)reset();
         if(frame==number)return;
         frame=number;mask=flags;
-        plume=bank=0;
-        if(mask&(heat|vapor))for(const auto& d:player.draws){
+        plume=bank=nozzle=mist=0;axis={1,0};
+        for(const auto& d:player.draws){
             if(d.player_damage || !visible(player,d))continue;
-            const auto pair=lookup(d);
-            if(!pair)continue;
-            engines={(*pair)[0].art,(*pair)[1].art};
+            const auto anchors=lookup(d);
+            if(!anchors)continue;
+            engines={anchors->engines[0].art,anchors->engines[1].art};
             const float dx=engines[1].x-engines[0].x,dy=engines[1].y-engines[0].y;
             const float span=std::hypot(dx,dy);
             if(span<4)continue;
+            nozzle=span*.214f;
+            boost=d.boosting;
+            axis={dx/span,dy/span};
             if(mask&heat)plume=std::min(span,24.f)*(d.boosting?1.65f:.85f);
-            if(mask&vapor){
-                bank=std::clamp((std::abs(dy)/span-.18f)*2.3f,0.f,1.f);
-                // Follow the mirrored engine axis outboard, then forward
-                // towards the wing leading edge, even in a near vertical roll.
-                for(int i=0;i<2;++i){
-                    const float side=i?1.32f:-1.32f;
-                    const float forward=dx<0?-.52f:.52f;
-                    wings[i]={engines[i].x+side*dx+forward*dy,engines[i].y+side*dy-forward*dx};
-                }
+            if(anchors->wings[0] && anchors->wings[1] && anchors->forward){
+                wings={*anchors->wings[0],*anchors->wings[1]};
+                const float wx=wings[1].x-wings[0].x,wy=wings[1].y-wings[0].y;
+                const float width=std::hypot(wx,wy);
+                if(width<12)break;
+                axis={wx/width,wy/width};
+                if(!(mask&vapor))break;
+                // Stage 1 peaks at 766. Ease in over the last 64 speed units,
+                // including the run-up before the throttle boost expires.
+                const float speed=std::clamp((int(camera.airspeed)-702)/64.f,0.f,1.f);
+                mist=speed*speed*(3-2*speed);
+                const float load=std::clamp((std::abs(wy)/width-.18f)*2.3f,0.f,1.f);
+                bank=std::max(.7f*mist,load*load*(3-2*load));
+                // Already in the same projected, mirrored pose as the player.
+                // Pitch can put the nose either above or below the nozzles.
+                aft={(engines[0].x+engines[1].x)*.5f-anchors->forward->x,
+                     (engines[0].y+engines[1].y)*.5f-anchors->forward->y};
             }
             break;
         }
@@ -99,7 +115,7 @@ public:
         std::erase_if(trails,[](const Puff& p){return p.age>=32;});
         lights.clear();
         float peak=0;
-        for(auto scene:{below,above})for(const auto& d:scene.draws){
+        if(mask&(smoke|light|vibration))for(auto scene:{below,above})for(const auto& d:scene.draws){
             if(!(d.smoke && (mask&smoke)) && !(d.blast && (mask&(light|vibration))))continue;
             if(!visible(scene,d))continue;
             const Puff p{d.x+d.width*.5f,d.y+d.height*.5f,std::sqrt(float(d.width)*d.height),0};
@@ -154,11 +170,20 @@ public:
             const float r=std::clamp(p.size*.5f,2.f,7.f)+t*5;
             disc(pos.x,pos.y,r,r*1.15f,{.86f,.89f,.94f,.26f*(1-t)*(1-t)});
         }
-        if(bank)for(auto p:wings){
+        if(bank)for(int side=0;side<2;++side){
+            const auto p=wings[side],other=wings[1-side];
+            const float dx=p.x-other.x,dy=p.y-other.y;
+            // Short, feathered wisps follow the projected fuselage. Perspective
+            // fans them slightly apart as they approach the chase camera.
+            const float radius=.032f*std::hypot(dx,dy);
+            const float length=.42f+.21f*bank;
             for(int i=0;i<12;++i){
                 const float t=i/12.f;
-                disc(origin+p.x+motion.aircraft_x,p.y+motion.aircraft_y+t*(14+bank*14),
-                     1.8f+t*2.8f,5,{.88f,.96f,1,.32f*bank*(1-t)});
+                const float spread=t*(.035f+.055f*t);
+                const float r=radius*(1.f+.85f*t);
+                disc(origin+p.x+motion.aircraft_x+t*length*aft.x+spread*dx,
+                     p.y+motion.aircraft_y+t*length*aft.y+spread*dy,
+                     r,r,{.89f,.96f,1,.39f*bank*(1-t)*(1-.55f*t)});
             }
         }
         for(auto p:lights){
@@ -167,6 +192,44 @@ public:
             disc(pos.x,pos.y,r,r*.87f,{1,.42f,.08f,.38f});
             disc(pos.x,pos.y,r*.7f,r*.65f,{1,.81f,.43f,.48f});
         }
+        flush(renderer);
+    }
+    // Over the airframe, under attached flames and foreground effects.
+    void draw_airframe(SDL_Renderer* renderer,unsigned width,const Presentation::FlightMotion& motion){
+        if(!nozzle)return;
+        vertices.clear();
+        const float x=(width-320)*.5f+motion.aircraft_x,y=motion.aircraft_y;
+        if(mist){
+            const Point tail{(engines[0].x+engines[1].x)*.5f,(engines[0].y+engines[1].y)*.5f};
+            const float span=std::hypot(wings[1].x-wings[0].x,wings[1].y-wings[0].y);
+            // A thin veil across the shoulders, thickening at the wing roots.
+            for(int i=-8;i<=8;++i){
+                const float t=i/10.f,a=std::abs(t);
+                const auto tip=wings[i<0?0:1];
+                const float u=.72f-.54f*a;
+                const float cx=tail.x-u*aft.x,cy=tail.y-u*aft.y;
+                const float r=span*(.235f-.115f*a);
+                disc(x+cx+a*(tip.x-cx),y+cy+a*(tip.y-cy),r,r,
+                     {.88f,.95f,1,.245f*mist*(1-a*a)});
+                // The vapor sheet curls aft as it spills over each shoulder.
+                if(i && std::abs(i)<=6){
+                    const float f=.17f+.42f*a;
+                    disc(x+cx+a*(tip.x-cx)+aft.x*f,y+cy+a*(tip.y-cy)+aft.y*f,
+                         r*.82f,r*.82f,{.89f,.96f,1,.21f*mist*(1-a)});
+                }
+            }
+        }
+        for(auto p:engines){
+            const float cx=x+p.x,cy=y+p.y,r=nozzle;
+            disc(cx,cy,1.6f*r,1.6f*r,{1,.21f,.045f,boost?.64f:.38f});
+            disc(cx,cy,r,r,{1,.31f,.055f,.98f});
+            disc(cx,cy,.68f*r,.68f*r,{1,.76f,.25f,boost?1.f:.78f});
+            disc(cx,cy,.38f*r,.38f*r,{1,.97f,.81f,boost?.95f:.58f});
+        }
+        flush(renderer);
+    }
+private:
+    void flush(SDL_Renderer* renderer){
         SDL_BlendMode old{};
         if(!SDL_GetRenderDrawBlendMode(renderer,&old))throw std::runtime_error(SDL_GetError());
         const bool ok=SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND) &&

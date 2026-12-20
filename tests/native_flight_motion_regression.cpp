@@ -68,11 +68,15 @@ void flight_effects(SDL_Renderer* renderer){
     d.boosting=true;
     uint8_t visible=1;
     PlayerAircraftScene sprite{{&d,1},{&visible,1}};
-    AircraftExhaust exhaust{};
+    FlightAnchors anchors{};
+    auto& exhaust=anchors.engines;
+    anchors.wings[0]=ExhaustPoint{120,78};
+    anchors.wings[1]=ExhaustPoint{200,118};
+    anchors.forward=ExhaustPoint{180,72};
     exhaust[0].art={150,100};exhaust[1].art={166,112};
     const auto publish=[&](unsigned n,unsigned flags,bool source=true){
         auto draws=source?sprite:PlayerAircraftScene{};
-        effects.publish(n,flags,camera,draws,{},draws,[&](const auto&){return std::optional{exhaust};});
+        effects.publish(n,flags,camera,draws,{},draws,[&](const auto&){return std::optional{anchors};});
     };
     std::vector<uint32_t> pixels(320*224);
     for(size_t i=0;i<pixels.size();++i)pixels[i]=i%2?0xffffffff:0xff000000;
@@ -84,9 +88,10 @@ void flight_effects(SDL_Renderer* renderer){
     require(pixels==original && hot[116*320+150]!=pixels[116*320+150] && hot[100]==pixels[100],
         "Heat shimmer failed to isolate the background behind a nozzle");
 
-    const auto rendered=[&]{
+    const auto rendered=[&](int x0=0,int y0=0,int x1=320,int y1=224,bool airframe=false){
         require(SDL_SetRenderDrawColor(renderer,0,0,0,255) && SDL_RenderClear(renderer),SDL_GetError());
-        effects.draw(renderer,320,camera,{});
+        if(airframe)effects.draw_airframe(renderer,320,{});
+        else effects.draw(renderer,320,camera,{});
         auto capture=std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)>(
             SDL_RenderReadPixels(renderer,nullptr),SDL_DestroySurface);
         require(bool(capture),SDL_GetError());
@@ -94,17 +99,24 @@ void flight_effects(SDL_Renderer* renderer){
             SDL_ConvertSurface(capture.get(),SDL_PIXELFORMAT_ARGB8888),SDL_DestroySurface);
         require(bool(surface),SDL_GetError());
         uint64_t sum=0;
-        for(int y=0;y<surface->h;++y){
+        for(int y=2*y0;y<2*y1;++y){
             auto row=reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(surface->pixels)+y*surface->pitch);
-            for(int x=0;x<surface->w;++x)sum+=row[x]&255;
+            for(int x=2*x0;x<2*x1;++x)sum+=row[x]&255;
         }
         return sum;
     };
     publish(2,4);
-    require(rendered(),"Missing bank condensation");
-    std::swap(exhaust[0],exhaust[1]);publish(3,4);
-    require(rendered(),"Missing mirrored condensation");
-    exhaust[0].art.y=100;publish(4,4);
+    require(rendered(111,82,119,91) && !rendered(119,87,123,97),
+        "Condensation did not stream aft from the left wing");
+    for(auto& nozzle:exhaust)nozzle.art.x=320-nozzle.art.x;
+    for(auto& wing:anchors.wings)wing->x=320-wing->x;
+    anchors.forward->x=320-anchors.forward->x;
+    publish(3,4);
+    require(rendered(201,82,209,91) && !rendered(111,82,119,91),"Vapor failed to mirror");
+    anchors.forward->y=140;
+    publish(4,4);
+    require(rendered(201,65,209,74) && !rendered(201,82,209,91),"Vapor ignored pitch reversal");
+    anchors.wings[1]->y=78;publish(5,4);
     require(!rendered(),"Level aircraft emitted vapor");
     d.smoke=true;publish(6,2);
     const auto smoke=rendered();
@@ -126,6 +138,16 @@ void flight_effects(SDL_Renderer* renderer){
     require(!rendered(),"Trail crossed a time discontinuity");
     publish(48,2);camera.roll=64;publish(49,2,false);
     require(!rendered(),"Trail crossed a camera cut");
+    d.smoke=false;d.blast=false;visible=1;camera.airspeed=510;publish(50,4);
+    require(!rendered() && !rendered(145,78,175,90,true),"Full throttle alone emitted body mist");
+    require(rendered(167,97,173,103,true) && rendered(151,109,157,115,true),"Missing nozzle glow");
+    camera.airspeed=766;publish(51,4);
+    require(rendered() && rendered(145,78,175,90,true),"Full speed missed level-flight vapor");
+    publish(52,0);
+    require(!rendered() && !rendered(145,78,175,90,true) && rendered(167,97,173,103,true),
+        "Vapor switch altered glow or retained mist");
+    visible=0;publish(53,4);
+    require(!rendered(0,0,320,224,true),"Hidden aircraft retained glow");
 }
 
 void rendered_motion(bool gpu){

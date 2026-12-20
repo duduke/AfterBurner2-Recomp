@@ -20,7 +20,7 @@ struct SceneClip {
     std::vector<WideDescriptor> extended_sprites;
     std::array<SpriteIdentity,256> sprite_identity{};
     HWTiles::FrameRegisters registers{};
-    uint8_t road_control{};uint16_t mode{},throttle{},roll{};
+    uint8_t road_control{};uint16_t mode{},throttle{},roll{},airspeed{};
     int16_t camera_x{}, camera_y{};
     uint16_t stage{},death_state{};
     uint64_t tile_gen{},palette_gen{};

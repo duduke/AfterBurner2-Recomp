@@ -23,6 +23,11 @@ class EnvironmentDetail {
     std::optional<int> ground_edge,sky_edge;
     const EnvironmentArt* art{};
     LivingSkies skies{};
+    bool sea{};
+    uint32_t edge_color{},fill_color{};
+    float rim_x_axis{},rim_y_axis{},waterline{},travel{};
+    float rim_depth(int x,int y)const{return rim_x_axis*x+rim_y_axis*y-waterline;}
+    float along_rim(int x,int y)const{return rim_y_axis*(x-160)-rim_x_axis*(y-112);}
 
     static uint32_t shade(uint32_t color,float amount) {
         const unsigned brightness=std::max({color&255,(color>>8)&255,(color>>16)&255});
@@ -129,7 +134,30 @@ class EnvironmentDetail {
     }
 
 public:
+    // Keep the marker's ground depth, but remove lateral drift in the
+    // rolled view. Allow room for the fuselage and the soft footprint.
+    static std::array<int,2> project_shadow(std::array<int,2> marker,
+            std::optional<std::array<int,2>> source,int nx,int ny,int edge,int span){
+        const int norm=nx*nx+ny*ny;
+        if(!norm)return marker;
+        const auto origin=source.value_or(marker);
+        const int depth=nx*origin[0]+ny*origin[1];
+        const int target=std::max({nx*marker[0]+ny*marker[1],edge+span*190,
+            depth+(source?128*(34+span):0)});
+        const double distance=double(target-depth)/norm;
+        return {origin[0]+int(std::lround(nx*distance)),origin[1]+int(std::lround(ny*distance))};
+    }
+
     void artwork(const EnvironmentArt* value,LivingSkies options={}){art=value;skies=options;}
+    void begin_surface(uint32_t edge,uint32_t fill,float offset){
+        travel=offset;
+        edge_color=skies.illuminate(edge,0);
+        fill_color=fill;
+    }
+    bool enable_sea(){
+        sea=sky_edge.has_value() && (fill_color&255)>((fill_color>>16)&255)+12;
+        return sea;
+    }
     bool horizon_slot(unsigned slot) const {
         return slot<horizon_slots.size() && horizon_slots[slot];
     }
@@ -138,7 +166,9 @@ public:
     void prepare(const GroundHorizon& ground,const EffectAssets& assets,std::span<const uint8_t> bank,
             std::span<const uint8_t> rom,std::span<const int> anchors,unsigned top,unsigned bottom,
             unsigned view_width,int native_left,uint8_t roll,bool horizon,bool shadows,Owner owner,
-            std::span<const ShadowMask* const> shadow_masks={}) {
+            std::span<const ShadowMask* const> shadow_masks={},
+            std::optional<std::array<int,2>> shadow_source={}) {
+        sea=false;edge_color=0;
         width=view_width;left=native_left;
         const auto normal=ground.normal(roll);nx=normal[0];ny=normal[1];
         haze_edge=nx*160+ny*112;
@@ -155,7 +185,8 @@ public:
         bool missiles=false;
         std::optional<AircraftShadow> aircraft;
         int64_t sum_x=0,sum_y=0,sum_xx=0,sum_xy=0,sum_yy=0,sky_x=0,sky_y=0;
-        unsigned edge_count=0,sky_count=0;
+        int64_t rim_x=0,rim_y=0;
+        unsigned rim_count=0,edge_count=0,sky_count=0;
         for(unsigned slot=0;slot<bank.size()/16;++slot){
             const auto words=bank.subspan(slot*16,16);
             if(words[0]&0x80)break;
@@ -175,6 +206,8 @@ public:
                         const int row=int(y);
                         sum_x+=x;sum_y+=row;sum_xx+=x*x;sum_xy+=x*row;sum_yy+=row*row;
                         ++edge_count;
+                    }else if((word&15)==13){
+                        rim_x+=x;rim_y+=y;++rim_count;
                     }else if((word&15)==1){
                         sky_x+=x;sky_y+=y;++sky_count;
                     }
@@ -213,6 +246,14 @@ public:
                 nx=int(std::lround(facing*fit_x));
                 ny=int(std::lround(facing*fit_y));
                 haze_edge=int(std::lround(nx*x+ny*y));
+                // Pen 14 spans a broad ground band. Pen 13 is the last
+                // narrow sky band, roughly two native pixels across.
+                // Keep the unrounded fit for shading. A single 1/128
+                // normal step can move a widescreen edge by two pixels.
+                rim_x_axis=float(facing*fit_x/128.);
+                rim_y_axis=float(facing*fit_y/128.);
+                waterline=rim_count?(rim_x_axis*rim_x+rim_y_axis*rim_y)/rim_count+1.f:
+                    float(rim_x_axis*x+rim_y_axis*y);
                 sky_edge=int(std::lround((nx*double(sky_x)+ny*double(sky_y))/sky_count));
                 if(shadows) {
                     // Widen the rejection margin for a ragged or partially
@@ -225,13 +266,11 @@ public:
         }
         std::optional<std::array<int,2>> aircraft_shift;
         if(aircraft && ground_edge){
-            // Cast the silhouette onto the ground-facing plane. The
-            // original sprite still marks the aircraft's projected aim.
-            const int marker=nx*aircraft->x+ny*aircraft->y;
-            const int offset=std::max(0,*ground_edge+aircraft->span*190-marker);
-            aircraft_shift=std::array{nx*offset/(128*128),ny*offset/(128*128)};
-            aircraft->x+=(*aircraft_shift)[0];
-            aircraft->y+=(*aircraft_shift)[1];
+            const auto center=project_shadow({aircraft->x,aircraft->y},shadow_source,
+                nx,ny,*ground_edge,aircraft->span);
+            aircraft_shift=std::array{center[0]-aircraft->x,center[1]-aircraft->y};
+            aircraft->x=center[0];
+            aircraft->y=center[1];
             paint_aircraft(*aircraft,top,bottom);
         }
         if(shadows && ground_edge)for(unsigned slot=0;slot<shadow_masks.size();++slot){
@@ -254,7 +293,7 @@ public:
     }
 
     uint32_t horizon_color(uint32_t color,unsigned slot,unsigned pen,int x,unsigned y,
-            std::optional<uint32_t> sky={}) const {
+            std::optional<uint32_t> sky={},uint64_t frame=0,int camera_x=0) const {
         if(!horizon_slot(slot))return color;
         const float tangent=(ny*(x-160)-nx*(int(y)-112))/128.f;
         const float normal=(nx*x+ny*int(y)-haze_edge)/128.f;
@@ -265,6 +304,13 @@ public:
             const float v=220.f+normal*4.f;
             auto haze=shade(color,art->horizon.sample(256.f+tangent*1.18f,v)*envelope*.85f);
             if(skies.enabled() && (color&0xffffff))haze=skies.illuminate(haze,normal);
+            if(edge_color && sky_edge && pen>=11){
+                const float depth=rim_depth(x,int(y));
+                if(depth< -2.f)return LivingSkies::blend(haze,edge_color,(depth+5.f)/3.f);
+                const auto surface=sea?skies.ocean(fill_color,along_rim(x,y),std::max(0.f,depth),frame,camera_x,travel):
+                    skies.illuminate(fill_color,depth);
+                return LivingSkies::blend(edge_color,surface,(depth+1.6f)/3.2f);
+            }
             if(!sky || pen>=9)return haze;
             const float t=std::clamp((float(pen)-1.f)/8.f,0.f,1.f);
             return mix(*sky,haze,unsigned(std::lround(255.f*t*t*(3.f-2.f*t))));
@@ -294,6 +340,10 @@ public:
         const int x=int(i%width)+left,y=int(i/width);
         const float tangent=(ny*(x-160)-nx*(y-112))/128.f;
         const float distance=(nx*x+ny*y-haze_edge)/128.f;
+        if(sea && distance>=0 && (color&255)>((color>>16)&255)+12){
+            const float depth=rim_depth(x,y);
+            return skies.ocean(fill_color,along_rim(x,y),std::max(0.f,depth),frame,camera_x,travel);
+        }
         auto finish=[&](uint32_t shaded){
             if(!skies.enabled() || !(color&0xffffff))return shaded;
             // Only blue-dominant exterior fills below the observed strip can

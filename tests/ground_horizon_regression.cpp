@@ -35,6 +35,60 @@ int main()try {
         require(sample(water,25,0,true)!=sample(water,25,64,true),"Water animation missing");
     }
 
+    const auto ocean=[&](Sky s,unsigned frame,float along=64.f){
+        return s.ocean(base,along,80.f,frame,10,0);
+    };
+    require(ocean({},0)==ocean({},137),"Disabled ripples advanced the water");
+    require(ocean({Sky::waves},0)!=ocean({Sky::waves},32) &&
+        ocean({Sky::waves},0)==ocean({Sky::waves},32768),"Ocean drift or wrap failed");
+    require(ocean({Sky::reflections},0)!=ocean({},0) &&
+        ocean({Sky::reflections},0,-130)==ocean({},0,-130),"Reflection escaped its light path");
+    require(ocean({0,Sky::sunset},0)!=ocean({0,Sky::night},0),"Ocean lost scene lighting");
+
+    // Hold the aircraft still to isolate the reflection animation.
+    int sparkle=0,foam=0,teal=0,navy=0;
+    for(int x=-160;x<160;++x){
+        const Sky reflection{Sky::reflections};
+        sparkle+=ocean(reflection,0,x)!=ocean(reflection,55,x);
+        require(ocean(reflection,0,x)==ocean(reflection,32768,x),"Reflection clock seam");
+        for(int y=72;y<128;y+=2){
+            const auto water=Sky{}.ocean(base,x,y,0,0,0);
+            const int r=(water>>16)&255,g=(water>>8)&255,b=water&255;
+            foam+=r>150 && g>175 && b>175;
+            teal+=g>92 && g-r>60 && b-g<18;
+            navy+=b>g+25 && g<50;
+        }
+    }
+    require(sparkle>20 && sparkle<160,"Glints lost local movement or spread across the sea");
+    require(foam>5 && foam<900 && teal>50 && navy>50,"Whitecaps or ocean color variation lost");
+
+    Presentation::OceanTravel travel,boost;
+    travel.advance(2,448);
+    boost.advance(1,672);
+    require(travel.offset()==2 && boost.offset()==1.5f,"Sea distance ignored airspeed");
+    boost.advance(1,224);
+    boost.advance(0,766);
+    boost.advance(1,0);
+    require(boost.offset()==travel.offset(),"Throttle or a repeated display jumped the sea");
+    travel.advance(510,448);
+    require(travel.offset()==0,"Sea distance did not wrap");
+    // Track a row of near-field crests forward at a constant world
+    // coordinate. With ripples off they should move as a single surface.
+    const auto difference=[](uint32_t a,uint32_t b){
+        return std::abs(int(a&255)-int(b&255));
+    };
+    const float depth=110,scale=90.f/(depth+42.f);
+    const float next_scale=scale-boost.offset()/96.f;
+    const float next_depth=90.f/next_scale-42.f;
+    int fixed=0,tracked=0;
+    for(int x=-100;x<=100;++x){
+        const Sky still{};
+        const auto a=still.ocean(base,x,depth,0,0,0);
+        fixed+=difference(a,still.ocean(base,x,depth,1,0,boost.offset()));
+        tracked+=difference(a,still.ocean(base,x*scale/next_scale,next_depth,1,0,boost.offset()));
+        require(a==still.ocean(base,x,depth,0,0,512),"Ocean tile seam");
+    }
+    require(fixed>500 && tracked*8<fixed,"Sea lost forward motion or perspective");
     constexpr unsigned n=320*224;std::vector<uint16_t> pixels(n,0x1700);std::vector<uint8_t> priority(n),road(0x1000);
     // Copyright-free ROM-table fixture: bind sky/ground tests to the actual
     // signed table convention, not a freely chosen normal passed by the test.

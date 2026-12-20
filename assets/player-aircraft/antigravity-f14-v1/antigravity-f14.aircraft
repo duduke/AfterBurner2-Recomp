@@ -2,111 +2,177 @@ aircraft-pack 1
 # Antigravity F-14 sprites, registered per pitch and bank to native occupied bounds.
 # Pitch 0, bank 0
 pose 0x10000 "pose-10000.png" 0 0 1440 564 120 47 720 282 60 23 13.200000000 13.200000000
+nozzle 0x10000 "wing-left" 207 351 21.14 28.23
+nozzle 0x10000 "wing-right" 1239 351 99.32 28.23
+nozzle 0x10000 "forward" 723 525 60.23 41.41
 nozzle 0x10000 "left" 590.00 258.00 43.00 27.50
 nozzle 0x10000 "right" 846.00 258.00 78.59 27.59
 align-exhaust 0x10000
 # Pitch 0, bank 1
 pose 0x10190 "pose-10190.png" 0 0 1440 564 120 47 719.5 282 59.5 23 12.571428571 12.571428571
+nozzle 0x10190 "wing-left" 237 279 21.12 22.76
+nozzle 0x10190 "wing-right" 1209 447 98.44 36.13
+nozzle 0x10190 "forward" 699 513 57.87 41.38
 nozzle 0x10190 "left" 606.00 258.00 41.00 26.00
 nozzle 0x10190 "right" 854.00 302.00 74.50 29.50
 align-exhaust 0x10190
 # Pitch 0, bank 2
 pose 0x10320 "pose-10320.png" 0 0 1440 564 112 51 719.5 282 56.5 27 12.571428571 12.571428571
+nozzle 0x10320 "wing-left" 285 207 21.94 21.03
+nozzle 0x10320 "wing-right" 1131 507 89.23 44.90
+nozzle 0x10320 "forward" 657 501 51.53 44.42
 nozzle 0x10320 "left" 630.00 230.00 41.50 26.00
 nozzle 0x10320 "right" 854.00 318.00 72.50 35.50
 align-exhaust 0x10320
 # Pitch 0, bank 3
 pose 0x104b0 "pose-104b0.png" 0 0 1440 564 112 55 719.5 282 56 29 11.478260870 11.478260870
+nozzle 0x104b0 "wing-left" 375 117 25.99 14.63
+nozzle 0x104b0 "wing-right" 1029 507 82.96 48.60
+nozzle 0x104b0 "forward" 639 423 48.99 41.28
 nozzle 0x104b0 "left" 665.09 192.28 44.00 25.50
 nozzle 0x104b0 "right" 844.59 294.34 72.00 39.00
 align-exhaust 0x104b0
 # Pitch 0, bank 4
 pose 0x10640 "pose-10640.png" 0 0 1440 564 104 60 720 282 51.5 29.5 9.962264151 9.962264151
+nozzle 0x10640 "wing-left" 465 81 25.90 9.32
+nozzle 0x10640 "wing-right" 975 507 77.10 52.09
+nozzle 0x10640 "forward" 651 387 44.57 40.04
 nozzle 0x10640 "left" 687.20 187.73 40.00 22.50
 nozzle 0x10640 "right" 821.84 299.25 63.50 40.50
 align-exhaust 0x10640
 # Pitch 1, bank 0
 pose 0x10050 "pose-10050.png" 0 0 1440 564 120 47 720 282 60 23 12.350000000 12.350000000
+nozzle 0x10050 "wing-left" 147 381 13.60 31.02
+nozzle 0x10050 "wing-right" 1299 381 106.88 31.02
+nozzle 0x10050 "forward" 723 477 60.24 38.79
 nozzle 0x10050 "left" 574.00 342.00 43.00 30.00
 nozzle 0x10050 "right" 878.00 338.00 78.77 30.00
 align-exhaust 0x10050
 # Pitch 1, bank 1
 pose 0x101e0 "pose-101e0.png" 0 0 1440 564 120 47 720 282 60 24.5 12.279069767 12.279069767
+nozzle 0x101e0 "wing-left" 171 291 15.29 25.23
+nozzle 0x101e0 "wing-right" 1275 483 105.20 40.87
+nozzle 0x101e0 "forward" 699 495 58.29 41.85
 nozzle 0x101e0 "left" 582.00 318.00 42.50 30.00
 nozzle 0x101e0 "right" 874.00 366.00 77.50 34.00
 align-exhaust 0x101e0
 # Pitch 1, bank 2
 pose 0x10370 "pose-10370.png" 0 0 1440 564 112 51 719.5 282 56.5 26 12.000000000 12.000000000
+nozzle 0x10370 "wing-left" 285 189 20.29 18.25
+nozzle 0x10370 "wing-right" 1161 501 93.29 44.25
+nozzle 0x10370 "forward" 705 447 55.29 39.75
 nozzle 0x10370 "left" 614.00 270.00 42.00 28.00
 nozzle 0x10370 "right" 842.00 350.00 73.50 37.00
 align-exhaust 0x10370
 # Pitch 1, bank 3
 pose 0x10500 "pose-10500.png" 0 0 1440 564 112 55 719.5 282 56.5 28 11.000000000 11.000000000
+nozzle 0x10500 "wing-left" 369 105 24.64 11.91
+nozzle 0x10500 "wing-right" 1071 501 88.45 47.91
+nozzle 0x10500 "forward" 711 387 55.73 37.55
 nozzle 0x10500 "left" 642.36 225.75 42.00 27.00
 nozzle 0x10500 "right" 821.64 329.28 71.59 39.59
 align-exhaust 0x10500
 # Pitch 1, bank 4
 pose 0x10690 "pose-10690.png" 0 0 1440 564 104 62 720 282 51.5 31 9.777777778 9.777777778
+nozzle 0x10690 "wing-left" 465 75 25.42 9.83
+nozzle 0x10690 "wing-right" 975 501 77.58 53.40
+nozzle 0x10690 "forward" 717 369 51.19 39.90
 nozzle 0x10690 "left" 669.76 207.17 40.50 25.00
 nozzle 0x10690 "right" 805.86 321.14 65.00 43.00
 align-exhaust 0x10690
 # Pitch 2, bank 0
 pose 0x100a0 "pose-100a0.png" 0 0 1440 564 120 47 720 282 60 22.5 12.285714286 12.285714286
+nozzle 0x100a0 "wing-left" 147 345 13.36 27.63
+nozzle 0x100a0 "wing-right" 1299 345 107.13 27.63
+nozzle 0x100a0 "forward" 723 249 60.24 19.81
 nozzle 0x100a0 "left" 574.00 394.00 43.00 32.00
 nozzle 0x100a0 "right" 870.00 390.00 78.77 32.00
 align-exhaust 0x100a0
 # Pitch 2, bank 1
 pose 0x10230 "pose-10230.png" 0 0 1440 564 120 47 720 281.5 60 24 12.921052632 12.921052632
+nozzle 0x10230 "wing-left" 147 243 15.65 21.02
+nozzle 0x10230 "wing-right" 1299 459 104.81 37.74
+nozzle 0x10230 "forward" 735 261 61.16 22.41
 nozzle 0x10230 "left" 570.00 370.00 45.00 31.00
 nozzle 0x10230 "right" 862.00 422.00 77.50 36.00
 align-exhaust 0x10230
 # Pitch 2, bank 2
 pose 0x103c0 "pose-103c0.png" 0 0 2004 785 112 47 1005 397 55.5 24 16.727272727 16.727272727
+nozzle 0x103c0 "wing-left" 338 196 15.62 11.98
+nozzle 0x103c0 "wing-right" 1524 697 86.53 41.93
+nozzle 0x103c0 "forward" 1048 330 58.07 19.99
 nozzle 0x103c0 "left" 812 438 41.00 29.50
 nozzle 0x103c0 "right" 1166 567 72.50 38.00
 align-exhaust 0x103c0
 # Pitch 2, bank 3
 pose 0x10550 "pose-10550.png" 0 0 1440 564 112 53 719.5 282 56 27.5 10.775510204 10.775510204
+nozzle 0x10550 "wing-left" 363 69 22.92 7.73
+nozzle 0x10550 "wing-right" 1083 495 89.73 47.27
+nozzle 0x10550 "forward" 753 219 59.11 21.65
 nozzle 0x10550 "left" 606.91 253.52 43.00 29.00
 nozzle 0x10550 "right" 802.04 365.91 72.00 41.00
 align-exhaust 0x10550
 # Pitch 2, bank 4
 pose 0x106e0 "pose-106e0.png" 0 0 1440 564 104 64 720 282 51.5 32.5 9.600000000 9.600000000
+nozzle 0x106e0 "wing-left" 465 69 24.94 10.31
+nozzle 0x106e0 "wing-right" 975 489 78.06 54.06
+nozzle 0x106e0 "forward" 753 219 54.94 25.94
 nozzle 0x106e0 "left" 638.63 247.47 38.50 29.50
 nozzle 0x106e0 "right" 771.36 360.33 65.00 45.00
 align-exhaust 0x106e0
 # Pitch 3, bank 0
 pose 0x100f0 "pose-100f0.png" 0 0 1440 564 120 47 720 282 60 24 15.933333333 15.933333333
+nozzle 0x100f0 "wing-left" 147 297 24.04 24.94
+nozzle 0x100f0 "wing-right" 1299 297 96.34 24.94
+nozzle 0x100f0 "forward" 723 93 60.19 12.14
 nozzle 0x100f0 "left" 574.00 466.00 43.00 35.50
 nozzle 0x100f0 "right" 870.00 466.00 78.59 35.41
 align-exhaust 0x100f0
 # Pitch 3, bank 1
 pose 0x10280 "pose-10280.png" 0 0 1440 564 120 47 720 282 60 26 14.882352941 14.882352941
+nozzle 0x10280 "wing-left" 147 177 21.50 18.94
+nozzle 0x10280 "wing-right" 1299 375 98.91 32.25
+nozzle 0x10280 "forward" 765 87 63.02 12.90
 nozzle 0x10280 "left" 550.00 426.00 44.50 32.50
 nozzle 0x10280 "right" 846.00 474.00 78.50 37.00
 align-exhaust 0x10280
 # Pitch 3, bank 2
 pose 0x10410 "pose-10410.png" 0 0 1440 564 112 47 719.5 282 55.5 25 13.200000000 13.200000000
+nozzle 0x10410 "wing-left" 243 75 19.40 9.32
+nozzle 0x10410 "wing-right" 1209 429 92.58 36.14
+nozzle 0x10410 "forward" 795 93 61.22 10.68
 nozzle 0x10410 "left" 554.00 354.00 41.00 27.00
 nozzle 0x10410 "right" 818.00 450.00 72.50 36.50
 align-exhaust 0x10410
 # Pitch 3, bank 3
 pose 0x105a0 "pose-105a0.png" 0 0 1440 564 112 53 720 282 55.5 27 12.000000000 12.000000000
+nozzle 0x105a0 "wing-left" 363 57 25.75 8.25
+nozzle 0x105a0 "wing-right" 1083 483 85.75 43.75
+nozzle 0x105a0 "forward" 801 111 62.25 12.75
 nozzle 0x105a0 "left" 575.19 323.30 42.00 26.50
 nozzle 0x105a0 "right" 764.77 432.37 71.50 40.50
 align-exhaust 0x105a0
 # Pitch 4, bank 0
 pose 0x10140 "pose-10140.png" 0 0 1122 438 120 47 561 217 60 24.5 11.826086957 10.153846154
+nozzle 0x10140 "wing-left" 115 249 22.29 27.65
+nozzle 0x10140 "wing-right" 1012 249 98.14 27.65
+nozzle 0x10140 "forward" 563 58 60.17 8.84
 nozzle 0x10140 "left" 444 371 41.59 40.59
 nozzle 0x10140 "right" 675 371 77.00 40.77
 align-exhaust 0x10140
 # Pitch 4, bank 1
 pose 0x102d0 "pose-102d0.png" 0 0 1122 460 120 47 561.5 232 59.5 24.5 11.329787234 9.581395349
+nozzle 0x102d0 "wing-left" 120 179 20.53 18.97
+nozzle 0x102d0 "wing-right" 1007 306 98.82 32.22
+nozzle 0x102d0 "forward" 590 61 62.02 6.65
 nozzle 0x102d0 "left" 427 360 44.00 36.50
 nozzle 0x102d0 "right" 659 395 77.50 40.00
 align-exhaust 0x102d0
 # Pitch 4, bank 2
 pose 0x10460 "pose-10460.png" 0 0 1122 504 120 53 565.5 248.5 60 27.5 10.904255319 9.204081633
+nozzle 0x10460 "wing-left" 158 131 22.63 14.73
+nozzle 0x10460 "wing-right" 990 383 98.93 42.11
+nozzle 0x10460 "forward" 625 67 65.46 7.78
 nozzle 0x10460 "left" 419.03 340.63 48.00 34.00
 nozzle 0x10460 "right" 640.29 404.70 79.00 43.00
 align-exhaust 0x10460

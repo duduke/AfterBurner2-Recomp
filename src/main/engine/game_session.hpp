@@ -473,6 +473,7 @@ private:
                 p.extended_sprites=visibility->descriptors();p.sprite_identity=visibility->sprite_identity();
             }else{p.extended_sprites.clear();p.sprite_identity.fill({});}
             p.mode=feedback_word(0x29c09c);p.throttle=feedback_word(0x29c0d2);p.roll=feedback_word(0x29c09e);
+            p.airspeed=feedback_word(0x29c0aa);
             // $010ED8 and the world projection use these screen offsets.
             p.camera_x=int16_t(feedback_word(0x29c08e));p.camera_y=int16_t(feedback_word(0x29c08c));
             p.stage=feedback_word(0x29c060);p.death_state=feedback_word(0xffff9124);

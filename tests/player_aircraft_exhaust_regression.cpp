@@ -94,6 +94,16 @@ int main(int argc,char** argv)try{
         require(draw && unflipped && draw->root_frame_address==root,"Aircraft LOD did not resolve");
         const auto nozzles=aircraft.exhaust(*draw),reference=aircraft.exhaust(*unflipped);
         require(nozzles && reference,"Aircraft LOD has no exhaust registration");
+        const auto pose=aircraft.flight_anchors(*draw),base=aircraft.flight_anchors(*unflipped);
+        require(pose && base && pose->forward && base->forward,"Missing forward registration");
+        const auto reflected=[&](ExhaustPoint p,ExhaustPoint ref){
+            const float x=ref.x-unflipped->x;
+            return std::abs(p.x-draw->x-(bank<0?draw->width-x:x))<.001f && std::abs(p.y-ref.y)<.001f;
+        };
+        require(reflected(*pose->forward,*base->forward),"Forward point failed to mirror");
+        for(unsigned side=0;side<2;++side)
+            require(pose->wings[side] && base->wings[side] && reflected(*pose->wings[side],*base->wings[side]),
+                "Wing registration missing or reversed at active LOD");
         for(unsigned side=0;side<2;++side){
             const auto n=(*nozzles)[side],ref=(*reference)[side];
             const float expected=bank<0?draw->width-(ref.art.x-unflipped->x):ref.art.x-unflipped->x;
@@ -121,7 +131,7 @@ int main(int argc,char** argv)try{
             require(inside_native && slots==std::array<size_t,2>{1,0},"Flame did not retain nozzle ownership");
             std::set<Pixel> expected_layer;
             for(unsigned i=0;i<2;++i){
-                const auto [native,art]=(*nozzles)[i^1];
+                const auto [native,art,jet]=(*nozzles)[i^1];
                 const auto shift=shifts[i];
                 auto pixels=raster(flame[i],sprites,effects);
                 std::set<Pixel> expected;
@@ -182,6 +192,17 @@ int main(int argc,char** argv)try{
                 const auto target=(*nozzles)[i^1].art;
                 require(std::abs(px-target.x)<=.501f && std::abs(py-target.y)<=.501f,
                     "Registered HD flame mouth stayed away from the aircraft nozzle");
+                const auto jet=art.plume;
+                const auto other=paired[i^1].plume;
+                const float vx=jet.tail.x-jet.mouth.x,vy=jet.tail.y-jet.mouth.y;
+                const float ax=((*nozzles)[0].art.x+(*nozzles)[1].art.x)*.5f-pose->forward->x;
+                const float ay=((*nozzles)[0].art.y+(*nozzles)[1].art.y)*.5f-pose->forward->y;
+                require(jet.phase==phase+1 && jet.mouth.x==target.x && jet.mouth.y==target.y,
+                    "Projected plume lost its phase or nozzle");
+                require(std::abs(vx-(other.tail.x-other.mouth.x))<.001f &&
+                    std::abs(vy-(other.tail.y-other.mouth.y))<.001f &&
+                    vx*ax+vy*ay>0 && std::abs(vx*ay-vy*ax)<.01f,
+                    "Projected plumes did not share the aircraft aft axis");
                 const auto mask=scene_hd.hd_exhaust.visibility.subspan(art.mask_offset,(art.bottom-art.top+1)*art.mask_width);
                 require(std::any_of(mask.begin(),mask.end(),[](uint8_t pixel){return pixel!=0;}),
                     "HD exhaust has no visible ownership cells");
@@ -189,6 +210,16 @@ int main(int argc,char** argv)try{
             require(SDL_RenderClear(renderer.get()),SDL_GetError());
             flames.draw(scene_hd.hd_exhaust,398);
             require(SDL_FlushRenderer(renderer.get()),SDL_GetError());
+            if(!lod)for(const auto& art:paired){
+                const auto [a,b,phase_id]=art.plume;
+                const auto red=[&](float t){
+                    const int x=39+int(a.x+(b.x-a.x)*t),y=int(a.y+(b.y-a.y)*t);
+                    require(x>=0 && x<surface->w && y>=0 && y<surface->h,"Plume outside test surface");
+                    return (static_cast<uint32_t*>(surface->pixels)[y*surface->pitch/4+x]>>16)&255;
+                };
+                require(red(.12f)>80 && red(.45f)>45 && red(.80f)>5 && red(.12f)>red(.80f),
+                    "Rendered plume does not fade along the nozzle axis");
+            }
             bank_bytes[16]=0x80;
             require(align_aircraft_exhaust(bank_bytes,sprites,effects,{},*nozzles,shifts,slots,inside_native)==ExhaustAlignment::unmatched,
                     "A single flame was given an ambiguous registration");
@@ -224,7 +255,9 @@ int main(int argc,char** argv)try{
                     "A lone banked HD flame lost its attachment or gained a partner");
                 const auto& art=solo.hd_exhaust.draws.front();
                 require(art.frame_address==paired[i].frame_address && art.flip_x==paired[i].flip_x &&
-                    art.x==paired[i].x && art.y==paired[i].y,
+                    art.x==paired[i].x && art.y==paired[i].y &&
+                    art.plume.phase==paired[i].plume.phase &&
+                    art.plume.tail.x==paired[i].plume.tail.x && art.plume.tail.y==paired[i].plume.tail.y,
                     "A lone HD flame changed nozzles during an extreme bank");
             }
             ++pairs;mirrored+=bank<0;

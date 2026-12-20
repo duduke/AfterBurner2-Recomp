@@ -61,6 +61,7 @@ public:
         player_effect_pixels.clear();player_effect_heads.clear();
         reset_motion();
         scoreboard.clear();
+        ocean_travel={};
         last_frame=0;last_ns=0;loaded_tile_gen=loaded_palette_gen=0;ready=false;primary_frame_open=false;
     }
     void flight_motion(bool enabled){
@@ -112,6 +113,7 @@ public:
         if(primary_frame_open)throw std::logic_error("Primary frame has not completed");
         if(frame<last_frame || original_hud!=last_original_hud)reset();
         if(frame==last_frame)return;
+        advance_ocean(frame,clips.front());
         last_frame=frame;last_original_hud=original_hud;hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();
         begin_layers(original_hud);
         const SceneClip* prev=nullptr;
@@ -134,6 +136,7 @@ public:
         }else{
             if(frame<last_frame || original_hud!=last_original_hud)reset();
             if(frame==last_frame)throw std::logic_error("Primary frame already completed");
+            advance_ocean(frame,c);
             last_frame=frame;last_original_hud=original_hud;primary_options=options;primary_frame_open=true;
             hud_clips.clear();player_draws.clear();player_visibility.clear();clear_enemies();ready=false;
             begin_layers(original_hud);
@@ -190,13 +193,18 @@ private:
     std::vector<unsigned> player_supported_roots;
     std::function<std::optional<AircraftExhaust>(const PlayerAircraftDraw&)> exhaust_lookup;
     std::vector<SpriteShift> exhaust_shifts;
-    struct AttachedFlame { size_t slot=SIZE_MAX; ExhaustPoint nozzle{}; bool reflect_x{}; };
+    struct AttachedFlame { size_t slot=SIZE_MAX; ExhaustPoint nozzle{}; bool reflect_x{}; JetPlume plume{}; };
     std::optional<std::array<AttachedFlame,2>> hd_attachments;
     bool hd_exhaust_enabled{};
     std::vector<uint32_t> attached_exhaust;
     bool exhaust_aligned{},exhaust_detached{};
     bool motion_enabled{},motion_blocked{};
     LivingSkies skies{};
+    OceanTravel ocean_travel{};
+    void advance_ocean(uint64_t frame,const SceneClip& clip){
+        if(clip.mode!=0x10)ocean_travel={};
+        else if(last_frame)ocean_travel.advance(frame-last_frame,clip.airspeed);
+    }
     bool detailed_horizon{},detailed_shadows{};
     const EnvironmentArt* environment_art{};
     const ShadowArt* shadow_art{};
@@ -245,7 +253,7 @@ private:
         const bool motion_clip=motion_enabled && c.mode==0x10;
         if(motion_enabled && c.bottom-c.top+1>camera_rows){
             camera_rows=c.bottom-c.top+1;
-            camera={c.camera_x,-int(c.camera_y),uint8_t(c.roll),c.mode,c.stage};
+            camera={c.camera_x,-int(c.camera_y),uint8_t(c.roll),c.mode,c.stage,c.airspeed};
         }
         if(!primary && (c.tile_gen ? loaded_tile_gen!=c.tile_gen : (!prev || prev->tiles!=c.tiles))){
             for(unsigned i=0;i<c.tiles.size();++i)tiles.write_tile(i,c.tiles[i]);
@@ -320,10 +328,24 @@ private:
         profile_charge(1,phase_started);
         std::copy(indices.begin()+c.top*w,indices.begin()+(c.bottom+1)*w,ground_indices.begin()+c.top*w);
         const bool boost=full_throttle_flame(c.mode,c.throttle);
+        const bool grounded_shadows=detailed_shadows && c.mode==0x10;
+        std::optional<std::array<int,2>> shadow_source;
+        // Resolve the whole plane before HD substitution, even when only
+        // the shadow intersects this raster clip or HD aircraft are off.
+        if(grounded_shadows)for(unsigned slot=0;slot<bank.size()/16;++slot){
+            const auto d=sprite_words(bank,slot);
+            if(d[0]&0x8000)break;
+            if((d[6]&255)!=0xf2)continue;
+            const auto id=anchors.empty()?c.sprite_identity[slot]:c.extended_sprites[slot].identity;
+            if(player_crash_art(id.owner))continue;
+            if(auto pose=player_assets.match(d,0,223,anchors.empty()?INT32_MIN:anchors[slot],{},true,id)){
+                if(shadow_source){shadow_source.reset();break;}
+                shadow_source=std::array{pose->x+int(pose->width)/2,pose->y+int(pose->height)/2};
+            }
+        }
         if(player_enabled || motion_clip)bank=replace_player(bank,c,boost,original_hud,motion_clip);
         if(exhaust_detached)attached_exhaust.resize(320*224);
         const bool hd_enemies=!enemy_selections.empty() && prepare_enemies(bank,c,bake_hud && detached_cells.none(),original_hud,boost);
-        const bool grounded_shadows=detailed_shadows && c.mode==0x10;
         const bool horizon_detail=detailed_horizon && c.road_control==4 && (!keyed_sky || !environment_art);
         const bool surface_art=horizon_detail && c.mode==0x10 && environment_art;
         const auto identity=[&](unsigned slot){
@@ -345,12 +367,17 @@ private:
             environment.prepare(ground,assets,bank,sprite_rom,anchors,c.top,c.bottom,w,-int(margin),
                 uint8_t(c.roll),horizon_detail,grounded_shadows,[&](unsigned slot){
                     return identity(slot).owner;
-                },shadow_masks);
-        if(hd_enemies && surface_art && (skies.layers&(LivingSkies::waves|LivingSkies::reflections))){
+                },shadow_masks,shadow_source);
+        if(surface_art)environment.begin_surface(colors[0xe8d],colors[0xe8e],ocean_travel.offset());
+        if(hd_enemies && surface_art){
             for(int index:enemy_slots){
                 if(index<0)continue;
                 auto& patch=enemy_draws[index];
                 if(patch.root_frame_address<0x15f60 || patch.root_frame_address>0x16140)continue;
+                // Retain the original descriptor and ownership mask to
+                // suppress arcade pixels, including partial raster clips.
+                patch.sea_surface=environment.enable_sea();
+                if(patch.sea_surface || !(skies.layers&(LivingSkies::waves|LivingSkies::reflections)))continue;
                 patch.row_tint_offset=enemy_row_tints.size();
                 const int center=patch.x+int(patch.width)/2;
                 for(unsigned y=patch.top;y<=patch.bottom;++y)
@@ -389,7 +416,7 @@ private:
                     const uint16_t sky_index=0x1720^(c.road[0xc00+2*y]&15);
                     sky=environment.surface_color(colors[sky_index],i,sky_index,0,last_frame,c.camera_x);
                 }
-                color=environment.horizon_color(color,slot,native_pen,x,y,sky);
+                color=environment.horizon_color(color,slot,native_pen,x,y,sky,last_frame,c.camera_x);
             }
             if(shadow && surface_art)color=environment.surface_color(color,i,indices[i],priority[i],last_frame,c.camera_x);
             if(visible && grounded_shadows){
@@ -609,8 +636,20 @@ private:
                     left=std::min(left,draw->x);right=std::max(right,draw->x+int(draw->width));
                     // Suppress the original pixels at the shifted native origin
                     // as well as at the authored nozzle registration.
-                    const int clip_top=std::max(int(top),std::min(int(draw->top),int(draw->top)+dy));
-                    const int clip_bottom=std::min(int(bottom),std::max(int(draw->bottom),int(draw->bottom)+dy));
+                    int first_row=std::min(int(draw->top),int(draw->top)+dy);
+                    int last_row=std::max(int(draw->bottom),int(draw->bottom)+dy);
+                    if(attached->plume.phase){
+                        // Extend the ownership mask to the projected tip, including
+                        // partial video clips that do not intersect the stock cel.
+                        draw->plume=attached->plume;
+                        const auto rect=draw->plume.bounds();
+                        left=std::min(left,int(std::floor(rect.left)));
+                        right=std::max(right,int(std::ceil(rect.right)));
+                        first_row=std::min(first_row,int(std::floor(rect.top)));
+                        last_row=std::max(last_row,int(std::ceil(rect.bottom)));
+                    }
+                    const int clip_top=std::max(int(top),first_row);
+                    const int clip_bottom=std::min(int(bottom),last_row);
                     if(clip_top>clip_bottom)continue;
                     draw->top=unsigned(clip_top);draw->bottom=unsigned(clip_bottom);
                 }
@@ -742,7 +781,14 @@ private:
                             if(id.owner!=SpriteOwner::object || id.frame!=flame->frame_address ||
                                attachments[*nozzle].slot!=SIZE_MAX){supported=false;break;}
                         }
-                        attachments[*nozzle]={slot,(*nozzles)[*nozzle].art,reflect};
+                        const auto& engine=(*nozzles)[*nozzle];
+                        attachments[*nozzle]={slot,engine.art,reflect};
+                        if(engine.jet.x || engine.jet.y)for(const auto& art:enemy_selections){
+                            if(!art.matches(flame->root_frame_address,flame->palette))continue;
+                            attachments[*nozzle].plume={engine.art,
+                                {engine.art.x+engine.jet.x,engine.art.y+engine.jet.y},art.plume_phase};
+                            break;
+                        }
                     }
                     if(supported)hd_attachments=attachments;
                 }

@@ -2,6 +2,18 @@
 #include "hwvideo/environment_art.hpp"
 
 namespace Presentation {
+// Accumulate distance in board time, independent of display refresh and
+// partial raster clips. All three water bands repeat after 512 texels.
+struct OceanTravel {
+    static constexpr unsigned units=448,period=512*units;
+    unsigned distance{};
+    void advance(uint64_t frames,uint16_t airspeed){
+        const unsigned speed=unsigned(std::max(0,int(int16_t(airspeed))));
+        distance=unsigned((distance+(frames%period)*speed)%period);
+    }
+    float offset()const{return float(distance)/units;}
+};
+
 // Presentation choices only. Coordinates are in native pixels along the
 // observed horizon and perpendicular to it (positive toward the ground).
 struct LivingSkies {
@@ -34,6 +46,71 @@ struct LivingSkies {
             color=blend(color,tint,.38f*near_edge*near_edge);
         }
         return color;
+    }
+
+    // A seamless field of crossing swells. Bake the expensive harmonics
+    // once and filter the slopes in the projected water plane.
+    struct WaterFields { EnvironmentTexture slopes,currents; };
+    static const WaterFields& swell_map(){
+        static const WaterFields field=[]{
+            WaterFields map;
+            std::array<float,512> sine{};
+            for(unsigned i=0;i<512;++i)sine[i]=std::sin(i*.0122718463f);
+            for(int y=0;y<256;++y)for(int x=0;x<512;++x){
+                const auto wave=[&](int u,int v,int phase){
+                    return sine[(u*x+2*v*y+phase)&511];
+                };
+                const int bend=int(32*wave(2,1,33)+22*wave(3,-2,167)+11*wave(6,4,90));
+                const float current=50*wave(1,2,bend)+37*wave(-3,1,2*bend+140)+
+                    24*wave(5,3,3*bend+27)+14*wave(7,-5,bend+213);
+                map.currents.values[y*512+x]=uint8_t(128+current);
+                // Long wind rows broken into uneven ridges by cross seas.
+                const int warp=int(18*wave(4,3,bend)+13*wave(6,-4,53)+8*wave(9,7,75));
+                const float slope=35*wave(2,10,warp)+29*wave(-3,16,2*warp+121)+
+                    23*wave(7,21,3*warp+60)+17*wave(-10,29,4*warp+311)+
+                    13*wave(18,38,4*warp+7)+10*wave(-25,49,5*warp+41);
+                map.slopes.values[y*512+x]=uint8_t(128+slope);
+            }
+            return map;
+        }();
+        return field;
+    }
+    uint32_t ocean(uint32_t color,float along,float depth,uint64_t frame,int camera_x,float travel)const{
+        // Inverse perspective makes a crest accelerate and move outwards
+        // as it approaches the camera. Travel moves the whole surface even
+        // with wind ripples off. Apply it before scaling each frequency.
+        const float drift=(layers&waves)?float(frame&32767)/64.f:0.f;
+        const float scale=90.f/(depth+42.f);
+        const float u=along*scale*1.25f+camera_x*.125f;
+        const float v=-96.f*scale-travel;
+        const auto& field=swell_map();
+        const float current=field.currents.sample(u,v,true)/128.f;
+        const float swell=field.slopes.sample(u,v-drift*2,true);
+        const float chop=field.slopes.sample(2.1f*u+drift,1.5f*v+drift*3+current*6,true);
+        const float proximity=std::clamp(depth/95.f,0.f,1.f);
+        const float detail=field.slopes.sample(4.3f*u-drift*2,2.f*v-drift*5+swell*.045f,true);
+        const float slope=(swell+chop*(.12f+.58f*proximity)+detail*.45f*proximity)*.011f;
+        const float contrast=std::clamp(depth/42.f,0.f,1.f);
+        auto sea=blend(0xff679cad,0x043654,proximity);
+        sea=blend(sea,current>0?0x079e9e:0x021733,contrast*std::abs(current)*.85f);
+        sea=blend(sea,color,.10f);
+        sea=blend(sea,slope>0?0x64b6c6:0x001630,contrast*std::abs(slope)*.73f);
+        // Break only the steep faces. Fine chop splits each foam line,
+        // fading out before individual crests become subpixel specks.
+        const float crest=std::clamp((swell+chop*.48f+current*18.f-43.f)*.034f,0.f,1.f);
+        const float foam=crest*std::clamp(.67f+detail*.012f,0.f,1.f);
+        sea=blend(sea,0xe1f8f6,contrast*proximity*foam);
+        sea=illuminate(sea,depth);
+        if(layers&reflections){
+            // The light stays in horizon space while moving facets catch it.
+            const float shimmer=float(frame&32767)/32.f;
+            const float facet=field.slopes.sample(3*u+shimmer,2*v-shimmer,true);
+            const float path=std::max(0.f,1.f-std::abs(along-65.f+chop*.23f+current*13)/(25.f+depth*.52f));
+            const float glint=std::clamp(.26f+contrast*(slope*.68f+facet*.009f),0.f,1.f);
+            sea=blend(sea,light==sunset?0xffc285:light==night?0x789ccd:0xfff6dc,
+                path*path*(.11f+.89f*glint*glint));
+        }
+        return sea;
     }
 
     uint32_t surface(uint32_t color,const EnvironmentArt& art,float along,float depth,

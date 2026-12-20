@@ -5,12 +5,25 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
 
 namespace Presentation {
+
+struct ExhaustPoint {float x{},y{};};
+struct JetPlume {
+    ExhaustPoint mouth{},tail{};
+    unsigned phase{};
+    struct Bounds {float left,right,top,bottom;};
+    Bounds bounds() const {
+        const float pad=.24f*std::hypot(tail.x-mouth.x,tail.y-mouth.y);
+        return {std::min(mouth.x,tail.x)-pad,std::max(mouth.x,tail.x)+pad,
+                std::min(mouth.y,tail.y)-pad,std::max(mouth.y,tail.y)+pad};
+    }
+};
 
 enum class OverlayPalette : uint8_t { none, mission, game_over, attract };
 
@@ -34,16 +47,21 @@ struct PlayerAircraftDraw {
     OverlayPalette overlay_palette{};
     bool screen_space{};
     uint64_t motion_key{};
-    bool boosting{},smoke{},blast{};
+    bool boosting{},smoke{},blast{},sea_surface{};
+    JetPlume plume{};
 };
 struct PlayerAircraftScene {
     std::span<const PlayerAircraftDraw> draws;
     std::span<const uint8_t> visibility;
     std::span<const uint32_t> row_tints{};
 };
-struct ExhaustPoint {float x{},y{};};
-struct ExhaustNozzle {ExhaustPoint native,art;};
+struct ExhaustNozzle {ExhaustPoint native,art,jet{};};
 using AircraftExhaust=std::array<ExhaustNozzle,2>;
+struct FlightAnchors {
+    AircraftExhaust engines{};
+    std::array<std::optional<ExhaustPoint>,2> wings{};
+    std::optional<ExhaustPoint> forward;
+};
 
 // Flight roots come from main $28C94's five pitch tables. Sub $9E4 supplies
 // their LODs. A pack must explicitly admit a root

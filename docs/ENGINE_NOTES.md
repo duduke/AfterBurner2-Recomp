@@ -17654,6 +17654,29 @@ changed 105,340 pixels confined to rows 1012–1079 of the 1918×1080
 drawable when enabling both water effects. The rest of the frame was
 identical. Captures remain local.
 
+### Preview 15 sea and horizon
+
+HD flight uses the seven sea poses to identify water and retain native
+sprite ownership. With a fitted horizon and blue ground palette, the
+renderer samples a periodic slope field across the ground and the bottom
+of the horizon strip. It skips the corresponding patch PNGs except for
+custom stage overrides. Unmatched scenes keep the row shading described
+above. Forward travel accumulates the airspeed word once per board frame
+before partial clips or repeated displays. All three wave scales sample the
+same advancing plane. A second periodic field modulates the navy and
+turquoise tint and breaks up the wave ridges. Foam depends on crest
+steepness and fades with distance. The reflection path follows the
+horizon while a separate moving slope sample selects the glints. Travel
+wraps at 512 texels and wind and glints repeat after 32,768 board frames.
+
+The pen 14 band is several pixels deep. Its center is useful for fitting
+orientation, but the visible boundary starts beside the narrower pen 13.
+The blend uses the pen 13 centroid and the unrounded normal. It leaves
+the board's original marker classification, shadow tests and priorities
+unchanged. `test-enemy-aircraft` checks both bank directions, five LODs,
+the level gradient and fallback behavior. `test-ground-horizon` checks
+animation, wrap and lighting.
+
 ### Mac flight measurements
 
 The M1 Pro ran HD Complete with the Preview 12 scripted input sweep.
@@ -17683,10 +17706,25 @@ and the existing motion, ground and aircraft checks.
 
 [FlightEffects](../src/main/frontend/native_flight_effects.hpp) consumes
 visible HD draws from both sides of the player layer. The F-14's registered
-nozzle pair determines heat and vapor placement. Heat samples neighboring
+nozzle pair determines heat placement. Heat samples neighboring
 background pixels before composition. It leaves native buffers and sprite
-masks intact. Wing positions are estimates from the projected nozzle axis,
-so packs with different wing geometry may need tuning.
+masks intact. The player pack supplies two outer wing points and a
+forward fuselage point for each pose. The projected wings set bank intensity
+and the vector from the forward point to the engine midpoint sets the aft
+direction. Vapor receives the same fractional translation as the aircraft.
+Applying the world camera roll again would rotate it away from the wings.
+
+The passive scene snapshot samples the speed word at `$29C0AA`. Body mist
+fades in from 702 to the observed Stage 1 peak of 766. This distinguishes
+full speed from a held throttle after boost runs out. The nozzle glow uses
+the existing full-throttle flag for brightness. Both layers draw over the
+HD aircraft and below the foreground effects and attached flames.
+
+The player Vulcan palette `$2F` uses paired rounds. The renderer scales
+each half of the three visible cels separately and aligns their separation
+with the projected wing axis. The shot midpoint, depth selection and
+simulation stay unchanged. Enemy palette `$54` and blank cels bypass this
+transform.
 
 Smoke tracks missile trail samples for 32 board frames, with a 128-puff
 limit. Each new board camera carries the previous samples forward. Stage

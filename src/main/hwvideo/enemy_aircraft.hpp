@@ -16,6 +16,7 @@ struct SpriteArtSelection {
     std::optional<unsigned> palette;
     std::optional<std::array<float,2>> attachment{};
     bool player_damage{};
+    unsigned plume_phase{};
     bool operator==(const SpriteArtSelection&) const = default;
     // Main $EA86 changes the falling hull's palette before breakup.
     // The same color on a shadow or an explosion is unrelated.

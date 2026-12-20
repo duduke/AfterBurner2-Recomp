@@ -489,6 +489,20 @@ int main(int argc,char** argv)try {
         require(near(pixel(frame,100,84),solid[mirror?1:0])&&near(pixel(frame,175,84),solid[mirror?0:1]),
             "last HD pose did not render both bank orientations");
     }
+    std::filesystem::copy_file("assets/projectile-effects/vulcan-targeting-v1/art/sub_015950-2f.png",directory.path/"pair.png");
+    write_pack(pack_path,pose(0x15950,"pair.png","0 0 192 32 48 8 0 0 0 0 4 4"));
+    require(aircraft.load(pack_path),"Vulcan pack failed");
+    auto& shot=draws[0];shot={};
+    shot.x=100;shot.y=80;shot.top=80;shot.bottom=87;shot.palette=0x2f;
+    shot.width=shot.source_width=48;shot.height=shot.source_height=8;
+    shot.frame_address=shot.root_frame_address=0x15950;
+    for(float sign:{-1.f,1.f}){
+        clear(renderer.get());aircraft.draw(scene,320,0,0,nullptr,nullptr,{.8f,.6f*sign});
+        const auto frame=read(renderer.get());
+        require(pixel(frame,112,84-9*sign)!=background && pixel(frame,135,84+8*sign)!=background &&
+            pixel(frame,110,84)==background && pixel(frame,117,84-9*sign)==background,
+            "Vulcan pair did not bank or shrink around its native center");
+    }
     std::cout<<"Native aircraft ("<<SDL_GetRendererName(renderer.get())<<"): transparent BMP/PNG bounds, registered source/pivot/nozzles/LOD, per-pose dispatch, transactional image/pack rejection, premultiplied alpha, flips, native/caller clips, malformed scenes and HD detail across 320/358/398/522 viewports passed. 22 poses at 1440x564 loaded; last pose drew both bank orientations.\n";
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

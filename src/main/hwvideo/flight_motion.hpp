@@ -9,7 +9,7 @@ namespace Presentation {
 struct CameraPose {
     int x{}, y{};
     uint8_t roll{};
-    uint16_t mode{}, stage{};
+    uint16_t mode{}, stage{}, airspeed{};
 };
 
 struct AircraftPose {
