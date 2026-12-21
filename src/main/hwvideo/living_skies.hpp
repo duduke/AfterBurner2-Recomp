@@ -19,10 +19,25 @@ struct OceanTravel {
 struct LivingSkies {
     enum Layer : unsigned { clouds=1, haze=2, storm=4, waves=8, reflections=16 };
     enum Light : unsigned { original, sunset, night };
+    enum Sea : unsigned { by_stage, pacific, tropical, rough, sunset_ocean };
     unsigned layers{};
     Light light{};
+    Sea sea{};
     bool operator==(const LivingSkies&)const=default;
     bool enabled()const{return layers || light!=original;}
+
+    // SceneClip carries the zero-based sequence position. Only the fitted
+    // ocean consumes this setting, so land and custom backdrops keep their art.
+    LivingSkies for_stage(unsigned index)const{
+        auto result=*this;
+        if(sea==by_stage){
+            if(index<4)result.sea=tropical;
+            else if(index<13)result.sea=pacific;
+            else if(index<22)result.sea=rough;
+            else result.sea=sunset_ocean;
+        }
+        return result;
+    }
 
     static uint32_t blend(uint32_t from,uint32_t to,float opacity){
         const unsigned a=unsigned(std::clamp(opacity,0.f,1.f)*256.f);
@@ -85,32 +100,59 @@ struct LivingSkies {
         const float v=-96.f*scale-travel;
         const auto& field=swell_map();
         const float current=field.currents.sample(u,v,true)/128.f;
-        const float swell=field.slopes.sample(u,v-drift*2,true);
+        const bool calm=sea==pacific,coast=sea==tropical,heavy=sea==rough;
+        const bool warm=sea==sunset_ocean && light!=night;
+        // Half-frequency swells still tile over the 512-texel travel cycle.
+        const float swell=heavy?field.slopes.sample(.72f*u,.5f*v-drift*3,true)*1.38f:
+            field.slopes.sample(u,v-drift*2,true)*(calm?.78f:1.f);
         const float chop=field.slopes.sample(2.1f*u+drift,1.5f*v+drift*3+current*6,true);
         const float proximity=std::clamp(depth/95.f,0.f,1.f);
         const float detail=field.slopes.sample(4.3f*u-drift*2,2.f*v-drift*5+swell*.045f,true);
-        const float slope=(swell+chop*(.12f+.58f*proximity)+detail*.45f*proximity)*.011f;
+        const float slope=(swell+(chop*(.12f+.58f*proximity)+detail*.45f*proximity)*
+            (calm?.62f:heavy?1.18f:1.f))*.011f;
         const float contrast=std::clamp(depth/42.f,0.f,1.f);
-        auto sea=blend(0xff679cad,0x043654,proximity);
-        sea=blend(sea,current>0?0x079e9e:0x021733,contrast*std::abs(current)*.85f);
-        sea=blend(sea,color,.10f);
-        sea=blend(sea,slope>0?0x64b6c6:0x001630,contrast*std::abs(slope)*.73f);
+        const uint32_t deep=coast?0x056a80:heavy?0x102b40:warm?0x142b53:0x043654;
+        const uint32_t shallows=coast?0x34d9bc:heavy?0x3a7380:calm?0x136696:0x079e9e;
+        auto water=blend(warm?0xffab8393:0xff679cad,deep,proximity);
+        water=blend(water,current>0?shallows:0x021733,contrast*std::abs(current)*.85f);
+        water=blend(water,color,.10f);
+        water=blend(water,slope>0?0x64b6c6:0x001630,contrast*std::abs(slope)*.73f);
+        // Narrow, intermittent wind lanes stretch along the flight path.
+        // Keep their length in world space so the jet overtakes them.
+        if(layers&waves){
+            const float streak=field.slopes.sample(6*u+current*9+drift,.5f*v-drift,true);
+            const float spray=std::clamp((streak-24.f)*.018f,0.f,1.f);
+            water=blend(water,0xc7f4ef,spray*proximity*proximity*(calm?.15f:.35f));
+        }
         // Break only the steep faces. Fine chop splits each foam line,
         // fading out before individual crests become subpixel specks.
-        const float crest=std::clamp((swell+chop*.48f+current*18.f-43.f)*.034f,0.f,1.f);
+        const float crest=std::clamp((swell+chop*.48f+current*18.f-(coast?35.f:heavy?32.f:43.f))*.034f,0.f,1.f);
         const float foam=crest*std::clamp(.67f+detail*.012f,0.f,1.f);
-        sea=blend(sea,0xe1f8f6,contrast*proximity*foam);
-        sea=illuminate(sea,depth);
+        water=blend(water,0xe1f8f6,contrast*proximity*foam*(calm?.55f:1.f));
+        water=illuminate(water,depth);
+        // A soft, low-frequency cover field drifts with the cloud layer.
+        // Shade the foam too and dim the sun glitter under cloud cover.
+        float shade=0;
+        if(layers&(clouds|storm)){
+            const float wind=float(frame&32767)/64.f;
+            const float cover=field.currents.sample(.68f*u+wind*2+185,.5f*v-wind+78,true);
+            const float t=std::clamp((cover+24.f)/88.f,0.f,1.f);
+            shade=t*t*(3-2*t)*contrast*((layers&storm)?.50f:.34f);
+            water=blend(water,0x061830,shade);
+        }
         if(layers&reflections){
             // The light stays in horizon space while moving facets catch it.
             const float shimmer=float(frame&32767)/32.f;
             const float facet=field.slopes.sample(3*u+shimmer,2*v-shimmer,true);
             const float path=std::max(0.f,1.f-std::abs(along-65.f+chop*.23f+current*13)/(25.f+depth*.52f));
             const float glint=std::clamp(.26f+contrast*(slope*.68f+facet*.009f),0.f,1.f);
-            sea=blend(sea,light==sunset?0xffc285:light==night?0x789ccd:0xfff6dc,
-                path*path*(.11f+.89f*glint*glint));
+            water=blend(water,(warm || light==sunset)?0xffb369:light==night?0x789ccd:0xfff6dc,
+                path*path*(.11f+.89f*glint*glint)*(1.f-shade)*(warm?1.5f:1.f));
         }
-        return sea;
+        // Fade the entire lit surface, including highlights, into the rim.
+        const float visibility=std::clamp(depth/((layers&haze)?42.f:24.f),0.f,1.f);
+        if(visibility>=1.f)return water;
+        return blend(illuminate(warm?0xffe7aa8b:0xff85aebe,0),water,visibility*visibility*(3-2*visibility));
     }
 
     uint32_t surface(uint32_t color,const EnvironmentArt& art,float along,float depth,

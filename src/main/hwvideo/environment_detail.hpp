@@ -24,6 +24,9 @@ class EnvironmentDetail {
     const EnvironmentArt* art{};
     LivingSkies skies{};
     bool sea{};
+    // On mixed coastlines the fill is sand. Accumulate the native water
+    // footprints separately so other scenery and the beach stay intact.
+    std::vector<unsigned> shore;
     uint32_t edge_color{},fill_color{};
     float rim_x_axis{},rim_y_axis{},waterline{},travel{};
     float rim_depth(int x,int y)const{return rim_x_axis*x+rim_y_axis*y-waterline;}
@@ -154,9 +157,28 @@ public:
         edge_color=skies.illuminate(edge,0);
         fill_color=fill;
     }
-    bool enable_sea(){
-        sea=sky_edge.has_value() && (fill_color&255)>((fill_color>>16)&255)+12;
-        return sea;
+    bool enable_sea(std::span<const uint8_t> words,std::span<const uint8_t> rom,
+            const EffectAssets& assets,std::span<const int> anchor){
+        if(!sky_edge)return false;
+        const int blue=fill_color&255,red=(fill_color>>16)&255;
+        if(blue>red+12){sea=true;return true;}
+        if(red<=blue+12)return false;
+        if(shore.empty())shore.assign((width+1)*225,0);
+        decode(words,rom,0,223,assets,[&](int x,unsigned y,uint16_t,Effect){
+            shore[(y+1)*(width+1)+unsigned(x-left)+1]=1;
+        },left,left+int(width)-1,anchor);
+        return true;
+    }
+    void finish_shore(){
+        if(shore.empty())return;
+        // Summed area of the union, including the rows outside partial clips.
+        for(unsigned y=1;y<=224;++y){
+            unsigned sum=0;
+            for(unsigned i=y*(width+1)+1,end=i+width;i<end;++i){
+                sum+=shore[i];
+                shore[i]=sum+shore[i-width-1];
+            }
+        }
     }
     bool horizon_slot(unsigned slot) const {
         return slot<horizon_slots.size() && horizon_slots[slot];
@@ -168,7 +190,7 @@ public:
             unsigned view_width,int native_left,uint8_t roll,bool horizon,bool shadows,Owner owner,
             std::span<const ShadowMask* const> shadow_masks={},
             std::optional<std::array<int,2>> shadow_source={}) {
-        sea=false;edge_color=0;
+        sea=false;edge_color=0;shore.clear();
         width=view_width;left=native_left;
         const auto normal=ground.normal(roll);nx=normal[0];ny=normal[1];
         haze_edge=nx*160+ny*112;
@@ -343,6 +365,25 @@ public:
         if(sea && distance>=0 && (color&255)>((color>>16)&255)+12){
             const float depth=rim_depth(x,y);
             return skies.ocean(fill_color,along_rim(x,y),std::max(0.f,depth),frame,camera_x,travel);
+        }
+        if(!shore.empty() && distance>0){
+            const int col=x-left;
+            const unsigned x0=std::max(0,col-9),x1=std::min(int(width),col+10);
+            const unsigned y0=std::max(0,y-9),y1=std::min(224,y+10);
+            const auto at=[&](unsigned a,unsigned b){return shore[b*(width+1)+a];};
+            const unsigned area=at(x1,y1)+at(x0,y0)-at(x1,y0)-at(x0,y1);
+            if(area){
+                const float depth=std::max(0.f,rim_depth(x,y));
+                const float along=along_rim(x,y);
+                const float coverage=float(area)/((x1-x0)*(y1-y0));
+                const float noise=LivingSkies::swell_map().slopes.sample(along,depth+travel,true);
+                const float t=std::clamp((coverage-.18f)*2.f+noise*.002f,0.f,1.f);
+                if(t>0){
+                    const auto water=skies.ocean(0xff175779,along,depth,frame,camera_x,travel);
+                    const auto foam=skies.illuminate(0xffe5f5eb,depth);
+                    return LivingSkies::blend(color,LivingSkies::blend(water,foam,(1-t)*.84f),t*t*(3-2*t));
+                }
+            }
         }
         auto finish=[&](uint32_t shaded){
             if(!skies.enabled() || !(color&0xffffff))return shaded;

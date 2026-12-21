@@ -430,6 +430,16 @@ int main(int argc,char** argv) try {
             enter(menu,label);
         if(!original_horizon)enter(menu,"ROLLING HORIZON");
         require(!menu.settings.skies.enabled(),"Living Skies switches failed to reset");
+        using Sky=Presentation::LivingSkies;
+        if(!menu.settings.detailed_horizon)enter(menu,"ROLLING HORIZON");
+        for(auto sea:{Sky::pacific,Sky::tropical,Sky::rough,Sky::sunset_ocean,Sky::by_stage}){
+            enter(menu,"SEA CONDITIONS");
+            require(menu.settings.skies.sea==sea,"Sea conditions did not cycle");
+        }
+        menu.key(SDLK_LEFT);
+        require(menu.settings.skies.sea==Sky::sunset_ocean,"Sea conditions reverse wrap failed");
+        menu.key(SDLK_RIGHT);
+        if(!original_horizon)enter(menu,"ROLLING HORIZON");
         for(unsigned expected:{31u,0u}){
             for(auto label:{"ENGINE HEAT","SMOKE TRAILS","WING CONDENSATION","EXPLOSION LIGHT","CAMERA VIBRATION"})
                 enter(menu,label);

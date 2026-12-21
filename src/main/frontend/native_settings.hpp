@@ -221,6 +221,8 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         }
         for(unsigned i=0;i<=Presentation::LivingSkies::night;++i)
             if(line=="sky-light="+std::to_string(i))result.skies.light=Presentation::LivingSkies::Light(i);
+        for(unsigned i=0;i<=Presentation::LivingSkies::sunset_ocean;++i)
+            if(line=="sea-conditions="+std::to_string(i))result.skies.sea=Presentation::LivingSkies::Sea(i);
         if(line=="detailed-horizon=1")result.detailed_horizon=true;
         if(line=="detailed-horizon=0")result.detailed_horizon=false;
         if(line=="detailed-shadows=1")result.detailed_shadows=true;
@@ -255,6 +257,7 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
 }
 inline bool save_settings(const std::string& path, const Settings& settings) {
     if (settings.flight_effects>31 || settings.skies.layers>31 || settings.skies.light>Presentation::LivingSkies::night ||
+        settings.skies.sea>Presentation::LivingSkies::sunset_ocean ||
         static_cast<unsigned>(settings.profile)>=std::size(profile_labels) ||
         std::find(std::begin(display_rates),std::end(display_rates),settings.display_hz)==std::end(display_rates) ||
         std::find(std::begin(window_heights),std::end(window_heights),settings.window_height)==std::end(window_heights) ||
@@ -291,6 +294,7 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
          << "\nhd-gameplay-hud=" << settings.hd_gameplay_hud
          << "\nflight-effects=" << settings.flight_effects
          << "\nsky-layers=" << settings.skies.layers << "\nsky-light=" << unsigned(settings.skies.light)
+         << "\nsea-conditions=" << unsigned(settings.skies.sea)
          << "\ndetailed-horizon=" << settings.detailed_horizon
          << "\ndetailed-shadows=" << settings.detailed_shadows
          << "\nsprite-pack=" << settings.sprite_pack << "\nenemy-mask=" << settings.enemy_mask

@@ -121,12 +121,14 @@ int main() try {
     for(unsigned layers=0;layers<32;++layers)for(unsigned light=0;light<3;++light){
         auto sky=chosen;
         sky.flight_effects=31-layers;
-        sky.skies={layers,Presentation::LivingSkies::Light(light)};
+        sky.skies={layers,Presentation::LivingSkies::Light(light),Presentation::LivingSkies::Sea(layers%5)};
         require(Frontend::save_settings(path,sky) && Frontend::load_settings(path,true)==sky,
             "Living Skies did not round trip");
     }
     auto bad_sky=chosen;bad_sky.skies.layers=32;
     require(!Frontend::save_settings(path,bad_sky),"Unknown sky layer accepted");
+    bad_sky=chosen;bad_sky.skies.sea=Presentation::LivingSkies::Sea(5);
+    require(!Frontend::save_settings(path,bad_sky),"Unknown sea condition accepted");
     for(bool horizon:{false,true})for(bool shadows:{false,true}){
         auto detail=chosen;
         detail.detailed_horizon=horizon;detail.detailed_shadows=shadows;

@@ -659,6 +659,37 @@ void check_water_layers(const Roms& rom){
             const auto stopped=water_row();
             scene.render({clip.get(),1},++frame,false);
             require(stopped==water_row(),"Stopped plane kept scrolling the sea");
+            clip->stage=21;
+            scene.render({clip.get(),1},++frame,false);
+            require(water_row()!=stopped,"Stage 22 retained the tropical sea");
+            // Changing settings resets travel. Compare both views from
+            // the same distance with the aircraft stopped.
+            scene.reset();
+            scene.render({clip.get(),1},++frame,false);
+            const auto rough=water_row();
+            scene.environment_detail(true,false,art.get(),{0,Sky::original,Sky::rough});
+            clip->stage=0;
+            scene.render({clip.get(),1},++frame,false);
+            require(rough==water_row(),"Explicit sea selection ignored");
+
+            // A beach keeps the land fill outside the decoded water footprint.
+            const std::array<Presentation::SpriteArtSelection,1> beach{{{0x15f60,{}}}};
+            scene.enemy_aircraft(beach);
+            clip->palette[0xe8e]=0x012f;
+            auto patch=descriptor(rom,0x15f60,false,false);
+            patch[0]+=96;
+            copy_descriptor(*clip,1,patch);
+            clip->ns=++frame;
+            scene.render({clip.get(),1},frame,false);
+            require(scene.view().enemies.draws.front().sea_surface,"Shore reverted to separate wave sprites");
+            const auto beach_row=water_row();
+            clip->sprites[16]=0x80;
+            clip->ns=++frame;
+            scene.render({clip.get(),1},frame,false);
+            const auto dry=water_row();
+            require(beach_row!=dry && std::equal(dry.begin()+230,dry.end(),beach_row.begin()+230),
+                "Shore disappeared or flooded the land");
+            clip->palette[0xe8e]=0x0f21;
         }
     }
     scene.environment_detail(false,false);

@@ -558,6 +558,9 @@ private:
                 enabled?"HD ENVIRONMENT DURING FLIGHT":"ENABLE HD ROLLING HORIZON",enabled);
             constexpr const char* light[]{"ORIGINAL","SUNSET","NIGHT"};
             setting(24,"LIGHTING",light[settings.skies.light],enabled?"SKY AND SURFACE LIGHT":"ENABLE HD ROLLING HORIZON",enabled);
+            constexpr const char* seas[]{"BY STAGE","CALM PACIFIC","TROPICAL COAST","ROUGH SEAS","SUNSET OCEAN"};
+            setting(30,"SEA CONDITIONS",seas[settings.skies.sea],
+                enabled?"HD SCENERY ON WATER STAGES":"ENABLE HD ROLLING HORIZON",enabled);
             constexpr const char* effects[]{"ENGINE HEAT","SMOKE TRAILS","WING CONDENSATION","EXPLOSION LIGHT","CAMERA VIBRATION"};
             constexpr const char* hints[]{"HD F-14 EXHAUST SHIMMER","LINGERING HD MISSILE SMOKE",
                 "VAPOR ON HD F-14 BANKS","LIGHT FROM HD EXPLOSIONS","SUBTLE HD BLAST RESPONSE"};
@@ -722,6 +725,11 @@ private:
             const int index=int(std::find(std::begin(choices),std::end(choices),current)-std::begin(choices));
             return choices[(index+count+direction)%count];
         };
+        if(id==30){
+            constexpr int count=Presentation::LivingSkies::sunset_ocean+1;
+            changed.skies.sea=Presentation::LivingSkies::Sea((int(settings.skies.sea)+direction+count)%count);
+            change(changed);return;
+        }
         if(id>=25 && id<=29){changed.flight_effects^=1u<<(id-25);change(changed);return;}
         if(id>=18 && id<=24){
             if(id==18)changed.detailed_horizon=!settings.detailed_horizon;

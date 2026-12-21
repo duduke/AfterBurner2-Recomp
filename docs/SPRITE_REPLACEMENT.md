@@ -431,29 +431,46 @@ object owner and palette before applying shadow art.
 
 ## Living Skies
 
-In Preview 13 development builds, open **Settings → Graphics → Living Skies**.
+Open **Settings → Graphics → Living Skies**.
 Enable **Rolling Horizon** here or select HD Complete. Both menus share
 the same horizon switch. The new layers start off. Try **Parallax Clouds**
 and **Distance Haze** with **Sunset** lighting first.
 
 | Setting | What changes |
 | --- | --- |
-| Parallax Clouds | Two drifting cloud layers at different heights and speeds above the existing distant cloud bank |
+| Parallax Clouds | Two drifting cloud layers at different heights and speeds above the distant cloud bank, with drifting shadows on water |
 | Distance Haze | A band of light that fades with distance from the rolling horizon |
 | Thunderstorm | Darker skies and a slow glow inside the clouds. Weather is visual only. |
-| Water Ripples | Add wind-driven ripples to the moving sea |
+| Water Ripples | Wind-driven ripples and long streaks on the moving sea |
 | Reflections | A broken streak of light across the water. Its color follows the lighting choice. |
 | Lighting | Original palette, Sunset or Night for the horizon and environment |
+| Sea Conditions | By Stage or a fixed ocean style for all water scenes |
+
+**By Stage** uses the current stage number, including in Practice. The
+styles only appear where the renderer detects sea. To compare all four,
+fly Stage 1 and change **Sea Conditions** from the pause menu.
+
+| Stages | Sea Conditions | Appearance |
+| --- | --- | --- |
+| 1–4 | Tropical Coast | Turquoise shallows and scattered foam |
+| 5–13 | Calm Pacific | Deep blue water, gentle swells and fewer whitecaps |
+| 14–22 | Rough Seas | Darker water with larger breaking waves |
+| 23 | Sunset Ocean | Dark blue water and warm glints with Reflections enabled |
+
+For a matching sky, select **Sunset** under **Lighting**. Night lighting
+takes precedence over the warm reflection color.
 
 With **Scenery** and **Rolling Horizon** enabled, stock flight scenes with a
 blue sea and a visible horizon use one continuous water surface. Broad
 swells, short waves and patches of navy and turquoise water move toward
 you at the aircraft’s speed and spread outward as they pass. Whitecaps
 form on steep crests and fade into the distance. **Water Ripples** adds
-wind motion. **Reflections** makes light shimmer on passing waves even
+wind motion and streaks. **Reflections** makes light shimmer on passing waves even
 when wind motion is off. Both switches work independently.
 The horizon blends the sky and surface colors across a narrow strip as the
-view rolls. Without a usable horizon, the renderer keeps the wave sprites.
+view rolls. Where water meets sand, the original wave footprints define
+a strip of animated surf. Without a usable horizon, the renderer keeps
+the wave sprites.
 
 Cloud layers need the optional cloud map. Turning off Rolling Horizon keeps your choices for next
 time. Keyed custom skies keep their authored backgrounds. Water detection

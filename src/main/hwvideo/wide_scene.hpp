@@ -362,7 +362,7 @@ private:
                     shadow_masks[slot]=shadow_art->find(id.owner,id.frame,words);
             }
         }
-        environment.artwork(horizon_detail?environment_art:nullptr,surface_art?skies:LivingSkies{});
+        environment.artwork(horizon_detail?environment_art:nullptr,surface_art?skies.for_stage(c.stage):LivingSkies{});
         if(horizon_detail || grounded_shadows)
             environment.prepare(ground,assets,bank,sprite_rom,anchors,c.top,c.bottom,w,-int(margin),
                 uint8_t(c.roll),horizon_detail,grounded_shadows,[&](unsigned slot){
@@ -370,19 +370,22 @@ private:
                 },shadow_masks,shadow_source);
         if(surface_art)environment.begin_surface(colors[0xe8d],colors[0xe8e],ocean_travel.offset());
         if(hd_enemies && surface_art){
-            for(int index:enemy_slots){
+            for(unsigned slot=0;slot<enemy_slots.size();++slot){
+                const int index=enemy_slots[slot];
                 if(index<0)continue;
                 auto& patch=enemy_draws[index];
                 if(patch.root_frame_address<0x15f60 || patch.root_frame_address>0x16140)continue;
                 // Retain the original descriptor and ownership mask to
                 // suppress arcade pixels, including partial raster clips.
-                patch.sea_surface=environment.enable_sea();
+                const auto anchor=anchors.empty()?std::span<const int>{}:std::span<const int>(anchors).subspan(slot,1);
+                patch.sea_surface=environment.enable_sea(bank.subspan(slot*16,16),sprite_rom,assets,anchor);
                 if(patch.sea_surface || !(skies.layers&(LivingSkies::waves|LivingSkies::reflections)))continue;
                 patch.row_tint_offset=enemy_row_tints.size();
                 const int center=patch.x+int(patch.width)/2;
                 for(unsigned y=patch.top;y<=patch.bottom;++y)
                     enemy_row_tints.push_back(environment.wave_tint(center,int(y),last_frame));
             }
+            environment.finish_shore();
         }
         decode(bank,sprite_rom,c.top,c.bottom,assets,[&](int x,unsigned y,uint16_t word,Effect kind,unsigned slot){
             const unsigned i=y*w+unsigned(x+int(margin));

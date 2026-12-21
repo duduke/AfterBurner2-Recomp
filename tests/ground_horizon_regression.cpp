@@ -62,6 +62,30 @@ int main()try {
     require(sparkle>20 && sparkle<160,"Glints lost local movement or spread across the sea");
     require(foam>5 && foam<900 && teal>50 && navy>50,"Whitecaps or ocean color variation lost");
 
+    const auto difference=[](uint32_t a,uint32_t b){
+        return std::abs(int(a&255)-int(b&255));
+    };
+    require(Sky{}.for_stage(0).sea==Sky::tropical && Sky{}.for_stage(6).sea==Sky::pacific &&
+        Sky{}.for_stage(21).sea==Sky::rough && Sky{}.for_stage(22).sea==Sky::sunset_ocean,
+        "Stage sea selection changed");
+    int calm_foam=0,rough_foam=0,cloud_motion=0;
+    for(int x=-160;x<160;++x){
+        const Sky clouds_only{Sky::clouds};
+        cloud_motion+=ocean(clouds_only,0,x)!=ocean(clouds_only,512,x);
+        for(auto mode:{Sky::pacific,Sky::tropical,Sky::rough,Sky::sunset_ocean}){
+            const Sky sea{Sky::clouds|Sky::waves|Sky::reflections|Sky::haze,Sky::original,mode};
+            require(sea.for_stage(0)==sea && sea.for_stage(22)==sea,"Stage overrode manual sea");
+            const auto at=[&](float y,unsigned frame,float offset){return sea.ocean(base,x,y,frame,0,offset);};
+            require(at(0,0,0)==at(0,371,120),"Detail leaked into distant haze");
+            require(at(100,0,0)==at(100,32768,0),"Sea animation clock seam");
+            require(difference(at(100,0,0),at(100,0,512))<=2,"Sea condition travel seam");
+            const bool white=((at(100,0,0)>>16)&255)>145;
+            if(mode==Sky::pacific)calm_foam+=white;
+            if(mode==Sky::rough)rough_foam+=white;
+        }
+    }
+    require(cloud_motion>50 && rough_foam>calm_foam,"Moving cloud shade or rough whitecaps lost");
+
     Presentation::OceanTravel travel,boost;
     travel.advance(2,448);
     boost.advance(1,672);
@@ -74,9 +98,6 @@ int main()try {
     require(travel.offset()==0,"Sea distance did not wrap");
     // Track a row of near-field crests forward at a constant world
     // coordinate. With ripples off they should move as a single surface.
-    const auto difference=[](uint32_t a,uint32_t b){
-        return std::abs(int(a&255)-int(b&255));
-    };
     const float depth=110,scale=90.f/(depth+42.f);
     const float next_scale=scale-boost.offset()/96.f;
     const float next_depth=90.f/next_scale-42.f;

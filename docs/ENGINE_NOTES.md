@@ -17669,6 +17669,17 @@ steepness and fades with distance. The reflection path follows the
 horizon while a separate moving slope sample selects the glints. Travel
 wraps at 512 texels and wind and glints repeat after 32,768 board frames.
 
+The Living Skies sea selector resolves once per clip from the zero-based
+stage position. A fixed choice overrides the stage without changing
+the sky lighting or the sea detection rules. Half-frequency depth samples
+repeat exactly over a travel cycle. Wind streaks share the projected
+forward motion. Parallax clouds and storms use a drifting low-frequency
+field to shade water and soften glints. A smooth distance fade blends
+the lit surface into the rim. Where the fill changes to sand in Stage 22,
+the renderer combines the wave footprints into a coverage map. A summed
+area table smooths the overlapping edges before shading the surf. These
+are presentation choices only.
+
 The pen 14 band is several pixels deep. Its center is useful for fitting
 orientation, but the visible boundary starts beside the narrower pen 13.
 The blend uses the pen 13 centroid and the unrounded normal. It leaves
