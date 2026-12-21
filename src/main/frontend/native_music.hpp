@@ -3,6 +3,8 @@
 #include "frontend/music_settings.hpp"
 #include "frontend/music_decoder.hpp"
 #include "frontend/audio_output.hpp"
+#include "frontend/flight_sound.hpp"
+#include "frontend/flight_mix.hpp"
 #include "engine/xboard_game.hpp"
 #include <condition_variable>
 #include <deque>
@@ -91,8 +93,8 @@ public:
         if(music==stage_music)return;
         stage_music=std::move(music);mapping_dirty=true;
     }
-    void restarted(){active=-1;active_file.reset();cursor=0;events.clear();playing=replacement=mapping_dirty=false;fade=1;music_gain=effects_gain=1;stop_preview();}
-    std::vector<int16_t> mix(std::vector<int16_t> original,std::vector<XBoardGame::AudioPresentation> chunks) {
+    void restarted(){reflections={};priority={};synth={};flight={};active=-1;active_file.reset();cursor=0;events.clear();playing=replacement=mapping_dirty=false;fade=1;music_gain=effects_gain=1;stop_preview();}
+    std::vector<int16_t> mix(std::vector<int16_t> original,std::vector<XBoardGame::AudioPresentation> chunks,ObjectAudio::Flight next={}) {
         poll();
         // Menu edits affect the current frontend source on resume, without
         // issuing a sound command or restarting the native sequencer.
@@ -107,8 +109,20 @@ public:
         // The positional pair already consists of the board's left and right
         // channels. Keep their full level in headphones before HRTF filtering.
         const float positional_pair_gain=output&&output->settings.profile==AudioProfile::headphones?1.f:.707106781f;
+        const bool spatial=output&&output->settings.profile!=AudioProfile::original;
+        const bool dynamic=spatial&&output->settings.dynamic_mix;
+        const bool alert=dynamic&&settings.effects>0&&ThreatMix::warning(flight);
+        if(!dynamic)priority={};
+        const auto space=spatial&&output->settings.acoustics?flight.space:ObjectAudio::Space::dry;
+        reflections[0].select(space,62500);
+        reflections[1].select(space,31250);
+        const bool enhanced=spatial&&
+            (output->settings.engine||output->settings.flybys||output->settings.missiles||output->settings.carrier);
+        const float rear_gain=output&&output->settings.profile==AudioProfile::headphones&&output->settings.quiet_rear?.5f:1.f;
+        if(!enhanced)synth={};
         size_t out=0;
         for(auto& chunk:chunks) {
+            duck.resize(chunk.music.size());
             std::vector<float> native_music_envelope;native_music_envelope.reserve(chunk.music.size());
             const bool raw_music=!chunk.spatial[0].music.empty();
             std::vector<float> effects_envelope;effects_envelope.reserve(chunk.music.size());
@@ -121,12 +135,14 @@ public:
                 // 10 ms frontend gain transition, independent of native clocks.
                 music_gain+=std::clamp(target_music-music_gain,-1.f/480,1.f/480);
                 effects_gain+=std::clamp(target_effects-effects_gain,-1.f/480,1.f/480);
-                effects_envelope.push_back(effects_gain);native_music_envelope.push_back(replacement?0:music_gain);
+                duck[i]=dynamic?priority.tick(alert):0;
+                const float spatial_music=music_gain*(1-.48f*duck[i]);
+                effects_envelope.push_back(effects_gain);native_music_envelope.push_back(replacement?0:spatial_music);
                 const bool identity=!replacement && music_gain==1 && effects_gain==1 && target_music==1 && target_effects==1;
                 for(unsigned ch=0;ch<2;++ch) {
                     float music=chunk.music[i][ch];
                     if(replacement)music=playing&&active_file?active_file->stereo[cursor+ch]*fade*replacement_gain:0;
-                    if(output)packet.streams[0].pcm.push_back(raw_music&&!replacement?0:XBoardSpeaker::pcm(std::clamp(music*music_gain,-1.f,1.f)));
+                    if(output)packet.streams[0].pcm.push_back(raw_music&&!replacement?0:XBoardSpeaker::pcm(std::clamp(music*spatial_music,-1.f,1.f)));
                     if(out<original.size() && !identity)original[out]=XBoardSpeaker::pcm(std::clamp(music*music_gain+chunk.effects[i][ch]*effects_gain,-1.f,1.f));
                     ++out;
                 }
@@ -136,26 +152,62 @@ public:
                 const unsigned rate=block.chip?31250:62500;const float chip_gain=block.chip?.35f:.15f;
                 for(size_t i=0;i<block.music.size();++i){const auto at=(block.first+i)*48000/rate;const size_t index=at<=chunk.first?0:std::min<size_t>(at-chunk.first,native_music_envelope.size()-1);
                     const float gain=native_music_envelope[index]*chip_gain/32768.f;auto& stream=packet.streams[11+block.chip];stream.rate=rate;stream.pcm.push_back(XBoardSpeaker::pcm(block.music[i].left*gain));stream.pcm.push_back(XBoardSpeaker::pcm(block.music[i].right*gain));}
+                const bool add=enhanced&&block.chip==1;
+                if(add){
+                    layer.resize(block.groups[2].size());
+                    for(size_t i=0;i<layer.size();++i){
+                        const auto at=(block.first+i)*48000/rate;
+                        const size_t index=at<=chunk.first?0:std::min<size_t>(at-chunk.first,duck.size()-1);
+                        layer[i].background=1-.62f*duck[index];
+                    }
+                    synth.render(flight,output->settings.engine,output->settings.flybys,layer,
+                                 output->settings.missiles,output->settings.doppler,output->settings.carrier);
+                }
                 for(unsigned d=0;d<block.objects.size();++d){auto& stream=packet.streams[13+block.chip*ObjectAudio::directions+d];stream.rate=rate;stream.channels=1;
                     for(size_t i=0;i<block.objects[d].size();++i){const auto at=(block.first+i)*48000/rate;
                         const size_t index=at<=chunk.first?0:std::min<size_t>(at-chunk.first,effects_envelope.size()-1);
-                        stream.pcm.push_back(XBoardSpeaker::pcm(block.objects[d][i]*effects_envelope[index]*chip_gain/32768.f));}
+                        const float native=block.objects[d][i]*effects_envelope[index]*chip_gain/32768.f;
+                        const float pass=add&&i<layer.size()?layer[i].pass[d]*effects_envelope[index]:0;
+                        stream.pcm.push_back(XBoardSpeaker::pcm(native+pass));}
                 }
                 for(unsigned g=0;g<3;++g)for(size_t i=0;i<block.groups[g].size();++i){
                     const auto at=(block.first+i)*48000/rate;
                     const size_t index=at<=chunk.first?0:std::min<size_t>(at-chunk.first,effects_envelope.size()-1);
                     const float gain=effects_envelope[index]*chip_gain/32768.f;const auto v=block.groups[g][i];
                     if(g==0){auto& stream=packet.streams[1+block.chip];stream.rate=rate;stream.pcm.push_back(XBoardSpeaker::pcm(v.left*gain));stream.pcm.push_back(XBoardSpeaker::pcm(v.right*gain));}
-                    else for(unsigned ch=0;ch<2;++ch){auto& stream=packet.streams[3+block.chip*4+(g-1)*2+ch];stream.rate=rate;stream.channels=1;
-                        stream.pcm.push_back(XBoardSpeaker::pcm((ch?v.right:v.left)*gain*positional_pair_gain));}
+                    else {
+                        std::array<float,2> wet{};
+                        if(g==2&&space!=ObjectAudio::Space::dry){
+                            const auto front=i<block.groups[1].size()?block.groups[1][i]:XBoardPcm::Sample{};
+                            const float send=chip_gain/32768.f;
+                            const float engine=add?layer[i].engine:0;
+                            wet=reflections[block.chip].process((front.left+v.left)*send+engine,
+                                                               (front.right+v.right)*send+engine);
+                        }
+                        for(unsigned ch=0;ch<2;++ch){
+                            auto& stream=packet.streams[3+block.chip*4+(g-1)*2+ch];stream.rate=rate;stream.channels=1;
+                            const float engine=add&&g==2?layer[i].engine*effects_envelope[index]:0;
+                            const float echo=wet[ch]*effects_envelope[index]*(1-.62f*duck[index]);
+                            const float dry=(ch?v.right:v.left)*gain;
+                            stream.pcm.push_back(XBoardSpeaker::pcm((dry+engine+echo)*positional_pair_gain*(g==2?rear_gain:1.f)));
+                        }
+                    }
                 }
             }
         }
+        // A completed game frame can only steer subsequent audio.
+        flight=spatial?next:ObjectAudio::Flight{};
         if(!original.empty() && out!=original.size())throw std::runtime_error("presentation audio frontier mismatch");
         if(output){packet.original=original;output->submit(std::move(packet));}
         return original;
     }
 private:
+    ThreatMix priority;
+    std::array<FlightReflections,2> reflections;
+    std::vector<float> duck;
+    FlightSound synth;
+    ObjectAudio::Flight flight;
+    std::vector<FlightSound::Sample> layer;
     struct Entry{std::shared_ptr<const DecodedMusic> data;std::string error;bool done{};uint64_t used{};std::filesystem::file_time_type stamp{};};
     std::string config;std::filesystem::path folder;
     std::mutex mutex;std::condition_variable wake;std::deque<std::string> jobs;std::map<std::string,Entry> cache;

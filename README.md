@@ -96,7 +96,7 @@ the measured VMs do not sustain arcade speed. See the
 | [Stage editor](docs/CUSTOM_STAGES.md#stage-editor) | Choose **Custom Stage → Stage Editor** on desktop. Edit a timeline, paint scenery, save JSON and press F5 in-game to reload. |
 | Custom missions | [Six single missions and a campaign](docs/CUSTOM_STAGES.md#custom-missions-and-campaign) with briefings, retries, medals and local bests. Open **Custom Stage → Missions and Campaign**. |
 | Custom stages | [Custom stages](docs/CUSTOM_STAGES.md) compiled onto the real engine, loaded from a `.json`, a folder or a `.zip` through the menu or `--custom-stage`. Add extra asset folders/ZIPs when loading for external sky backdrops, image layers, replacement sprites and WAV/FLAC music; F5 reloads edits from disk. See the [bundled stage completion status](docs/CUSTOM_STAGES.md#bundled-stages-by-completion-status). |
-| Interactive rearm | Fly the airbase landings and tanker hook-ups instead of watching them (Settings → Arcade Settings → Interactive Rearm): steer against crosswind on an instrument approach, flare, and hold position under the boom while missiles transfer. Example stages add a carrier landing with bolters and LEVIATHAN, a flying-carrier boss ([details](docs/CUSTOM_STAGES.md#5-interactive-rearm-carrier-landings-and-bosses)) |
+| Interactive rearm | Choose Interactive Tanker Refueling, Interactive Runway Landing and Interactive Carrier Landing independently in Settings → Arcade Settings. Example stages add a carrier landing with bolters and LEVIATHAN, a flying-carrier boss ([details](docs/CUSTOM_STAGES.md#5-interactive-rearm-carrier-landings-and-bosses)) |
 | Widescreen | Experimental 16:9 (398×224) and 16:10 (358×224) viewports: additional road/tiles, recovered hidden sprites and retained side scenery, world explosions, hit effects, player/enemy missile smoke and player damage emissions with live roll projection; extended horizon and takeoff wave field; dynamic presentation lists recover requests dropped by native queue/depth limits; centered HUD and existing effects; Original remains the default. Current builds also offer experimental 21:9 (522×224) |
 | Arcade Plus | [Time Attack, Survival and local replay playback](docs/ARCADE_PLUS.md) from the start screen or **Change Mode**. |
 | Living Skies | [Optional clouds, haze, storm lighting, ripples and reflections](docs/SPRITE_REPLACEMENT.md#living-skies) under **Settings → Graphics → Living Skies**. Choose Original, Sunset or Night lighting. HD Complete also supports engine heat, smoke trails, wing condensation, explosion light and camera vibration. |
@@ -305,13 +305,25 @@ replacement baseline. Original at 100% preserves exact native PCM. See
 [music behavior and coverage](docs/MUSIC_REPLACEMENT_PLAN.md) and
 [Sega Saturn (SEGA AGES) track naming](docs/MUSIC_REPLACEMENT_PLAN.md#sega-saturn-sega-ages-soundtrack-tracklist).
 
-For optional spatial playback, open **Settings → Audio → Output Setup** and choose
-Headphones HRTF, 2.1 Speakers or 5.1 Speakers. Interpolation lists the resamplers
+Open **Settings → Audio → Output Setup → Preset**. Arcade keeps original SDL
+stereo. Enhanced Stereo adds flight effects and lowers background audio during
+missile threats. Headphones adds HRTF and environmental reflections. Cinematic
+plays the reflections in stereo. Custom recalls your manual mix, including the
+optional 5.1 speaker profile. Interpolation lists the resamplers
 supported by OpenAL Soft. Speaker Test plays front-left, front-right, rear-left,
 rear-right. HRTF/actual output status appears below the options; unsupported
 output falls back explicitly. 2.1 uses your speakers/receiver's bass management;
 5.1 needs a configured surround device. Passing sounds and several sequence cues
 still use direct stereo pending classification; music uses direct stereo by design.
+Preview 16 adds [flight sound controls](docs/SPATIAL_AUDIO_PLAN.md#preview-16-flight-sound)
+for acoustics, dynamic mixing, engine, flybys, missiles, Doppler and blast distance.
+Enable Enemy Flybys or Missile Approach to hear Doppler. Headphones also offer
+a reduced rear level. Original SDL remains the default.
+For a [carrier approach](docs/CUSTOM_STAGES.md#carrier-approach-instruments),
+enable **Settings → Arcade Settings → Interactive Carrier Landing** and fly Practice
+Stage 23. The automatic finale is the default. Carrier Recovery always uses
+interactive controls. Carrier Approach in Audio Output Setup controls the
+approach, touchdown and rollout sound separately.
 Physical headphone localization and speaker-channel checks on Windows, Linux and
 macOS remain open.
 

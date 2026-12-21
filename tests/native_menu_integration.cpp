@@ -665,6 +665,21 @@ int main(int argc,char** argv) try {
         menu.key(SDLK_RETURN);require(menu.settings.lives==3,"Ship Increase Enter failed");
         const auto accepted=menu.settings;menu.apply=[](const auto&){return false;};menu.key(SDLK_RIGHT);
         require(menu.settings==accepted,"rejected Ship Increase changed saved switches");menu.apply={};menu.notice.clear();
+        require(accepted.interactive_tanker && accepted.interactive_runway && !accepted.interactive_carrier,
+                "unexpected interactive defaults");
+        using Settings=Frontend::Settings;
+        const auto check_switch=[&](const char* label,bool Settings::*field){
+            select(menu,label);
+            auto expected=accepted;
+            expected.*field=!(expected.*field);
+            menu.key(SDLK_RETURN);
+            require(menu.settings==expected,"interactive toggle changed another setting");
+            menu.key(SDLK_LEFT);
+            require(menu.settings==accepted,"interactive toggle did not restore settings");
+        };
+        check_switch("INTERACTIVE TANKER REFUELING",&Settings::interactive_tanker);
+        check_switch("INTERACTIVE RUNWAY LANDING",&Settings::interactive_runway);
+        check_switch("INTERACTIVE CARRIER LANDING",&Settings::interactive_carrier);
         menu.draw();auto* image=SDL_RenderReadPixels(renderer,nullptr);require(image,"DIP menu readback failed");
         require(SDL_SaveBMP(image,"build/oracle/dip-menu.bmp"),"DIP image save failed");SDL_DestroySurface(image);
         require(game.info().number==before.number && game.info().time_ns==before.time_ns && game.dip_switches()==std::array<uint8_t,3>{255,255,221},"pending DIP edit changed active board");
@@ -769,11 +784,19 @@ int main(int argc,char** argv) try {
         const auto output_config=(folder/"menu-output.cfg").string();std::filesystem::remove(output_config);
         Frontend::AudioOutput output(output_config);menu.audio=&output;music.output=&output;output.pause(true);
         enter(menu,"OUTPUT SETUP"); // Output page.
+        menu.key(SDLK_RIGHT);require(output.settings.preset()==Frontend::AudioPreset::stereo,"enhanced stereo preset");
+        menu.key(SDLK_LEFT);require(output.settings.preset()==Frontend::AudioPreset::arcade,"arcade preset");
+        menu.key(SDLK_DOWN);
         menu.key(SDLK_RIGHT);require(output.settings.profile==Frontend::AudioProfile::headphones,"headphones profile menu failed");
         require(Frontend::load_output_settings(output_config)==output.settings,"output profile not persisted");
         menu.key(SDLK_DOWN);menu.key(SDLK_DOWN);menu.key(SDLK_DOWN);menu.key(SDLK_RETURN); // finite speaker test
         menu.draw();image=SDL_RenderReadPixels(renderer,nullptr);require(image,"Audio Output menu readback failed");
         require(SDL_SaveBMP(image,"build/oracle/audio-output-menu.bmp"),"Audio Output menu image save failed");SDL_DestroySurface(image);
+        for(int i=0;i<9;++i){menu.key(SDLK_DOWN);menu.key(SDLK_RIGHT);}
+        require(output.settings.carrier&&output.settings.acoustics&&output.settings.dynamic_mix&&output.settings.preset()==Frontend::AudioPreset::custom,"custom mix controls");
+        require(output.settings.missiles&&output.settings.doppler&&output.settings.explosion_distance,"combat audio controls");
+        require(output.settings.engine&&output.settings.flybys&&output.settings.quiet_rear,"flight audio controls");
+        require(Frontend::load_output_settings(output_config)==output.settings,"flight mix not saved");
         menu.key(SDLK_ESCAPE); // clears test and returns to Audio/Output.
         enter(menu,"MUSIC TRACKS");menu.key(SDLK_SPACE);
         require(music.previewing(),"selected-backend preview did not start");music.update_preview();menu.key(SDLK_SPACE);require(!music.previewing(),"selected-backend preview did not stop");

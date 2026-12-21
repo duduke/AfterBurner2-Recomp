@@ -48,7 +48,9 @@ enum class Grade : uint8_t { none, perfect, good, rough, bolter, crash, full, pa
 struct Hud {
     Kind kind{Kind::none};
     Phase phase{Phase::idle};
-    bool carrier{};
+    bool carrier{},finale{};
+    float closure{},drift{};
+    unsigned wire{};
     // Landing guidance, all normalised to -1..1 (positive = right / high).
     float localizer{}, glideslope{}, wind{};
     float airspeed{}, airspeed_low{}, airspeed_high{};
@@ -83,7 +85,7 @@ struct Hud {
 
 class Controller {
 public:
-    bool enabled = true;
+    bool tanker_enabled=true, runway_enabled=true, carrier_enabled=false;
     bool carrier = false; // carrier landing rules for the current run
 
     static constexpr double dt = 1.0 / 60.0;
@@ -116,14 +118,22 @@ public:
     void sync(MainBus::Memory& memory, const Roms& rom, const GameControls& input) {
         ++frame_;
         hud_.frame = frame_;
-        if (!enabled) {
+        if (!tanker_enabled && !runway_enabled && !carrier_enabled) {
             if (kind_ != Kind::none) reset();
             return;
         }
         uint32_t handler = 0;
         const uint32_t record = find(memory, handler);
-        const Kind now = handler == 0x16236u ? Kind::refuel :
-                         (handler == 0x111beu || handler == 0x1122eu) ? Kind::landing : Kind::none;
+        if(carrier_enabled && (handler==0x11e3e||handler==0x11f16)){
+            if(!hud_.finale||record_!=record)begin(Kind::landing,record);
+            finale(memory,handler,clean(input));
+            age_result();
+            return;
+        }
+        Kind now = Kind::none;
+        if (tanker_enabled && handler == 0x16236u) now = Kind::refuel;
+        if ((carrier ? carrier_enabled : runway_enabled) &&
+            (handler == 0x111beu || handler == 0x1122eu)) now = Kind::landing;
         if (now != Kind::none && (now != kind_ || record != record_)) begin(now, record);
         if (now == Kind::none) {
             if (kind_ != Kind::none) finish(memory);
@@ -203,6 +213,10 @@ private:
             const uint32_t p = pool_begin + i * 64u;
             if (!(peek8(m, p) & 0x80u)) continue;
             const uint32_t h = peek32(m, p + 16u);
+            if(i&&(h==0x11e3e||h==0x11f16)){
+                const auto mode=peek16(m,0x29c09c);
+                if(mode>=16&&mode<=18&&!(peek16(m,p+24)&0x4000)){handler=h;return p;}
+            }
             if (h == 0x111beu || h == 0x1122eu || h == 0x16236u) { handler = h; return p; }
         }
         return 0;
@@ -283,6 +297,52 @@ private:
         hud_.result_age = 0;
     }
 
+    // Optional final approach. The arcade controller owns its timeline and
+    // ending. All steering, vertical error and grading here are presentation
+    // state. In particular a missed approach never writes a collision.
+    void finale(const MainBus::Memory& m,uint32_t handler,const Input& in){
+        auto& h=hud_;
+        h.finale=h.carrier=true;
+        const int gap=int16_t(peek16(m,record_-64+36))-int16_t(peek16(m,record_+36));
+        h.closure=std::clamp(1.f-gap/5600.f,0.f,1.f);
+        const bool contact=handler==0x11f16&&(peek16(m,record_+24)&0x8000);
+        h.phase=contact?Phase::rollout:Phase::final_approach;
+        h.airspeed_low=126;h.airspeed_high=146;
+        h.wind=float(wind_);
+        if(!contact){
+            t_+=dt;
+            const double stick=in.x*(.65+.35*std::abs(in.x));
+            lat_vel_+=(stick*steer_accel-steer_damping*lat_vel_)*dt;
+            const double drift=lat_vel_+wind_*12+gust(t_,6);
+            lat_=std::clamp(lat_+drift*dt,-48.,48.);
+            glide_=std::clamp(glide_+(-in.y*.84+glide_drift_*.65+gust2(t_,.12))*dt,-1.6,1.6);
+            airspeed_+=(140+34*in.throttle-airspeed_)*dt;
+            h.drift=float(drift/20.);
+            h.prompt="CARRIER FINAL";
+            h.detail=std::abs(lat_)>8?(lat_>0?"STEER LEFT":"STEER RIGHT"):
+                airspeed_>146?"THROTTLE BACK":airspeed_<126?"ADD POWER":
+                glide_>.25?"PUSH DOWN":glide_<-.25?"PULL BACK":"HOLD STEADY";
+        }else{
+            if(!touched_){
+                touched_=true;
+                const int wire=int(std::lround(3+glide_*2.5));
+                if(std::abs(lat_)>20||wire<1||wire>4||airspeed_>146)
+                    decide(Grade::bolter,"MISSED TRAP",std::abs(lat_)>20?"OFF CENTER":airspeed_>146?"TOO FAST":"OFF GLIDE PATH");
+                else{
+                    h.wire=unsigned(wire);
+                    const bool clean=std::abs(lat_)<=10&&airspeed_>=126;
+                    const auto grade=clean?(wire==3?Grade::perfect:Grade::good):Grade::rough;
+                    static const char* wires[]={"","1 WIRE","2 WIRE","3 WIRE","4 WIRE"};
+                    decide(grade,grade==Grade::perfect?"PERFECT TRAP":clean?"GOOD TRAP":"ROUGH TRAP",wires[wire]);
+                }
+            }
+            lat_*=.961;glide_*=.94;h.drift=0;
+        }
+        h.airspeed=float(airspeed_);
+        h.localizer=float(lat_/20);
+        h.glideslope=float(glide_);
+    }
+
     // ---------------------------------------------------------------- landing
     void landing(MainBus::Memory& m, const Roms& rom, uint32_t handler, const Input& in) {
         t_ += dt;
@@ -338,7 +398,11 @@ private:
         }
         const double lane = carrier_rules ? 20.0 : 34.0;
         hud_.localizer = float(std::clamp(lat_ / lane, -1.5, 1.5));
-        if (carrier_rules) carrier_deck(m, p, state, airborne);
+        if (carrier_rules) {
+            carrier_deck(m,p,state,airborne);
+            hud_.closure=float(std::clamp(1-(wire_first-plane_ahead-hud_.deck.along)/460.,0.,1.));
+            hud_.drift=float((lat_vel_+wind_*16+gust(t_,10))/lane);
+        }
 
         if (state == 0u) {
             hud_.phase = Phase::final_approach;
@@ -580,6 +644,7 @@ private:
             decide(Grade::bolter, "BOLTER", "MISSED THE WIRES - NO REARM");
         } else if (c) {
             const int wire = std::clamp(int((touch_along() - wire_first) / wire_spacing + 1.5), 1, 4);
+            hud_.wire=unsigned(wire);
             static const char* names[] = {"", "TRAPPED ON THE 1 WIRE", "TRAPPED ON THE 2 WIRE", "TRAPPED ON THE 3 WIRE", "TRAPPED ON THE 4 WIRE"};
             unsigned issues = 0;
             issues += wire != 3;

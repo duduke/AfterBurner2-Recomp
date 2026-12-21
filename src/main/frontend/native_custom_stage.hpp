@@ -381,6 +381,39 @@ private:
             }
         }
 
+        // Project lamps and wires from the same deck coordinates as touchdown.
+        // Subpixel coverage keeps distant lights stable during lateral corrections.
+        auto lamp=[&](double along,double side,uint32_t tint,double level){
+            const double z=along-d.along;
+            if(z<4)return;
+            const double sx=cx+(side-d.lateral)*f/z,sy=horizon+f*hd/z;
+            const double radius=std::clamp(75./z,.9,3.5);
+            for(int y=std::max(0,int(sy-radius-1));y<std::min(int(height),int(sy+radius+2));++y)
+                for(int x=std::max(0,int(sx-radius-1));x<std::min(int(width),int(sx+radius+2));++x){
+                    const double k=std::clamp(1.25-std::hypot(x+.5-sx,y+.5-sy)/radius,0.,1.);
+                    auto& pixel=px[size_t(y)*width+x];
+                    pixel=mix(pixel,tint,k*level);
+                }
+        };
+        for(unsigned i=0;i<4;++i){
+            const double z=d.wire_first+i*d.wire_spacing-d.along;
+            if(z<4)continue;
+            const int y=int(horizon+f*hd/z);
+            if(y<0||y>=int(height))continue;
+            const int start=int(cx+(-15-d.lateral)*f/z),end=int(cx+(15-d.lateral)*f/z);
+            for(int x=std::max(0,start);x<std::min(int(width),end);++x){
+                auto& pixel=px[size_t(y)*width+x];
+                pixel=mix(pixel,0xff101724,std::clamp(60/z,0.,.85));
+            }
+            for(int side:{-1,1})lamp(d.wire_first+i*d.wire_spacing,side*15,
+                                      i==2?0xff63ffad:0xffffb742,1.);
+        }
+        for(int side:{-1,1}){
+            for(int i=0;i<=14;++i)lamp(i*19.,side*19.,i?0xffb3efff:0xff53ff9c,.9);
+            for(int i=0;i<5;++i)lamp(0,side*(21+i*2.),0xffff4a35,1.);
+        }
+        for(int i=0;i<12;++i)lamp(75+i*17.,0,0xffffe4a7,.72);
+
         // Wake disturbance after liftoff: churned spray spots under the plane.
         for (const auto& w : d.wake) {
             const double z = w.along - d.along;

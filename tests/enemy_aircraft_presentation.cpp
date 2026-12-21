@@ -277,6 +277,24 @@ void check_rearm(SDL_Renderer* renderer,SDL_Surface* screen,const Roms& rom,
         }
         if(!tanker){
             constexpr unsigned frame=0x19c70;
+            // The centered HD strip must move under the native smoke mask.
+            {
+                auto words=descriptor(rom,frame,false,false,false,false,rearm_palette(frame));
+                auto deck=catalog.match(words,0,223,INT32_MIN,pack.supported_art(),
+                    Presentation::SpriteOwner::object,frame).value();
+                deck.x=deck.mask_x=40;deck.y=deck.top=50;deck.bottom=167;
+                deck.width=deck.mask_width=240;deck.height=118;
+                std::vector<uint8_t> mask(240*118,1);
+                for(int y=62;y<72;++y)for(int x=117;x<123;++x)mask[y*240+x]=0;
+                require(SDL_SetRenderScale(renderer,2,2)&&SDL_SetRenderDrawColor(renderer,0,0,0,255)
+                    &&SDL_RenderClear(renderer),SDL_GetError());
+                pack.draw({{&deck,1},mask},320,0,0,nullptr,nullptr,{1,0},30);
+                require(SDL_FlushRenderer(renderer),SDL_GetError());
+                const auto* row=reinterpret_cast<const uint32_t*>(
+                    static_cast<const uint8_t*>(screen->pixels)+234*screen->pitch);
+                require(!(row[320]&0xffffff) && (row[380]&0xffffff) && (row[300]&0xffffff),
+                    "carrier alignment moved the native smoke cutout");
+            }
             constexpr int left=-196,anchor=-60;
             constexpr unsigned zoom=173;
             auto words=descriptor(rom,frame,false,false,false,false,rearm_palette(frame));

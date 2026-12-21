@@ -71,8 +71,36 @@ inline constexpr std::array<std::array<float,3>,4> cockpit_positions{{{-.5f,0,-.
 // The Deluxe manual labels a rear speaker and lists a roof speaker. Headphones
 // present a raised rear image; conventional 5.1 channels stay at ear height.
 inline constexpr float headphone_rear_elevation=.5f;
-struct OutputSettings {
-    AudioProfile profile{};std::string device,resampler;
+enum class AudioPreset { arcade, stereo, headphones, cinematic, custom };
+inline constexpr const char* audio_presets[]{"ARCADE","ENHANCED STEREO","HEADPHONES","CINEMATIC","CUSTOM"};
+struct AudioMix {
+    AudioProfile profile{};
+    bool engine{},flybys{},quiet_rear{},missiles{},doppler{},explosion_distance{},acoustics{},dynamic_mix{},carrier{};
+    bool operator==(const AudioMix&)const=default;
+};
+inline constexpr AudioMix named_mix(AudioPreset preset){
+    if(preset==AudioPreset::arcade)return {};
+    AudioMix mix;
+    const bool headphones=preset==AudioPreset::headphones;
+    mix.profile=headphones?AudioProfile::headphones:AudioProfile::speakers21;
+    mix.engine=mix.flybys=mix.missiles=mix.doppler=mix.explosion_distance=mix.dynamic_mix=mix.carrier=true;
+    mix.quiet_rear=headphones;
+    mix.acoustics=headphones||preset==AudioPreset::cinematic;
+    return mix;
+}
+struct OutputSettings : AudioMix {
+    std::string device,resampler;
+    AudioMix custom{AudioProfile::speakers21};
+    AudioPreset selection{};
+    AudioPreset preset()const{
+        return selection!=AudioPreset::custom&&named_mix(selection)==static_cast<const AudioMix&>(*this)
+            ?selection:AudioPreset::custom;
+    }
+    void select(AudioPreset next){
+        if(preset()==AudioPreset::custom)custom=*this;
+        static_cast<AudioMix&>(*this)=next==AudioPreset::custom?custom:named_mix(next);
+        selection=next;
+    }
     bool operator==(const OutputSettings&)const=default;
 };
 inline OutputSettings load_output_settings(const std::string& path){
@@ -80,13 +108,34 @@ inline OutputSettings load_output_settings(const std::string& path){
     if(!std::getline(in,line)||line!="AB2OUTPUT1")return s;
     while(std::getline(in,line)){
         for(int i=0;i<4;++i)if(line=="profile="+std::to_string(i))s.profile=AudioProfile(i);
+        for(int i=0;i<5;++i)if(line=="preset="+std::to_string(i))s.selection=AudioPreset(i);
+        if(line=="carrier=1")s.carrier=true;
+        if(line=="acoustics=1")s.acoustics=true;
+        if(line=="dynamic_mix=1")s.dynamic_mix=true;
+        if(line.starts_with("custom=")&&(line.size()==16||line.size()==17)&&line[7]>='0'&&line[7]<='3'
+           &&line.find_first_not_of("01",8)==std::string::npos){
+            s.custom={AudioProfile(line[7]-'0'),line[8]=='1',line[9]=='1',line[10]=='1',line[11]=='1',
+                      line[12]=='1',line[13]=='1',line[14]=='1',line[15]=='1',line.size()==17&&line[16]=='1'};
+        }
+        if(line=="engine=1")s.engine=true;
+        if(line=="flybys=1")s.flybys=true;
+        if(line=="missiles=1")s.missiles=true;
+        if(line=="doppler=1")s.doppler=true;
+        if(line=="explosion_distance=1")s.explosion_distance=true;
+        if(line=="quiet_rear=1")s.quiet_rear=true;
         if(line.starts_with("device="))s.device=line.substr(7);
         if(line.starts_with("resampler="))s.resampler=line.substr(10);
     }return s;
 }
 inline bool save_output_settings(const std::string& path,const OutputSettings& s){
     if(path.empty()||unsigned(s.profile)>3||s.device.find_first_of("\r\n")!=std::string::npos||s.resampler.find_first_of("\r\n")!=std::string::npos)return false;
-    std::ofstream out(path+".tmp");out<<"AB2OUTPUT1\nprofile="<<int(s.profile)<<"\ndevice="<<s.device<<"\nresampler="<<s.resampler<<'\n';out.close();
+    const auto& saved=s.custom;
+    std::ofstream out(path+".tmp");out<<"AB2OUTPUT1\nprofile="<<int(s.profile)<<"\ndevice="<<s.device<<"\nresampler="<<s.resampler
+        <<"\nengine="<<s.engine<<"\nflybys="<<s.flybys<<"\nquiet_rear="<<s.quiet_rear
+        <<"\nmissiles="<<s.missiles<<"\ndoppler="<<s.doppler<<"\nexplosion_distance="<<s.explosion_distance
+        <<"\nacoustics="<<s.acoustics<<"\ndynamic_mix="<<s.dynamic_mix<<"\ncarrier="<<s.carrier<<"\npreset="<<int(s.selection)
+        <<"\ncustom="<<int(saved.profile)<<saved.engine<<saved.flybys<<saved.quiet_rear<<saved.missiles
+        <<saved.doppler<<saved.explosion_distance<<saved.acoustics<<saved.dynamic_mix<<saved.carrier<<'\n';out.close();
     std::error_code ec;if(out)std::filesystem::rename(path+".tmp",path,ec);
     if(!out||ec){std::remove((path+".tmp").c_str());return false;}
     return true;
@@ -150,7 +199,19 @@ public:
         settings=std::move(s);save_output_settings(path,settings);
         {std::lock_guard lock(mutex);desired=settings;reconfigure=true;previewing=false;packets.clear();clear_requested=true;test_requested=false;}wake.notify_all();
     }
-    void cycle_profile(int delta){auto s=settings;s.profile=AudioProfile((int(s.profile)+4+delta)%4);configure(s);}
+    // Mix-only changes do not require a device restart.
+    void cycle_preset(int delta){
+        auto s=settings;
+        s.select(AudioPreset((int(s.preset())+5+delta)%5));
+        if(s.profile!=settings.profile)configure(s);
+        else {settings=s;save_output_settings(path,settings);}
+    }
+    void toggle_layer(bool AudioMix::*field){
+        settings.selection=AudioPreset::custom;
+        settings.*field=!(settings.*field);
+        save_output_settings(path,settings);
+    }
+    void cycle_profile(int delta){auto s=settings;s.selection=AudioPreset::custom;s.profile=AudioProfile((int(s.profile)+4+delta)%4);configure(s);}
     void cycle_device(int delta){auto list=status().devices;cycle(settings.device,list,delta);configure(settings);}
     void cycle_resampler(int delta){auto list=status().resamplers;cycle(settings.resampler,list,delta);configure(settings);}
     void pause(bool value){ {std::lock_guard lock(mutex);paused=value;}wake.notify_all();}

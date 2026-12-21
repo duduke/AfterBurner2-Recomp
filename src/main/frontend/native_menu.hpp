@@ -242,7 +242,9 @@ public:
             if(row.id==0)changed.lives^=1;
             if(row.id==1)changed.difficulty=(changed.difficulty+(direction<0?3:1))%4;
             if(row.id==2)changed.lives^=2;
-            if(row.id==3)changed.interactive_rearm=!changed.interactive_rearm;
+            if(row.id==3)changed.interactive_tanker=!changed.interactive_tanker;
+            if(row.id==4)changed.interactive_runway=!changed.interactive_runway;
+            if(row.id==5)changed.interactive_carrier=!changed.interactive_carrier;
             change(changed);
         } else if(current==Page::practice){
             practice_stage=(practice_stage-1+practice_stages+direction)%practice_stages+1;
@@ -277,10 +279,20 @@ public:
             else if(enter && row.id==7 && import_music)import_music();
             else if(enter){if(current==Page::music)music->originals();else {music->settings.track_volume.fill(100);music->track_volume(0,0);}}
         } else if(current==Page::output){
+            if(row.id==10)audio->cycle_preset(direction);
+            if(row.id==11)audio->toggle_layer(&OutputSettings::acoustics);
+            if(row.id==13)audio->toggle_layer(&OutputSettings::carrier);
+            if(row.id==12)audio->toggle_layer(&OutputSettings::dynamic_mix);
             if(row.id==0)audio->cycle_profile(direction);
             if(row.id==1)audio->cycle_device(direction);
             if(row.id==2)audio->cycle_resampler(direction);
             if(enter && row.id==3)audio->speaker_test();
+            if(row.id==4)audio->toggle_layer(&OutputSettings::engine);
+            if(row.id==5)audio->toggle_layer(&OutputSettings::flybys);
+            if(row.id==6)audio->toggle_layer(&OutputSettings::quiet_rear);
+            if(row.id==7)audio->toggle_layer(&OutputSettings::missiles);
+            if(row.id==8)audio->toggle_layer(&OutputSettings::doppler);
+            if(row.id==9)audio->toggle_layer(&OutputSettings::explosion_distance);
         }
         return Action::none;
     }
@@ -334,7 +346,7 @@ public:
             text(row.label,32,y,color);
             std::string value=row.value;
             std::transform(value.begin(),value.end(),value.begin(),[](unsigned char c){return std::toupper(c);});
-            text(value.substr(0,14),184,y,row.enabled?SDL_Color{54,184,255,255}:color);
+            text(value.substr(0,current==Page::output?15:14),current==Page::arcade?(row.id>=3?264:200):184,y,row.enabled?SDL_Color{54,184,255,255}:color);
             if(row.kind==Kind::page)text(">",296,y,color);
             if(i==selected)cursor(8,y);
         }
@@ -419,7 +431,7 @@ private:
         const auto previous=history.back();history.pop_back();current=previous.page;selected=previous.selected;scroll=previous.scroll;notice.clear();
         return Action::none;
     }
-    bool eight_rows()const{return current==Page::settings || current==Page::graphics || current==Page::skies;}
+    bool eight_rows()const{return current==Page::arcade || current==Page::settings || current==Page::graphics || current==Page::skies;}
     int capacity()const{return current==Page::root?6:eight_rows()?8:7;}
     float spacing()const{return current==Page::root?15.f:eight_rows()?16.f:17.f;}
     int first_row()const {
@@ -462,7 +474,7 @@ private:
         if(current==Page::custom_stage)return "LOAD A STAGE AND EXTRA ASSETS";
         if(current==Page::shuffle)return std::to_string(practice_stages-1)+" STAGES THEN FINALE";
         if(current==Page::modes)return "STARTING A MODE ENDS THIS RUN";
-        if(current==Page::arcade)return "CHANGES REQUIRE A RESTART";
+        if(current==Page::arcade)return "FIRST THREE REQUIRE RESTART";
         if(current==Page::root)return "CURRENT RUN IS PAUSED";
         return "SETTINGS / "+page_title();
     }
@@ -648,15 +660,31 @@ private:
             }
             back();break;
         case Page::output: {
+            setting(10,"PRESET",audio_presets[int(audio->settings.preset())],"CUSTOM RECALLS YOUR LAST MANUAL MIX");
             setting(0,"PROFILE",audio_profiles[int(audio->settings.profile)]);
             auto device=audio->settings.profile==AudioProfile::original?"SDL DEFAULT":audio->settings.device.empty()?"DEFAULT":audio->settings.device;
             if(device.starts_with("OpenAL Soft on "))device.erase(0,15);
             setting(1,"DEVICE",device);setting(2,"INTERPOLATION",audio->settings.profile==AudioProfile::original?"NATIVE":audio->settings.resampler.empty()?"DEFAULT":audio->settings.resampler);
-            setting(3,"SPEAKER TEST");back();break;
+            setting(3,"SPEAKER TEST");
+            if(audio->settings.profile!=AudioProfile::original){
+                setting(11,"ACOUSTICS",audio->settings.acoustics?"ON":"OFF","CANYON ECHOES AND SEA AND DECK REFLECTIONS");
+                setting(12,"DYNAMIC MIX",audio->settings.dynamic_mix?"ON":"OFF","LOWER BACKGROUND AUDIO FOR INCOMING THREATS");
+                setting(13,"CARRIER APPROACH",audio->settings.carrier?"ON":"OFF","DECK RUSH, TOUCHDOWN AND WHEEL RUMBLE");
+                setting(4,"F14 ENGINE",audio->settings.engine?"ON":"OFF","ADDS TURBINE AND EXHAUST WITH SPEED AND THROTTLE");
+                setting(5,"ENEMY FLYBYS",audio->settings.flybys?"ON":"OFF","ADDS AIR RUSH FROM NEARBY TRACKED AIRCRAFT");
+                if(audio->settings.profile==AudioProfile::headphones)
+                    setting(6,"REAR LEVEL",audio->settings.quiet_rear?"REDUCED":"FULL","LOWER FIXED REAR SOUND TO HEAR MOVING SOURCES");
+                setting(7,"MISSILE APPROACH",audio->settings.missiles?"ON":"OFF","TRACK THE NEAREST ENEMY MISSILE BY SOUND");
+                setting(8,"DOPPLER",audio->settings.doppler?"ON":"OFF","SHIFT PITCH FOR ENABLED FLYBYS AND MISSILE APPROACH");
+                setting(9,"BLAST DISTANCE",audio->settings.explosion_distance?"ON":"OFF","LOWER DISTANT AIRCRAFT AND GROUND EXPLOSIONS");
+            }
+            back();break;
         }
         case Page::arcade:
             setting(0,"LIVES/CREDIT",lives_labels[settings.lives%2]);setting(1,"DIFFICULTY",difficulty_labels[settings.difficulty]);setting(2,"SHIP INCREASE",settings.lives>=2?"YES":"NO");
-            setting(3,"INTERACTIVE REARM",settings.interactive_rearm?"ON":"OFF","FLY LANDINGS AND TANKER HOOK-UPS");
+            setting(3,"INTERACTIVE TANKER REFUELING",settings.interactive_tanker?"ON":"OFF","ALIGN WITH THE BOOM AND HOLD POSITION");
+            setting(4,"INTERACTIVE RUNWAY LANDING",settings.interactive_runway?"ON":"OFF","FLY THE RUNWAY APPROACH IN 5 AND 13");
+            setting(5,"INTERACTIVE CARRIER LANDING",settings.interactive_carrier?"ON":"OFF","FLY THE STAGE 23 CARRIER APPROACH");
             action("APPLY AND RESTART",Action::restart,"RESTART ENDS THE CURRENT GAME");back();break;
         case Page::practice:
             setting(0,"STAGE",std::to_string(practice_stage)+" / "+std::to_string(practice_stages),practice_allowed?"NORMAL LIVES / DAMAGE":recording,practice_allowed);

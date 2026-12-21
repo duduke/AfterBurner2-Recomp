@@ -25,10 +25,28 @@ struct Position {
     bool operator==(const Position&)const=default;
 };
 struct Source {Id id;uint64_t ns{};uint32_t handler{};bool position_known{};Position position;};
-struct Voice {Id id;uint16_t sequencer{};uint8_t command{};bool operator==(const Voice&)const=default;};
+enum class Blast : uint8_t { none, world, aircraft };
+struct Voice {Id id;uint16_t sequencer{};uint8_t command{};Blast blast{};bool operator==(const Voice&)const=default;};
 enum class Kind { born, retired, queued, delivered, sequencer, fm, pcm, reset };
 struct Event {uint64_t ns{};Kind kind{};Id id;unsigned channel{};uint8_t command{};};
-struct Frame {uint64_t number{},ns{},epoch{};std::vector<Source> sources;std::array<Voice,8> fm;std::array<Voice,16> pcm;};
+struct Contact {
+    std::array<float,3> bearing{};
+    float distance{},closing_speed{};
+};
+enum class Space { dry, ocean, canyon, deck };
+struct Landing {
+    bool active{},contact{};
+    float proximity{},roll_speed{};
+};
+struct Flight {
+    bool active{},boost{};
+    unsigned speed{};
+    Contact aircraft{},missile{};
+    Space space{};
+    bool enemy_launch{},departure{};
+    Landing landing{};
+};
+struct Frame {uint64_t number{},ns{},epoch{};std::vector<Source> sources;std::array<Voice,8> fm;std::array<Voice,16> pcm;Flight flight{};};
 class Tracking {
 public:
     void configure(std::span<const uint8_t> sound,std::span<const uint8_t> main={}){rom=sound;main_rom=main;reset(0);}
@@ -57,13 +75,15 @@ public:
             const unsigned i=(a-0x3fa000)/64,o=a&63;auto& s=slots[i];
             if(o==0&&(mask&0xff00)){
                 const bool active=bool(data&0x8000);
-                if(active&&!s.active){++s.generation;s.born=ns;s.family=false;}
+                if(active&&!s.active){++s.generation;s.aircraft=false;s.coordinates=0;s.born=ns;s.family=false;}
                 if(!active&&s.active){retire(id(i),ns);s.family=false;}
                 s.active=active;
             }
             if(o==16||o==18){
                 const unsigned shift=o==16?16:0;const uint32_t lanes=uint32_t(mask)<<shift;
+                const auto previous=s.handler;
                 s.handler=(s.handler&~lanes)|(uint32_t(data&mask)<<shift);
+                if(previous!=s.handler)s.aircraft=false;
                 if(s.family&&s.handler!=0x156ce){retire(id(i),ns);s.family=false;}
                 if(o==18&&mask==0xffff&&s.active&&s.handler==0x156ce){s.family=true;ensure(id(i),s.born);}
             }
@@ -83,10 +103,16 @@ public:
                     // assumed for the shooter; its identity is still verifiable.
                     const bool launch=command==0xd8&&caller==0x14da0;
                     const bool missile=!main_rom.empty()&&caller==0xa026&&table_command(0xa716,16,command);
+                    // $5AF2 credits the aircraft hit, then $5B26 queues $85
+                    // from A5. Crash and debris uses of $85 have other callers.
+                    const bool air_hit=explosion_distance&&!main_rom.empty()&&caller==0x5b2a&&command==0x85;
                     const bool explosion=!main_rom.empty()&&caller==0x91ac&&table_command(0x91b8,8,command);
-                    if(slots[i].active&&(read(ctx.a5)&0x8000)&&(flyby||launch||missile||explosion)){
-                        if(!main_rom.empty())slots[i].coordinates=flyby?1:launch||missile?2:3;
-                        ensure(key,slots[i].born);tag={key,command};event(ns,Kind::queued,key,unsigned(byte_address-0x3f890c),command);
+                    if(slots[i].active&&(read(ctx.a5)&0x8000)&&(flyby||launch||missile||explosion||air_hit)){
+                        slots[i].aircraft=launch;
+                        if(!main_rom.empty())slots[i].coordinates=flyby?1:launch||missile||air_hit?2:3;
+                        ensure(key,slots[i].born);
+                        tag={key,command,air_hit?Blast::aircraft:explosion?Blast::world:Blast::none};
+                        event(ns,Kind::queued,key,unsigned(byte_address-0x3f890c),command);
                     }
                 }
                 // $7B68/$7B6E activates the adjacent lock marker; $7B78
@@ -95,7 +121,7 @@ public:
                 if(!main_rom.empty()&&pc==0xb868&&ctx.pc==pc&&mode==16&&command==0xe0&&pool(ctx.a5)&&pool(ctx.a5-64)&&ctx.sp>=0x3f8000&&ctx.sp<=0x3ffffc&&longword(read,ctx.sp)==0x7bac&&longword(read,ctx.a5+16)==0x7bb6){
                     const unsigned parent=(ctx.a5-64-0x3fa000)/64;
                     if(slots[parent].active&&(read(ctx.a5-64)&0x8000)){
-                        slots[parent].coordinates=2;const auto key=id(parent);ensure(key,slots[parent].born);tag={key,command};event(ns,Kind::queued,key,unsigned(byte_address-0x3f890c),command);
+                        slots[parent].aircraft=true;slots[parent].coordinates=2;const auto key=id(parent);ensure(key,slots[parent].born);tag={key,command};event(ns,Kind::queued,key,unsigned(byte_address-0x3f890c),command);
                     }
                 }
                 ring[byte_address-0x3f890c]=tag;
@@ -166,6 +192,39 @@ public:
     template<class Read> Frame frame(uint64_t number,uint64_t ns,Read read){
         prune(ns);
         Frame f{number,ns,epoch,{},fm,pcm};
+        auto& flight=f.flight;
+        const unsigned mode=read(0x29c09c);
+        if(mode==15){
+            const unsigned phase=read(0xffff90b0);
+            // Same spool, deck roll and climb phases used by SequenceCapture.
+            flight.departure=phase>=2&&phase<=10;
+            if(flight.departure){
+                flight.space=phase<=4?Space::deck:Space::ocean;
+                flight.speed=phase==2?0:read(0x29c0aa);
+                flight.boost=phase>=3;
+            }
+        }
+        if(mode>=16&&mode<=18){
+            for(unsigned i=0;i<slots.size();++i){
+                const auto& slot=slots[i];
+                if(!slot.active||(slot.handler!=0x11e3e&&slot.handler!=0x11f16))continue;
+                const auto plane=0x3fa000+64*i;
+                const auto flags=read(plane+24);
+                if(!i||(flags&0x4000))continue;
+                // $11F40 compares the aircraft with its adjacent carrier.
+                const int gap=int16_t(read(plane-64+36))-int16_t(read(plane+36));
+                const bool contact=slot.handler==0x11f16&&bool(flags&0x8000);
+                const float proximity=std::clamp(1-gap/5600.f,0.f,1.f);
+                const float speed=std::clamp((float(read(0x29c0aa))-150.f)/90.f,0.f,1.f);
+                flight.landing={true,contact,proximity,speed};
+                flight.space=Space::deck;
+            }
+        }
+        if(!main_rom.empty()&&mode==16&&!read(0xffff9124)){
+            flight.active=true;
+            flight.speed=read(0x29c0aa);
+            flight.boost=int16_t(read(0x29c0d2))>=0xfd;
+        }
         for(unsigned i=0;i<slots.size();++i)if(slots[i].active&&alive(id(i),ns)){
             const auto p=0x3fa000+64*i;const auto handler=longword(read,p+16);
             if(!(read(p)&0x8000))continue;
@@ -186,10 +245,22 @@ public:
                     const float view_x=(cosine*x+sine*y)/128;
                     y=-(sine*x-cosine*y)/128;x=view_x;
                 }
+                // The enemy weapon handler identifies a missile even if no
+                // native passing cue fires. Exclude player-fired projectiles.
+                if(flight.active&&handler==slots[i].handler){
+                    if(kind==1)consider(flight.missile,source.id,ns,{x,y,-z});
+                    if(kind==2&&slots[i].aircraft)consider(flight.aircraft,source.id,ns,{x,y,-z});
+                }
                 if(kind)remember(source.id,ns,{x,y,-z});
             }
         }
-        for(auto& v:f.fm)if(!alive(v.id,ns))v={};for(auto& v:f.pcm)if(!alive(v.id,ns))v={};return f;
+        auto observe=[&](Voice& v){
+            if(!alive(v.id,ns))v={};
+            else if(v.command==0xd8)flight.enemy_launch=true;
+        };
+        for(auto& v:f.fm)observe(v);
+        for(auto& v:f.pcm)observe(v);
+        return f;
     }
     std::vector<Event> take_events(uint64_t through=never){
         std::stable_sort(events.begin(),events.end(),[](const auto& a,const auto& b){return a.ns<b.ns;});
@@ -198,21 +269,33 @@ public:
         if(through!=never)prune(through);
         return out;
     }
+    bool explosion_distance{};
     uint64_t current_epoch()const{return epoch;}
-    bool render(Id key,uint64_t ns,std::array<float,directions>& out,bool smooth=true)const{
+    bool render_voice(const Voice& voice,uint64_t ns,std::array<float,directions>& out)const{
+        if(!voice.id||(!explosion_distance&&voice.blast==Blast::aircraft))return false;
+        const bool blast=explosion_distance&&voice.blast!=Blast::none;
+        return render(voice.id,ns,out,true,blast);
+    }
+    bool render(Id key,uint64_t ns,std::array<float,directions>& out,bool smooth=true,bool blast=false)const{
         if(!alive(key,ns))return false;
         const auto it=trajectories.find(key);if(it==trajectories.end())return false;
         const auto& path=it->second;auto end=std::upper_bound(path.begin(),path.end(),ns,[](uint64_t t,const Point& p){return t<p.ns;});
         if(end==path.begin())return false;
         const auto& p=*--end;auto bearing=p.bearing;
         if(smooth&&end!=path.begin()){const auto& previous=*(end-1);const float t=std::min(1.f,float(ns-p.ns)/16000000.f);for(unsigned axis=0;axis<3;++axis)bearing[axis]=previous.bearing[axis]+(p.bearing[axis]-previous.bearing[axis])*t;}
-        out=weights(bearing[0],bearing[1],bearing[2]);return true;
+        out=weights(bearing[0],bearing[1],bearing[2]);
+        if(blast){
+            // Keep nearby blasts full, with a floor for distant cues.
+            const float gain=std::clamp(3500.f/std::max(3500.f,length(bearing)),.22f,1.f);
+            for(auto& w:out)w*=gain;
+        }
+        return true;
     }
 private:
     static constexpr uint64_t never=UINT64_MAX;
-    struct Slot {uint64_t generation{},born{};uint32_t handler{};bool active{},family{};unsigned coordinates{};};
+    struct Slot {uint64_t generation{},born{};uint32_t handler{};bool active{},family{},aircraft{};unsigned coordinates{};};
     struct Life {uint64_t born{},dead=never;};
-    struct Tag {Id id;uint8_t command{};};
+    struct Tag {Id id;uint8_t command{};Blast blast{};};
     struct Latch {uint64_t ns;Tag tag;uint8_t command;};
     struct Context {uint32_t pc{},a5{},sp{},d1{};}ctx;
     struct Transfer {unsigned pc{},byte{};Tag tag;}transfer;
@@ -228,12 +311,32 @@ private:
     Id id(unsigned i)const{return {epoch,slots[i].generation,0x3fa000+64*i};}
     unsigned root(unsigned command)const{const auto a=0x735+2*(command-0x40);return command>=0x40&&a+1<rom.size()?rom[a]|unsigned(rom[a+1])<<8:UINT32_MAX;}
     bool table_command(unsigned a,unsigned n,uint8_t c)const{return a+n<=main_rom.size()&&std::find(main_rom.begin()+a,main_rom.begin()+a+n,c)!=main_rom.begin()+a+n;}
-    void remember(Id key,uint64_t ns,std::array<float,3> bearing){auto& path=trajectories[key];path.push_back({ns,bearing});while(path.size()>128)path.pop_front();}
+    static float length(const std::array<float,3>& b){
+        return std::sqrt(b[0]*b[0]+b[1]*b[1]+b[2]*b[2]);
+    }
+    void consider(Contact& nearest,Id key,uint64_t ns,std::array<float,3> bearing)const{
+        const float range=length(bearing);
+        if(!range||(nearest.distance&&range>=nearest.distance))return;
+        nearest={bearing,range,0};
+        // Positions commonly repeat on adjacent frames. Measure over two
+        // frames of this generation only, never between nearest contacts.
+        const auto it=trajectories.find(key);
+        if(it==trajectories.end()||it->second.empty())return;
+        const auto& path=it->second;
+        const auto& prev=path[path.size()>1?path.size()-2:0];
+        if(ns<=prev.ns||ns-prev.ns>60000000)return;
+        nearest.closing_speed=(length(prev.bearing)-range)*1e9f/float(ns-prev.ns);
+    }
+    void remember(Id key,uint64_t ns,std::array<float,3> bearing){
+        auto& path=trajectories[key];
+        path.push_back({ns,bearing});
+        while(path.size()>128)path.pop_front();
+    }
     void ensure(Id key,uint64_t ns){if(!lives.contains(key)){lives[key]={ns,never};event(ns,Kind::born,key);}}
     void retire(Id key,uint64_t ns){auto it=lives.find(key);if(it!=lives.end()&&it->second.dead==never){it->second.dead=ns;event(ns,Kind::retired,key);}}
     Tag verified(Tag tag,uint64_t ns)const{return alive(tag.id,ns)?tag:Tag{};}
     void assign(Voice& voice,Tag tag,uint16_t seq,uint64_t ns,Kind kind,unsigned channel){
-        const Voice next{tag.id,tag.id?seq:uint16_t(0),tag.command};
+        const Voice next{tag.id,tag.id?seq:uint16_t(0),tag.command,tag.blast};
         if(voice==next)return;voice=next;event(ns,kind,next.id,channel,next.command);
     }
     void clear_sound(){ring={};ram={};records={};latch=nmi=current=direct={};latches.clear();fm={};pcm={};ctx={};transfer={};ym_address=latched_command=0;}

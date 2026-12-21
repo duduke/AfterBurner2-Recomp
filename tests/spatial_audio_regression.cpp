@@ -1,4 +1,6 @@
 #include "frontend/audio_output.hpp"
+#include "frontend/flight_sound.hpp"
+#include "frontend/flight_mix.hpp"
 #include <iostream>
 #include <filesystem>
 #include <future>
@@ -81,7 +83,142 @@ void sustained(Frontend::AudioOutput& output){
     std::cout<<"Spatial sustained loopback: "<<seconds<<" sample-seconds, "<<seconds*48000ull<<" frames, 61 sources, no new underruns or clipping, steady-block energy="<<minimum<<".."<<maximum<<", peak software queue="<<peak_buffer*1000<<" ms\n";
     output.clear();
 }
+void flight_mix(){
+    Frontend::FlightSound sound;
+    std::vector<Frontend::FlightSound::Sample> frames(6250);
+    ObjectAudio::Flight flight{true,false,220,{{-1000,0,0},1000}};
+    auto engine_energy=[&]{
+        double sum=0;
+        for(size_t i=frames.size()/2;i<frames.size();++i)sum+=frames[i].engine*frames[i].engine;
+        return sum;
+    };
+    auto pass_energy=[&](unsigned d){
+        double sum=0;
+        for(size_t i=frames.size()/2;i<frames.size();++i)sum+=frames[i].pass[d]*frames[i].pass[d];
+        return sum;
+    };
+    sound.render(flight,false,false,frames);
+    require(!engine_energy()&&!pass_energy(14),"disabled flight layers leaked");
+    sound.render(flight,true,false,frames);
+    const auto cruise=engine_energy();
+    require(cruise>0&&!pass_energy(14),"engine isolation");
+    flight.boost=true;flight.speed=766;
+    sound.render(flight,true,true,frames);
+    require(engine_energy()>cruise*2&&pass_energy(14)>1&&!pass_energy(10),"boost power or left bearing");
+    flight.aircraft.bearing={1000,0,0};
+    sound.render(flight,true,true,frames);
+    require(pass_energy(10)>1&&pass_energy(14)<.001,"aircraft crossing");
+    flight.aircraft.bearing={0,0,1000};
+    sound.render(flight,true,true,frames);
+    require(pass_energy(12)>1&&pass_energy(10)<.001,"rear pass");
+    flight.aircraft.distance=8000;
+    sound.render(flight,true,true,frames);
+    require(pass_energy(12)<.001&&engine_energy()>0,"range fade");
+    sound.render({},true,true,frames);
+    require(engine_energy()<.001,"engine failed to fade after flight");
+    ObjectAudio::Flight deck{};
+    deck.space=ObjectAudio::Space::deck;deck.departure=true;
+    sound.render(deck,true,false,frames);
+    require(engine_energy()>.005,"silent carrier spool");
+    deck.space=ObjectAudio::Space::ocean;deck.boost=true;deck.speed=320;
+    sound.render(deck,true,false,frames);
+    require(engine_energy()>cruise,"engine cut during carrier climb");
+    Frontend::FlightSound carrier;
+    ObjectAudio::Flight approach{};
+    approach.landing={true,false,.1f,1.f};
+    auto play_deck=[&]{carrier.render(approach,false,false,frames,false,false,true);};
+    play_deck();
+    const auto distant=pass_energy(0);
+    approach.landing.proximity=1;play_deck();
+    require(distant>0&&pass_energy(0)>10*distant&&!pass_energy(4),"carrier rush range or direction");
+    approach.landing.contact=true;play_deck();
+    auto strike=[&]{double e=0;for(int i=0;i<1200;++i)e+=frames[i].pass[4]*frames[i].pass[4];return e;};
+    const auto kick=strike();
+    play_deck();
+    require(strike()*2<kick&&pass_energy(4)>0&&pass_energy(0)<.001,"repeated carrier impact or missing rollout");
+    approach.landing={};play_deck();
+    require(pass_energy(4)<.001,"settled carrier kept rolling");
+    approach.landing={true,true,1,1};play_deck();
+    require(strike()*2<kick,"enabling mid-roll triggered touchdown");
+    carrier.render(approach,false,false,frames);
+    require(!pass_energy(4)&&!pass_energy(0),"carrier switch leaked");
+    using Sound=Frontend::FlightSound;
+    require(Sound::pitch_ratio(0)==1&&Sound::pitch_ratio(16000)>1&&Sound::pitch_ratio(-16000)<1,"Doppler direction");
+    require(Sound::pitch_ratio(1e7f)<=1.25f&&Sound::pitch_ratio(-1e7f)>=.8f,"Doppler limits");
+    flight.missile={{-1000,0,0},1000,15000};
+    Sound weapon;
+    weapon.render(flight,false,false,frames,true,true);
+    require(pass_energy(14)>1&&!pass_energy(10)&&!engine_energy(),"isolated incoming missile");
+    const auto approaching=frames;
+    Sound fixed;
+    fixed.render(flight,false,false,frames,true,false);
+    require(approaching.back().pass!=frames.back().pass,"Doppler did not affect the signal");
+    flight.missile={{0,0,1000},1000,-15000};
+    weapon.render(flight,false,false,frames,true,true);
+    require(pass_energy(12)>1&&pass_energy(14)<.001,"missile did not move behind");
+    weapon.render(flight,false,false,frames,false,true);
+    require(pass_energy(12)<.001,"disabled missile did not fade");
+}
+void presentation_mix(){
+    using namespace Frontend;
+    using ObjectAudio::Space;
+    OutputSettings mix;
+    require(mix.preset()==AudioPreset::arcade&&mix.profile==AudioProfile::original,"wrong audio default");
+    mix.device="test";mix.resampler="linear";
+    mix.select(AudioPreset::stereo);
+    require(mix.carrier&&mix.dynamic_mix&&!mix.acoustics&&mix.profile==AudioProfile::speakers21,"stereo preset");
+    mix.select(AudioPreset::headphones);
+    require(mix.acoustics&&mix.quiet_rear&&mix.profile==AudioProfile::headphones,"headphone preset");
+    mix.engine=false;
+    require(mix.preset()==AudioPreset::custom,"manual edit not detected");
+    mix.select(AudioPreset::cinematic);
+    require(mix.engine&&mix.acoustics&&mix.dynamic_mix&&!mix.quiet_rear,"cinematic preset");
+    mix.select(AudioPreset::arcade);
+    require(!mix.engine&&!mix.dynamic_mix&&!mix.acoustics,"arcade retained enhancements");
+    std::filesystem::create_directories("build/spatial");
+#ifdef AB2_OPENAL
+    const char* path="build/spatial/presets-al.output";
+#else
+    const char* path="build/spatial/presets-sdl.output";
+#endif
+    require(save_output_settings(path,mix),"preset save");
+    auto loaded=load_output_settings(path);
+    require(loaded==mix,"preset persistence");
+    loaded.select(AudioPreset::custom);
+    require(!loaded.engine&&loaded.carrier&&loaded.quiet_rear&&loaded.acoustics&&loaded.device=="test"&&loaded.resampler=="linear","custom recall");
+    for(unsigned rate:{31250u,62500u}){
+        FlightReflections delay;
+        auto impulse=[&](Space space,unsigned ms){
+            delay.select(space,rate);
+            double energy=0;
+            for(unsigned i=0;i<rate/7;++i){
+                const auto v=delay.process(i==0?1.f:0.f,0);
+                if(i<ms*rate/1000)require(v[0]==0&&v[1]==0,"early reflection");
+                if(i==ms*rate/1000)require(v[1]>0&&v[0]==0,"missing stereo reflection");
+                energy+=v[0]*v[0]+v[1]*v[1];
+            }
+            return energy;
+        };
+        const double canyon=impulse(Space::canyon,67),ocean=impulse(Space::ocean,32),deck=impulse(Space::deck,9);
+        require(canyon>ocean&&deck>ocean&&ocean>0,"reflection balance");
+        delay.process(1,1);delay.select(Space::dry,rate);
+        for(unsigned i=0;i<8192;++i)require(delay.process(1,1)==std::array<float,2>{},"echo leaked into dry path");
+    }
+    ObjectAudio::Flight f{};f.active=true;f.missile.distance=6000;f.missile.closing_speed=-100;
+    require(!ThreatMix::warning(f),"distant departing threat");
+    f.missile.closing_speed=100;require(ThreatMix::warning(f),"approach missed");
+    f.missile={};f.enemy_launch=true;require(ThreatMix::warning(f),"launch missed");
+    f.active=false;require(!ThreatMix::warning(f),"priority leaked outside flight");
+    ThreatMix focus;
+    require(focus.tick(true)<.01f,"instant duck");
+    for(int i=0;i<720;++i)focus.tick(true);
+    require(focus.tick(false)==1,"threat hold");
+    for(int i=0;i<22000;++i)focus.tick(false);
+    require(focus.tick(false)==0,"mix failed to recover");
+}
 int main()try{
+    presentation_mix();
+    flight_mix();
 #ifdef AB2_OPENAL
     SDL_SetHint(SDL_HINT_AUDIO_DRIVER,"dummy");require(SDL_Init(SDL_INIT_AUDIO),SDL_GetError());
     const std::string folder="build/oracle/spatial-audio";std::filesystem::create_directories(folder);const std::string config=folder+"/loopback.output";

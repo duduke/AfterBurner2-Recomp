@@ -8,9 +8,54 @@ Original SDL remains the
 default native PCM reference. The enhanced path changes playback, never the
 Z80 program, chip clocks, game logic or exported native audio.
 
+## Preview 16 flight sound
+
+Open **Settings → Audio → Output Setup → Preset**. Use left and right to
+change the mix. Your device and interpolation choices stay in place.
+
+| Preset | Output and mix |
+| --- | --- |
+| Arcade (default) | Original SDL stereo with the existing volume and music settings. All spatial enhancements are off. |
+| Enhanced Stereo | OpenAL stereo with the F-14 engine, enemy flybys, missile approach, Doppler, blast distance and dynamic mixing, plus carrier approach audio. |
+| Headphones | The enhanced mix with HRTF, environmental reflections and reduced fixed rear level. |
+| Cinematic | The enhanced stereo mix with environmental reflections and full rear level. |
+| Custom | Recalls the last manual profile and layer settings. Starts with plain 2.1 stereo until edited. |
+
+Changing the profile or a layer switches to Custom. Choose the 5.1 profile
+here if you have a surround device. Layer changes persist and take effect on
+resume. Only a change of output profile, device or resampler reopens the device.
+
+| Control | What to listen for |
+| --- | --- |
+| Acoustics | Short carrier reflections, soft open-water reflections and longer canyon echoes on cockpit effects. |
+| Dynamic Mix | Lowers the music, added engine, aircraft rush and reflections for a verified launch or an incoming or very close enemy missile. Missile cues and native warnings retain their level. |
+| Carrier Approach | Wind builds ahead during the approach. One touchdown impact leads into a decelerating rumble behind the listener. This also works with Interactive Carrier Landing off in Stage 23. |
+| F14 Engine | The rear turbine spools up on deck. Exhaust rises with airspeed and high throttle. The engine spools down when flight ends or the player crashes. |
+| Enemy Flybys | Air rush grows brighter and louder as a tracked aircraft approaches. It follows the closest eligible bearing through a bank and fades as contact is lost. |
+| Rear Level | Headphones only. Reduced halves the amplitude of the fixed rear pair, including the engine, to make moving sources easier to pick out. Full preserves the existing level. |
+| Missile Approach | A higher whistle and rushing sound follow the nearest live enemy missile. A missile passing the player can move behind the listener. |
+| Doppler | Raises pitch on approach and lowers it on departure for enabled Enemy Flybys and Missile Approach. Enable at least one to hear a difference. |
+| Blast Distance | Keeps nearby aircraft hits and tracked world explosions at full strength and softens more distant ones. Player crashes stay at their original level. |
+
+Effects volume controls these layers. Original SDL and automatic SDL fallback
+bypass them. Music stays in stereo. Engine and pass sounds use original
+filtered noise and tones. Explosions
+use the existing arcade voices. The aircraft pass layer follows verified firing
+aircraft and lock parents. Missile Approach uses the live enemy weapon handler
+independently of the arcade passing cue. Unknown sources retain existing routing.
+
+### Environment selection
+
+The mix uses the stage theme, independent of HD graphics or haptic settings.
+Stages 8 and 17 use canyon echoes. Stages 1, 4, 7, 22 and 23 use the ocean mix.
+Carrier launch and final approach or rollout override the stage. Other stages
+stay dry. Shuffle follows the donor stage. A custom stage uses its declared
+environment or carrier landing flag. These are stage-wide choices, so a
+coastline crossing within one stage does not switch the sound.
+
 ## Using it
 
-Open **Options → Audio → Output**. Profile, Device and Interpolation changes
+Open **Settings → Audio → Output Setup**. Profile, Device and Interpolation changes
 apply live and persist in `.output` preferences. Resampler choices come from the
 installed Soft implementation; Default uses its default. Original SDL displays
 Native interpolation and SDL Default device. Speaker Test plays front-left,
@@ -34,7 +79,7 @@ synthesized LFE feed; 5.1 needs a configured surround endpoint.
 ## Virtual cockpit routing
 
 The listener is at `(0,0,0)`, facing `(0,0,-1)` with up `(0,1,0)`. Every source
-uses `AL_SOURCE_RELATIVE = AL_TRUE`. Distance attenuation and Doppler are off.
+uses `AL_SOURCE_RELATIVE = AL_TRUE`. OpenAL distance attenuation and Doppler are off. The optional mix is computed before queueing.
 
 | Speaker | Position | Assigned effects |
 | --- | --- | --- |
@@ -131,7 +176,7 @@ Music stays direct stereo; unknown ownership keeps the existing category buses.
 The 61 total OpenAL sources include the 13 existing streams and 48 object buses.
 Owned effects are removed from their category bus before being added once to the
 grid. Chip generation, original stereo PCM, native voice stealing and triggers
-are unchanged. Distance attenuation and Doppler remain disabled. This is an
+are unchanged. The default mix keeps the original pitch and gain. This is an
 experimental virtual-speaker presentation, with finite angular resolution.
 
 Verified additional producers are player missile `$A022` (return `$A026`),
@@ -165,8 +210,13 @@ voice. If none exists, an added loop/sample is a separately specified optional
 enhancement with explicit asset provenance and lifecycle rules; do not invent
 native sound events or retrigger one-shots to imply a continuous engine.
 Music and existing neutral UI/radio cues retain their current stereo policy.
-Distance mapping, gain limits and any later Doppler treatment need explicit
-presentation policy; the current implementation has attenuation and Doppler off.
+Preview 16 applies [flight sound](#preview-16-flight-sound) in the mixer.
+Air rush fades to zero at 6,500 native units and missile sound at 8,500.
+Doppler uses the same object's range history over two game frames. Pitch stays
+between 0.8 and 1.25 times the base frequency. Tracked blasts retain full gain
+through 3,500 units and fall off inversely with distance to a floor of 22%.
+These are listening choices in game units. The board clock, native voice pitch,
+music, input timing and stereo export remain unchanged.
 
 - [ ] Verify per-family coordinate and lifecycle contracts, including offscreen
   sources, player depth crossings, attachments and object-slot reuse.

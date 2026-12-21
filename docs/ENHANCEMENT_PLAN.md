@@ -1,6 +1,6 @@
 # Enhancement backlog
 
-Updated **2026-12-15**. See the [roadmap](ROADMAP.md#summarized-roadmap) for
+Updated **2026-12-21**. See the [roadmap](ROADMAP.md#summarized-roadmap) for
 release and source status, and the [architecture guide](ENHANCEMENT_ARCHITECTURE.md)
 for implementation contracts. See [preview milestones](ROADMAP.md#preview-milestones) for delivery status.
 
@@ -52,14 +52,20 @@ and one-life Survival with rising score targets. Consider Boss Rush,
 landing and refueling training, evasive practice, seeded daily challenges
 and a campaign editor once the underlying results are reproducible.
 
-**Preview 15 — Platform optimization and compatibility.** Validate the Deck
+**Preview 16 — Spatial audio.** The optional mix adds an F-14 engine,
+directional aircraft and missile passes with Doppler, distance-sensitive
+explosions and adjustable headphone rear level. Five presets include
+environmental acoustics and threat-sensitive mixing options.
+[Carrier approaches](CUSTOM_STAGES.md#carrier-approach-instruments) add
+deck sounds, illuminated guidance and interactive landing grades. [Flight sound](SPATIAL_AUDIO_PLAN.md#preview-16-flight-sound)
+describes the controls and boundaries. Next, compare front and rear localization
+during dense combat on headphones and check the balance on physical speakers.
+
+**Future — Platform optimization and compatibility.** Validate the Deck
 profile and Android graphics memory on hardware. Add movable Android controls
 with saved size and opacity. Evaluate named controller and HOTAS profiles,
 saveable graphics and control configurations, live settings previews,
-screenshot and cinematic replay modes, and multilingual menus. Extend the
-existing [spatial audio](SPATIAL_AUDIO_PLAN.md) with more enemy flybys,
-dynamic engine sound and headphone tuning. Keep original audio selectable
-if adding remastered effects.
+screenshot and cinematic replay modes, and multilingual menus.
 
 ### Enhancements
 

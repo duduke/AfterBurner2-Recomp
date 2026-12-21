@@ -125,7 +125,8 @@ struct Settings {
     bool clouds{},trails{},explosions{},afterburner{};
     unsigned lives{},difficulty{1};
     bool ground{true};
-    bool interactive_rearm{true};
+    bool interactive_tanker{true}, interactive_runway{true};
+    bool interactive_carrier{};
     Viewport viewport{Viewport::original};
     Hud hud{Hud::original};
     std::string hud_atlas;
@@ -141,6 +142,7 @@ inline std::array<uint8_t,3> dip_switches(const Settings& settings) {
 }
 inline Settings load_settings(const std::string& path, bool pixel_art) {
     Settings result;Viewport explicit_viewport{};bool has_viewport=false;
+    bool legacy_rearm=true, has_tanker=false, has_runway=false;
     bool has_crt_scanlines=false,has_crt_mask=false;
     std::ifstream file(path); std::string line;
     if (!std::getline(file,line) || line != "AB2SETTINGS1") return result;
@@ -245,12 +247,23 @@ inline Settings load_settings(const std::string& path, bool pixel_art) {
         else if (line=="widescreen=0") result.viewport=Viewport::original;
         else if (line=="ground=1") result.ground=true;
         else if (line=="ground=0") result.ground=false;
-        else if (line=="interactive-rearm=1") result.interactive_rearm=true;
-        else if (line=="interactive-rearm=0") result.interactive_rearm=false;
+        else if (line=="interactive-landing=1") result.interactive_carrier=true;
+        else if (line=="interactive-landing=0") result.interactive_carrier=false;
+        else if (line=="interactive-rearm=1" || line=="interactive-rearm=0") legacy_rearm=line.back()=='1';
+        else if (line=="interactive-tanker=1" || line=="interactive-tanker=0") {
+            result.interactive_tanker=line.back()=='1';
+            has_tanker=true;
+        } else if (line=="interactive-runway=1" || line=="interactive-runway=0") {
+            result.interactive_runway=line.back()=='1';
+            has_runway=true;
+        }
         else if (line=="stats=0") result.stats=Stats::off;
         else if (line=="stats=1") result.stats=Stats::fps;
         else if (line=="stats=2") result.stats=Stats::detailed;
     }
+    // Explicit choices override the old combined switch in either file order.
+    if(!has_tanker)result.interactive_tanker=legacy_rearm;
+    if(!has_runway)result.interactive_runway=legacy_rearm;
     if(has_viewport)result.viewport=explicit_viewport;
     if(result.crt==Crt::arcade){if(!has_crt_scanlines)result.crt_scanlines=50;if(!has_crt_mask)result.crt_mask=35;}
     return result;
@@ -277,7 +290,9 @@ inline bool save_settings(const std::string& path, const Settings& settings) {
     file << "AB2SETTINGS1\nscaling=" << scales[static_cast<int>(settings.scaling)]
          << "\nclouds=" << settings.clouds << "\ntrails=" << settings.trails
          << "\nexplosions=" << settings.explosions << "\nafterburner=" << settings.afterburner
-         << "\nwidescreen=" << is_wide(settings) << "\nviewport=" << viewport_keys[static_cast<unsigned>(settings.viewport)] << "\nground=" << settings.ground << "\ninteractive-rearm=" << settings.interactive_rearm
+         << "\nwidescreen=" << is_wide(settings) << "\nviewport=" << viewport_keys[static_cast<unsigned>(settings.viewport)] << "\nground=" << settings.ground << "\ninteractive-tanker=" << settings.interactive_tanker
+         << "\ninteractive-runway=" << settings.interactive_runway
+         << "\ninteractive-landing=" << settings.interactive_carrier
          << "\nhd-scenery-sprites=" << settings.hd_scenery_sprites
          << "\nhd-ground-service-sprites=" << settings.hd_ground_service_sprites
          << "\nhd-tanker-sprites=" << settings.hd_tanker_sprites

@@ -262,7 +262,7 @@ int main(int argc, char** argv)try
 
     GameSession game(roms);game.capture_music(true);
     std::unique_ptr<Frontend::NativeMusic> music_player;
-    auto take_audio=[&]{auto samples=game.take_audio();auto chunks=game.take_music();return music_player?music_player->mix(std::move(samples),std::move(chunks)):samples;};
+    auto take_audio=[&]{auto samples=game.take_audio();auto chunks=game.take_music();return music_player?music_player->mix(std::move(samples),std::move(chunks),game.flight_audio()):samples;};
     unsigned recording_session=0;
     std::unique_ptr<PhysicalRecording> recording;
     auto advance = [&](const GameControls& input) {
@@ -999,6 +999,7 @@ int main(int argc, char** argv)try
     menu->audio=audio_output.get();
     bool cockpit_enabled=audio_output->settings.profile!=Frontend::AudioProfile::original;
     game.capture_cockpit(cockpit_enabled);
+    game.explosion_distance(cockpit_enabled&&audio_output->settings.explosion_distance);
     if (!shuffle_start && !practice_start_stage && !initial_custom_stage && (boot_to_flight || start_stage)) startup();
     music_player->output=audio_output.get();
 
@@ -1592,11 +1593,15 @@ int main(int argc, char** argv)try
             else {menu->open(game);reset_pacing();sync_audio();}
         }
         const bool wants_cockpit=audio_output->settings.profile!=Frontend::AudioProfile::original;
+        game.explosion_distance(wants_cockpit&&audio_output->settings.explosion_distance);
         if(wants_cockpit!=cockpit_enabled){game.capture_cockpit(wants_cockpit);cockpit_enabled=wants_cockpit;}
         game.capture_feedback(feedback->settings.enabled);
         feedback->update(game.paused() || menu->is_open());
         const bool recovery=menu->mission.active && menu->mission.index==Frontend::Missions::carrier;
-        game.set_interactive_rearm(!menu->challenge.active() && (recovery || menu->settings.interactive_rearm));
+        const bool interactive=!menu->challenge.active();
+        game.set_interactive_tanker(interactive && menu->settings.interactive_tanker);
+        game.set_interactive_runway(interactive && menu->settings.interactive_runway);
+        game.set_interactive_carrier(interactive && (recovery || menu->settings.interactive_carrier));
 
         // Presentation can run between complete board
         // frames. Only a board deadline may latch input or advance devices.
@@ -1674,6 +1679,12 @@ int main(int argc, char** argv)try
                 motion=flight_interpolation.sample(presentation_pacing.board_phase(sample_time));
                 sprite_motion.publish(game.info().number,motion.remaining,wide.enemies,wide.enemies_above_player);
             } else {flight_interpolation.reset();sprite_motion.reset();}
+
+            const auto& landing=game.rearm_hud();
+            if(landing.finale&&landing.phase!=Rearm::Phase::complete){
+                motion.aircraft_x+=std::clamp(landing.localizer,-2.f,2.f)*16.f;
+                motion.aircraft_y-=landing.glideslope*11.f;
+            }
 
             const bool composed=(accelerated_sprites() || menu->settings.sprites!=Frontend::SpriteFilter::none || menu->settings.clouds || menu->settings.trails || menu->settings.explosions || menu->settings.afterburner || menu->settings.ground || wide_ready) && planes.ready && !menu->is_open();
             if(composed) {
@@ -1777,7 +1788,21 @@ int main(int argc, char** argv)try
                     };
                     if(enemy_renderer && !wide.enemies.draws.empty()){
                         const Frontend::CameraTransform camera(viewport,wide.flight.camera,motion);
-                        enemy_renderer->draw(wide.enemies,viewport,0,0,motion.camera_moving()?&camera:nullptr,motion.remaining?&sprite_motion:nullptr,flight_effects.wing_axis());
+                        // The built-in strip runs through 36% of the hull width.
+                        // Keep the jet and the native tire smoke on the same axis.
+                        float deck_offset=0;
+                        if((landing.finale || (menu->settings.interactive_carrier &&
+                            !menu->challenge.active() && game.stage_position()==23)) &&
+                           menu->settings.hd_carrier_sprites &&
+                           (menu->settings.sprite_pack.empty() || menu->settings.sprite_pack=="hd")){
+                            for(const auto& d:wide.enemies.draws)
+                                if(d.root_frame_address==0x19c70 && !d.flip_x)
+                                    deck_offset=std::max(0.f,.14f*d.width-3.f);
+                        }
+                        enemy_renderer->draw(wide.enemies,viewport,0,0,motion.camera_moving()?&camera:nullptr,
+                            motion.remaining?&sprite_motion:nullptr,flight_effects.wing_axis(),deck_offset);
+                        if(deck_offset && landing.finale && landing.phase!=Rearm::Phase::complete)
+                            Frontend::RearmHud::deck_lights(renderer,wide.enemies,viewport,deck_offset);
                         profile_hd_draws(wide.enemies);
                     }
                     original_aircraft.draw(renderer,wide.original_aircraft,viewport,game.info().number,motion);
@@ -1825,7 +1850,7 @@ int main(int argc, char** argv)try
             SDL_SetRenderViewport(renderer,&safe_area);
 
             if(menu->is_open())menu->draw();
-            else {custom_stage_renderer->draw_overlays(game,Frontend::viewport_width(menu->settings));Frontend::CustomStageHud::draw(renderer,game);Frontend::ConditionsHud::draw(renderer,game.conditions_view(),[&](const std::string& s,float x,float y,SDL_Color c,float k){menu->overlay_text(s,x,y,c,k);});Frontend::BossHud::draw(renderer,game.boss_view(),[&](const std::string& s,float x,float y,SDL_Color c,float k){menu->overlay_text(s,x,y,c,k);});Frontend::RearmHud::draw(renderer,game.rearm_hud(),0,[&](const std::string& s,float x,float y,SDL_Color c,float k){menu->overlay_text(s,x,y,c,k);});menu->draw_stats(performance,game.paused());menu->draw_practice_status();}
+            else {custom_stage_renderer->draw_overlays(game,Frontend::viewport_width(menu->settings));Frontend::CustomStageHud::draw(renderer,game);Frontend::ConditionsHud::draw(renderer,game.conditions_view(),[&](const std::string& s,float x,float y,SDL_Color c,float k){menu->overlay_text(s,x,y,c,k);});Frontend::BossHud::draw(renderer,game.boss_view(),[&](const std::string& s,float x,float y,SDL_Color c,float k){menu->overlay_text(s,x,y,c,k);});Frontend::RearmHud::draw(renderer,game.rearm_hud(),0,[&](const std::string& s,float x,float y,SDL_Color c,float k){menu->overlay_text(s,x,y,c,k);});menu->draw_stats(performance,game.paused());if(!game.rearm_hud().carrier)menu->draw_practice_status();}
             if(!menu->is_open())touch.draw(renderer);
             if(!frame_preview.empty() && frame_limit && simulated_frames>=frame_limit) {
                 SDL_SetRenderViewport(renderer,nullptr);

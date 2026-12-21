@@ -2374,7 +2374,7 @@ test-enemy-aircraft: build/enemy_aircraft_presentation
 build/mission_integration: $(call check_objs,tests/mission_integration.cpp $(filter-out src/main/main.cpp,$(SRCS)))
 	$(CXX) $(CXXFLAGS) -pthread $^ -o $@ $(LIBS)
 -include build/check_obj/tests/mission_integration.d
-MISSION_CHECKS := $(addprefix verify-mission-,night-raid naval-assault storm-front urban-trench leviathan carrier-recovery miss-deck canyon-combat iron-trench twilight-trench-run sunset-strike player-runway-landing)
+MISSION_CHECKS := $(addprefix verify-mission-,night-raid naval-assault storm-front urban-trench leviathan carrier-recovery miss-deck sequence-settings final-carrier final-bolter canyon-combat iron-trench twilight-trench-run sunset-strike player-runway-landing)
 $(MISSION_CHECKS): verify-mission-%: build/mission_integration
 	./build/mission_integration $*
 verify-missions: $(MISSION_CHECKS)
@@ -2386,3 +2386,5 @@ check-mission-mutations: verify-mission-night-raid verify-mission-urban-trench
 .PHONY: test-stage-editor
 test-stage-editor: build/custom_stage_rom_regression
 	node tests/stage_editor_regression.cjs
+
+build/native_music_regression build/spatial_audio_regression build/spatial_audio_sdl_regression build/spatial_audio_dynamic_regression: src/main/frontend/flight_sound.hpp src/main/frontend/flight_mix.hpp src/main/hwaudio/object_audio_tracking.hpp src/main/hwaudio/object_audio_rendering.hpp src/main/frontend/audio_output.hpp

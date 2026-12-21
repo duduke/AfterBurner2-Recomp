@@ -17862,3 +17862,111 @@ callback and preservation of pause and board time. A separate headless
 Chrome check exercised editing, undo and redo, invalid JSON, painting,
 squadrons and serialization with a simulated save picker. OS file dialogs
 and Windows packaging still need hands-on confirmation.
+
+## Preview 16 flight audio (2026-12-21)
+
+The frontend uses the last completed frame to steer the next PCM block at
+31,250 Hz. It mixes original procedural exhaust and turbine into the rear pair
+and air rush into the existing directional buses before quantization. Neither
+layer allocates a new OpenAL source. Effects volume applies to both. The
+synthesizer resets on restart and when both layers are disabled.
+
+The flight gate reads mode 16 and zero death state. Airspeed and high throttle
+come from the existing presentation fields at `$29C0AA` and `$29C0D2`. An
+aircraft qualifies through the firing record at the `$14DA0` return or the
+lock parent at the `$7BAC` return. Handler changes and slot turnover invalidate
+the role. The shared coordinate format alone cannot distinguish player missiles.
+The 6,500-unit fade radius, 766 speed scale and filter constants are presentation
+choices. The native sound chip and event ownership rules are unchanged.
+
+A local Stage 1 run used coin at frame 360, start at 420 and full throttle with
+a gentle sinusoidal horizontal input from 1090. Across 1,900 game frames,
+the nearest aircraft was inside the radius for 40 frames, four behind the
+listener. OpenAL Soft headphone loopback with both effects enabled peaked at
+0.247 absolute amplitude. All 1,528,321 input stereo sample pairs matched
+the returned original buffer. This checks the mixer and loopback on macOS.
+Physical listening, other platforms and dense-formation balance remain open.
+
+### Preview 16 combat audio
+
+The optional synthetic pass layers use the nearest verified aircraft and
+nearest live enemy weapon (`$156CE`) independently. Range history belongs to the
+same epoch, slot and generation. Two frame intervals cover the common repeated
+position samples. A gap over 60 ms discards the speed estimate. The pitch ratio
+is bounded to 0.8–1.25 and affects only the new noise filters and oscillators.
+The native `$6E/$6F` path remains independent.
+
+At `$5AF2` the hit path checks depth, updates hit counters and queues `$85`
+at `$5B26` with return `$5B2A`. The A5 record supplies the aircraft coordinates.
+The additional ownership check is enabled only for Blast Distance. The origin
+tag follows the queued sound to its physical voice, so unrelated `$85` crash
+and debris uses retain their mix. World explosions keep the separate `$91AC`
+ownership check and shared projection. Attenuation is applied to directional
+weights before summing channels. The chip samples stay unchanged.
+
+Local real-ROM runs compared Original SDL input PCM and frame numbers/timestamps
+against the enhanced path using OpenAL Soft headphone loopback. Stage 1 ran
+3,000 frames and Stage 13 ran 2,050 frames including the practice entry.
+All 4,064,642 stereo pairs and all 5,050 frame records matched byte for byte.
+Stage 13 produced four aircraft blasts with 12 PCM assignments. An additional
+evasive Stage 1 run recorded 24 frames of nearby missile sound, six behind
+the listener. Peak absolute loopback amplitude across the runs was 0.337.
+The world blast gain curve was exercised with a directed regression fixture.
+Natural world explosion coverage and physical listening remain open.
+
+### Preview 16 presets and environmental mix
+
+Audio presets retain the device and resampler. Editing a layer or output
+profile enters Custom. Selecting another preset saves that manual mix in
+the existing AB2OUTPUT1 preferences. Older files retain their individual
+settings. The SDL fallback uses the original stereo buffer.
+
+Cockpit reflections use independent 62,500 and 31,250 Hz stereo delay lines.
+Cross-channel early reflections and same-channel late reflections follow
+the selected environment. Deck taps arrive at 9 and 23 ms, open water at
+32 and 58 ms, and canyon walls at 67 and 119 ms. The fixed directional pairs
+and optional player engine feed the reflections. Direct music, unclassified
+cues and tracked object voices stay dry. Environment changes clear the old
+delay line. The deck uses mode 15 controller states 2–4, then states 5–10
+carry the engine over open water. The finale checks active aircraft handlers
+`$11E3E/$11F16` and rollout completion independently of controller feedback.
+
+A live enemy launch voice or a closing missile inside 8,500 units engages
+the dynamic mix. Inside 2,200 units either direction qualifies. The 48 kHz
+envelope ramps in over 15 ms, holds for 100 ms and releases over 350 ms.
+It lowers presentation music by up to 48% and the added engine, jet rush
+and reflections by up to 62%. The original stereo mix, sequencer events,
+missile sound and neutral cues bypass this gain change.
+
+Mac real-ROM loopback compared Headphones in Stage 1, Cinematic in Stage 8
+and Enhanced Stereo in Stage 13 with original playback. All 7,100 frame
+numbers and timestamps and 5,714,883 stereo sample pairs matched. Peak
+absolute enhanced amplitude was 0.414. Separate processes replayed the
+same inputs with acoustics and dynamic mixing disabled. Comparing the
+rendered output caught a silent carrier reflection path before engine
+spool-up was added. Final differences included 104 deck frames, 842 ocean
+frames, 334 canyon frames and 148 Stage 13 alert frames. These are offline
+checks, with physical speaker and headphone evaluation still open.
+
+### Preview 16 carrier approach
+
+Tanker, runway and carrier inputs have independent Arcade Settings switches.
+The old `interactive-rearm` key sets the fallback for `interactive-tanker`
+and `interactive-runway`. The carrier retains `interactive-landing` (off by
+default). The Carrier Recovery mission forces only the carrier switch. The finale reads
+the active aircraft handlers `$11E3E` and `$11F16`, separation from the
+preceding carrier record at +36 and the contact and settled flags at +24.
+The stick changes the displayed aircraft offset. Throttle affects indicated
+speed and grading. The original sequence owns travel, contact and the ending.
+The custom Carrier Recovery mission retains its deck physics and consequences.
+
+The optional audio layer uses the contact edge after an observed approach.
+It adds air rush, a single impact and decelerating wheel noise. It never
+queues arcade sound commands. The custom deck supplies its own wire distance
+and rollout phase. The built-in HD carrier gets projected lights while the
+custom mission draws lights and wires in deck coordinates.
+
+The paired Stage 23 checks `verify-mission-final-carrier` and
+`verify-mission-final-bolter` each saw 702 approach frames and 140 rollout
+frames with matching native timing and audio. `verify-mission-carrier-recovery`
+and `verify-mission-miss-deck` cover the custom mission outcomes.

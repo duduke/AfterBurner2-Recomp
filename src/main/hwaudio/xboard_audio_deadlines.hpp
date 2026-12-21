@@ -73,7 +73,7 @@ private:
                 auto* tracker=objects?objects():nullptr;
                 if(tracker)for(unsigned c=0;c<8;++c)if((masks[0]|masks[1]|masks[2])&(1u<<c)){
                     std::array<float,ObjectAudio::directions> w{};
-                    if(!tracker->render(tracker->fm[c].id,n*16000,w))continue;
+                    if(!tracker->render_voice(tracker->fm[c],n*16000,w))continue;
                     const auto v=chip.channels(1u<<c);const float mono=(v.data[0]+v.data[1])*.707106781f;
                     for(unsigned d=0;d<w.size();++d)mixed[d]+=mono*w[d];for(auto& mask:masks)mask&=~(1u<<c);
                 }
@@ -96,7 +96,7 @@ private:
             out.push_back(pcm.tick((stems||spatial)?&voices:nullptr));
             if(spatial&&cockpit){std::array<XBoardPcm::Sample,3> groups{};std::array<float,ObjectAudio::directions> mixed{};auto* tracker=objects?objects():nullptr;
                 for(unsigned c=8;c<16;++c){std::array<float,ObjectAudio::directions> w{};
-                    if(tracker&&tracker->render(tracker->pcm[c].id,n*32000,w)){
+                    if(tracker&&tracker->render_voice(tracker->pcm[c],n*32000,w)){
                         const float mono=(voices[c].left+voices[c].right)*.707106781f;for(unsigned d=0;d<w.size();++d)mixed[d]+=mono*w[d];
                     }else {auto& v=groups[cockpit->pcm[c]];v.left+=voices[c].left;v.right+=voices[c].right;}
                 }

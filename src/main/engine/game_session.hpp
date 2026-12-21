@@ -173,8 +173,21 @@ public:
     }
     bool custom_stage_active() const { return bool(custom_stage_view); }
     // Player-flown landings and tanker hook-ups (see interactive_rearm.hpp).
-    void set_interactive_rearm(bool on) { if (rearm_.enabled == on) return; rearm_.enabled = on; rearm_.reset(); }
-    bool interactive_rearm() const { return rearm_.enabled; }
+    void set_interactive_tanker(bool on) {
+        if (rearm_.tanker_enabled == on) return;
+        rearm_.tanker_enabled = on;
+        if (rearm_.hud().kind == Rearm::Kind::refuel) rearm_.reset();
+    }
+    void set_interactive_runway(bool on) {
+        if (rearm_.runway_enabled == on) return;
+        rearm_.runway_enabled = on;
+        if (rearm_.hud().kind == Rearm::Kind::landing && !rearm_.hud().carrier) rearm_.reset();
+    }
+    void set_interactive_carrier(bool on) {
+        if (rearm_.carrier_enabled == on) return;
+        rearm_.carrier_enabled = on;
+        if (rearm_.hud().carrier) rearm_.reset();
+    }
     const Rearm::Hud& rearm_hud() const { return rearm_.hud(); }
     const CustomStage::ConditionsDirector::View* conditions_view() const {
         return conditions_ && custom_stage_in_slot() && conditions_->view().active ? &conditions_->view() : nullptr;
@@ -408,6 +421,34 @@ public:
         game.track_audio_objects(enabled?&object_audio:nullptr);bind_feedback_capture();
     }
     void capture_cockpit(bool enabled){game.capture_cockpit(enabled);capture_audio_objects(enabled);}
+    void explosion_distance(bool enabled){object_audio.explosion_distance=enabled;}
+    ObjectAudio::Flight flight_audio()const{
+        auto flight=object_audio_frame.flight;
+        using Space=ObjectAudio::Space;
+        if(!flight.active||flight.space==Space::deck)return flight;
+        if(custom_stage_in_slot()){
+            using Env=CustomStage::Definition::Environment;
+            const auto& stage=custom_stage_view->definition();
+            const auto& hud=rearm_.hud();
+            if(stage.carrier_landing&&hud.carrier&&hud.deck.active){
+                using Phase=Rearm::Phase;
+                const bool contact=hud.phase==Phase::rollout;
+                if(hud.phase==Phase::approach||hud.phase==Phase::final_approach||hud.phase==Phase::flare||contact){
+                    const auto gap=hud.deck.wire_first-Rearm::Controller::plane_ahead-hud.deck.along;
+                    const float speed=std::clamp(1.f-hud.result_age/.9f,0.f,1.f);
+                    flight.landing={true,contact,float(std::clamp(1-gap/460.,0.,1.)),speed};
+                }
+            }
+            if(stage.environment==Env::canyon)flight.space=Space::canyon;
+            else if(stage.carrier_landing||stage.environment==Env::carrier)flight.space=Space::deck;
+            else if(stage.environment==Env::sea)flight.space=Space::ocean;
+        }else{
+            const unsigned stage=shuffled()?shuffled_stage():stage_position();
+            if(stage==8||stage==17)flight.space=Space::canyon;
+            if(stage==1||stage==4||stage==7||stage==22||stage==23)flight.space=Space::ocean;
+        }
+        return flight;
+    }
     ObjectAudio::Frame take_audio_objects(){auto f=std::move(object_audio_frame);object_audio_frame={};return f;}
     std::vector<ObjectAudio::Event> take_audio_object_events(){return object_audio.take_events(info().time_ns);}
     std::vector<XBoardGame::AudioPresentation> take_music(){return game.take_music();}

@@ -436,11 +436,21 @@ if either list has a ground color there.
 
 ### Interactive rearm
 
-In the arcade, landing at the airbase (stages 5 and 13) and hooking up to the
-tanker (stages 3, 9, 11, 16, 19 and 21) are cut scenes. With **Settings →
-Arcade Settings → Interactive Rearm** on (the default), you fly them, in any
-mode, including custom stages that use those sequences. The arcade still draws
-and sequences everything; [`Rearm::Controller`](../src/main/engine/interactive_rearm.hpp)
+Choose each sequence separately under **Settings → Arcade Settings**.
+
+| Setting | Arcade stages | Default |
+| --- | --- | --- |
+| Interactive Tanker Refueling | 3, 9, 11, 16, 19, 21 | On |
+| Interactive Runway Landing | 5, 13 | On |
+| Interactive Carrier Landing | 23 | Off |
+
+Changes save immediately. Turn a switch off for the automatic arcade
+sequence. Older settings files pass the Interactive Rearm preference to
+both tanker and runway controls and retain the previous Interactive Landing
+choice for the carrier. Carrier Recovery always requires a manual trap.
+Arcade Plus challenges keep the automatic sequences.
+
+The arcade still draws and sequences the action. [`Rearm::Controller`](../src/main/engine/interactive_rearm.hpp)
 takes over a few values at the end of each frame, and
 [`Frontend::RearmHud`](../src/main/frontend/rearm_hud.hpp) draws the guidance.
 
@@ -475,9 +485,35 @@ controller writes the lateral position and the matching `+42` together, and the
 glide-path height into `+44`; writing `+4` alone made it alternate with the
 ROM's value every other frame.
 
+### Carrier approach instruments
+
+Turn on **Settings → Arcade Settings → Interactive Carrier Landing** and enter Practice
+Stage 23, or fly through Stage 22 to the carrier. In the Carrier Recovery
+mission the controls are always active.
+
+- Steer left or right to center the diamond. The cyan caret predicts where
+  drift will carry it. Correct early and ease off as the caret crosses center.
+- Keep the amber ball level with the green lights. Push forward to descend
+  when high and pull back when low. Hold a steady descent into the wires.
+- Keep speed in the green band (126–146). The lower bar shows closure.
+  Aim for the third wire.
+
+In Stage 23 the stick moves the presented aircraft and the throttle sets
+approach speed. The grade is separate from arcade scoring. The native deck
+contact sets the grading instant. A missed trap leaves the original ending,
+lives, clock and score intact.
+**Settings → Audio → Output Setup → Carrier Approach** controls
+the sound independently on spatial profiles.
+
+### Carrier Recovery
+
+The custom deck has red stern lights, illuminated edges and centerline,
+and four projected arresting wires. Green lights mark wire three. The
+mission retains its own touchdown consequences and departure controls.
+
 **Carrier landing** (a stage with `"carrier_landing": true`) is graded by where
 the wheels meet the deck. The controller tracks the ship moving under the plane:
-the approach starts about 300 units astern, the plane is 16 units ahead of the
+the approach starts about 450 units astern, the plane is 16 units ahead of the
 chase camera, and arriving high on the glide path lands longer.
 
 | Touchdown | Result |

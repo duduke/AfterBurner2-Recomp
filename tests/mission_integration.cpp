@@ -1,4 +1,5 @@
 #include "frontend/missions.hpp"
+#include "frontend/native_practice.hpp"
 #include "frontend/native_custom_stage.hpp"
 #include <cmath>
 #include <iostream>
@@ -74,9 +75,72 @@ void verify_poses(const CustomStage::StagePackage& pack) {
         throw std::runtime_error("custom HD layer lost subpixel detail or reflection");
 }
 
+void sequence_settings_test(){
+    Roms rom;
+    if(!rom.load_aburner2())throw std::runtime_error("ROM load failed");
+    for(unsigned stage:{3u,5u}){
+        GameSession game(rom);
+        Frontend::NativePractice practice;
+        const bool tanker=stage==3;
+        const auto expected=tanker?Rearm::Kind::refuel:Rearm::Kind::landing;
+        game.set_interactive_tanker(tanker);
+        game.set_interactive_runway(!tanker);
+        practice.start(game,stage,{255,255,221});
+        for(int f=0;f<1600 && game.rearm_hud().kind==Rearm::Kind::none;++f)game.advance({});
+        if(game.rearm_hud().kind!=expected || game.rearm_hud().carrier)
+            throw std::runtime_error("missing interactive sequence in stage "+std::to_string(stage));
+        game.set_interactive_carrier(true);
+        game.set_interactive_tanker(true);
+        game.set_interactive_runway(true);
+        if(game.rearm_hud().kind!=expected)throw std::runtime_error("unrelated switch reset current sequence");
+        game.set_interactive_tanker(!tanker);
+        game.set_interactive_runway(tanker);
+        for(int i=0;i<10;++i){
+            game.advance({});
+            if(game.rearm_hud().kind!=Rearm::Kind::none)
+                throw std::runtime_error("disabled sequence remained active");
+        }
+    }
+    std::cout<<"Independent Stage 3 tanker and Stage 5 runway controls passed\n";
+}
+
+void finale_test(bool miss){
+    Roms rom;
+    if(!rom.load_aburner2())throw std::runtime_error("ROM load failed");
+    GameSession game(rom),reference(rom);
+    Frontend::NativePractice practice;
+    game.set_interactive_tanker(false);
+    game.set_interactive_runway(false);
+    game.set_interactive_carrier(true);
+    for(auto* g:{&game,&reference})practice.start(*g,23,{255,255,221});
+    unsigned final_frames=0,rollout=0;
+    for(int frame=0;frame<1100;++frame){
+        auto input=flight(M::carrier,frame,game,false);
+        if(miss){input.stick_x=1;input.throttle=1;}
+        game.advance(input);reference.advance(input);
+        if(game.info().time_ns!=reference.info().time_ns||game.info().number!=reference.info().number||
+           game.take_audio()!=reference.take_audio()||game.run_status().score!=reference.run_status().score||
+           game.run_status().lives!=reference.run_status().lives||reference.rearm_hud().finale)
+            throw std::runtime_error("finale changed arcade timeline, score, lives or sound");
+        const auto& h=game.rearm_hud();
+        if(!h.finale)continue;
+        if(h.phase==Rearm::Phase::final_approach)++final_frames;
+        if(h.phase==Rearm::Phase::rollout){
+            ++rollout;
+            if(miss?h.grade!=Rearm::Grade::bolter:(h.grade!=Rearm::Grade::perfect||h.wire!=3))
+                throw std::runtime_error(std::string("unexpected carrier grade ")+h.prompt+" "+h.detail);
+        }
+    }
+    if(final_frames<600||rollout!=140)throw std::runtime_error("incomplete carrier sequence");
+    std::cout<<"Stage 23 "<<(miss?"missed approach":"third wire")<<" passed, "<<final_frames
+             <<" approach frames and "<<rollout<<" rollout frames, original time and audio preserved\n";
+}
+
 int main(int argc,char** argv) try {
     if(argc!=2)throw std::runtime_error("expected a mission folder name");
     const std::string name=argv[1];
+    if(name=="sequence-settings"){sequence_settings_test();return 0;}
+    if(name=="final-carrier"||name=="final-bolter"){finale_test(name=="final-bolter");return 0;}
     const bool miss=name=="miss-deck";
     unsigned index=0;
     while(index<M::count && M::routes[index].folder!=(miss?"carrier-recovery":name))++index;
@@ -118,7 +182,7 @@ int main(int argc,char** argv) try {
         game.take_audio();
     }
     game.enter_custom_stage();
-    game.set_interactive_rearm(true);
+    game.set_interactive_carrier(true);
     if(standalone){
         if(!game.custom_stage_in_slot())throw std::runtime_error("stage entry failed");
         for(int f=0;f<3000;++f){

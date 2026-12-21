@@ -225,11 +225,13 @@ class NativePlayerAircraft {
         texture={std::move(next),std::move(light)};
     }
     void draw_pack(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx,float dy,
-            const CameraTransform* camera_transform,const SpriteMotion* motion,SDL_FPoint wing_axis) {
+            const CameraTransform* camera_transform,const SpriteMotion* motion,SDL_FPoint wing_axis,float deck_offset) {
         const float origin=(viewport_width-320)*0.5f;
         for(const auto& item:scene.draws) {
             const auto* camera=item.screen_space?nullptr:camera_transform;
-            const auto shift=motion?motion->offset(item,origin,camera):SDL_FPoint{};
+            auto shift=motion?motion->offset(item,origin,camera):SDL_FPoint{};
+            const bool align_deck=deck_offset>0 && item.root_frame_address==0x19c70;
+            if(align_deck)shift.x+=deck_offset;
             auto project=[&](float x,float y){
                 auto p=camera->project(x,y);return SDL_FPoint{p.x+shift.x,p.y+shift.y};
             };
@@ -311,7 +313,12 @@ class NativePlayerAircraft {
                     if(!scene.visibility[offset+column]){++column;continue;}
                     unsigned end=column+1;
                     while(end<columns && scene.visibility[offset+end])++end;
-                    const float x0=std::max(float(int(column)+mask_x),art_left),x1=std::min(float(int(end)+mask_x),art_right);
+                    // Move the deck texture under the fixed screen-space mask.
+                    // Tire smoke and HUD cutouts must stay at their native pixels.
+                    const float slide=align_deck?deck_offset:0.f;
+                    const float x0=std::max(float(int(column)+mask_x)-slide,art_left);
+                    const float x1=align_deck && end==columns?art_right:
+                        std::min(float(int(end)+mask_x)-slide,art_right);
                     const float y0=std::max(float(row),art_top),y1=std::min(float(row_end),art_bottom);
                     if(x0>=x1 || y0>=y1){column=end;continue;}
                     if(plume){
@@ -611,12 +618,12 @@ public:
     }
 
     void draw(const Presentation::PlayerAircraftScene& scene,unsigned viewport_width,float dx=0,float dy=0,
-            const CameraTransform* camera=nullptr,const SpriteMotion* motion=nullptr,SDL_FPoint wing_axis={1,0}) {
+            const CameraTransform* camera=nullptr,const SpriteMotion* motion=nullptr,SDL_FPoint wing_axis={1,0},float deck_offset=0) {
         if(!available())return;
         if(viewport_width<320 || viewport_width>640 || viewport_width%2)
             throw std::invalid_argument("Invalid aircraft viewport");
         if(software_renderer)read_raster_transform();
-        if(!texture){draw_pack(scene,viewport_width,dx,dy,camera,motion,wing_axis);return;}
+        if(!texture){draw_pack(scene,viewport_width,dx,dy,camera,motion,wing_axis,deck_offset);return;}
         const float origin=float(viewport_width-320)/2;
         for(const auto& item:scene.draws){
             if(!valid_scene_item(item,scene))

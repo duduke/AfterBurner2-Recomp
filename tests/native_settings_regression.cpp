@@ -16,6 +16,25 @@ int main() try {
         {std::ofstream f(path);f<<"AB2SETTINGS1\nground="<<corrected<<'\n';}
         require(Frontend::load_settings(path,true).ground==corrected,"explicit ground choice was overwritten by the default");
     }
+    for(bool legacy:{false,true}){
+        {std::ofstream f(path);f<<"AB2SETTINGS1\ninteractive-rearm="<<legacy<<"\ninteractive-landing=1\n";}
+        auto old=Frontend::load_settings(path,true);
+        require(old.interactive_tanker==legacy && old.interactive_runway==legacy && old.interactive_carrier,
+                "old rearm and carrier preferences did not migrate");
+        {std::ofstream f(path);f<<"AB2SETTINGS1\ninteractive-tanker="<<!legacy<<"\ninteractive-rearm="<<legacy
+            <<"\ninteractive-runway="<<!legacy<<"\n";}
+        auto mixed=Frontend::load_settings(path,true);
+        require(mixed.interactive_tanker!=legacy && mixed.interactive_runway!=legacy,
+                "legacy setting overrode explicit preferences");
+    }
+    for(int mask=0;mask<8;++mask){
+        Frontend::Settings seq;
+        seq.interactive_tanker=mask&1;
+        seq.interactive_runway=mask&2;
+        seq.interactive_carrier=mask&4;
+        require(Frontend::save_settings(path,seq) && Frontend::load_settings(path,true)==seq,
+                "independent sequence settings did not persist");
+    }
     Frontend::Settings chosen;chosen.scaling=Frontend::Scaling::integer;chosen.fullscreen=true;chosen.stats=Frontend::Stats::detailed;
     for(unsigned rate:Frontend::display_rates)for(unsigned h:Frontend::window_heights){
         auto value=chosen;value.display_hz=rate;value.window_height=h;
