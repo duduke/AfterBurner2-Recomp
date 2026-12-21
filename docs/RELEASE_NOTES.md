@@ -1,5 +1,25 @@
 # Release notes
 
+## v0.1.0-preview.16 — Spatial audio and carrier approaches (2026-12-21)
+
+[Preview 16 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.16)
+
+In **Settings → Audio → Output Setup**, try Headphones or Cinematic on
+an OpenAL-enabled desktop. Listen for passing jets, incoming missiles,
+distance-sensitive explosions and the rumble of wheels on deck. Dynamic
+Mix lowers music and ambient effects during threats. Arcade stereo stays
+the default. Android uses SDL stereo and the Windows base needs a compatible
+OpenAL runtime for spatial sound.
+
+**Settings → Arcade Settings** now saves tanker refueling, runway landing
+and carrier landing separately. Try Practice Stage 23 with Interactive
+Carrier Landing on. Follow the glide indicator, center the diamond and aim
+for the third wire. Your grade leaves the arcade ending, timing and score
+intact. The Carrier Recovery mission still requires a manual landing.
+
+Living Skies adds Calm Pacific, Tropical Coast, Rough Seas and Sunset Ocean,
+with wind streaks, cloud shadows and moving reflections over the water.
+
 ## v0.1.0-preview.15 — Ocean and F-14 effects (2026-12-20)
 
 [Preview 15 downloads](https://github.com/duduke/AfterBurner2-Recomp/releases/tag/v0.1.0-preview.15)

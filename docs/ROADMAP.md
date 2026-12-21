@@ -29,7 +29,7 @@ graphics memory and sustained 4K pacing remain follow-up checks.
 
 ## Preview milestones
 
-Status reviewed **2026-12-21**. Preview 16 starts with spatial audio. Later targets are
+Status reviewed **2026-12-21**. Preview 16 adds spatial audio and carrier approaches. Later targets are
 proposals. Arcade fidelity work continues alongside every preview.
 
 | Release | Theme | Status and next decision |
@@ -40,7 +40,7 @@ proposals. Arcade fidelity work continues alongside every preview.
 | 13 | Living Skies | **Included in Preview 14.** [Optional atmospheric layers](SPRITE_REPLACEMENT.md#living-skies) and roll-aware lighting. |
 | 14 | Arcade Plus | **Included in Preview 14.** [Time Attack, Survival and replay playback](ARCADE_PLUS.md). |
 | 15 | Ocean and F-14 | **Published and closed.** [Rolling sea, horizon smoothing and aircraft effects](RELEASE_NOTES.md). The later sea conditions are on main for the next release. |
-| 16 | Spatial audio | **In progress.** [Five presets, flight effects, environmental acoustics and dynamic mixing](SPATIAL_AUDIO_PLAN.md#preview-16-flight-sound). [Carrier approach instruments and controls](CUSTOM_STAGES.md#carrier-approach-instruments) passed the Stage 23 and custom recovery checks. Physical listening and platform checks remain open. |
+| 16 | Spatial audio | **[Preview 16](RELEASE_NOTES.md).** [Five presets, flight effects, environmental acoustics and dynamic mixing](SPATIAL_AUDIO_PLAN.md#preview-16-flight-sound). [Carrier approach instruments and controls](CUSTOM_STAGES.md#carrier-approach-instruments) passed the Stage 23 and custom recovery checks. Physical listening and platform checks remain open. |
 | Future | Platform optimization and compatibility | **Proposed.** Tune handheld performance, controls and distribution on real devices. |
 | 1.0 | Fidelity and stability | **Open.** Close the acceptance items below and the [fidelity plan](FIDELITY_PLAN.md). |
 
